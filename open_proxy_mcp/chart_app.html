@@ -117,7 +117,7 @@ td.numeric { text-align: end; white-space: nowrap; }
 [data-tone=review] { color: #865d26; }
 .distribution { display:flex; overflow:hidden; background:var(--soft); border-radius:3px; min-height:5px; margin:7px 0 4px; }
 .portion { background:var(--muted); }.portion[data-tone=positive]{background:#2d8465}.portion[data-tone=negative]{background:#b03432}.portion[data-tone=review]{background:#ac782e}
-.publication { width: 100%; height: min(65vh,540px); min-height: 300px; border: 1px solid var(--rule); background:var(--paper); }
+.publication { width: 100%; display:block; height: clamp(420px,75vh,760px); border: 0; background:var(--paper); }
 .portfolio-controls,.portfolio-pages { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; }
 .portfolio-controls input { min-width:0; width: min(14em, 55%); border:1px solid var(--rule); border-radius:4px; padding:5px 7px; color:var(--ink); background:var(--paper);font:inherit; }
 .issuer-status { font-weight:500; margin-left:5px; }
@@ -452,19 +452,23 @@ function tally(groups, subtitle) {
   return panel;
 }
 function publicationFrame(publication) {
-  const details = textNode("details","","agenda-branch");
-  details.append(textNode("summary","원본 양식으로 읽기"));
-  details.addEventListener("toggle", () => {
-    if (!details.open || details.querySelector("iframe")) return;
-    const frame = document.createElement("iframe");
-    frame.className = "publication";
-    frame.title = publication.title || "의결권 행사 권고 보고서";
-    frame.setAttribute("sandbox","");
-    frame.setAttribute("referrerpolicy","no-referrer");
-    frame.srcdoc = publication.html;
-    details.append(frame);
-  });
-  return details;
+  const doc = new DOMParser().parseFromString(publication.html, "text/html");
+  const facts = doc.querySelector(".doc-head .gl-panel");
+  const summary = doc.getElementById("s-summary")?.closest("section");
+  if (facts && summary) {
+    const metadata = doc.createElement("details");
+    const label = doc.createElement("summary");
+    label.textContent = "회사 정보와 분석 기준";
+    metadata.append(label, facts);
+    summary.after(metadata);
+  }
+  const frame = document.createElement("iframe");
+  frame.className = "publication";
+  frame.title = publication.title || "의결권 행사 권고 보고서";
+  frame.setAttribute("sandbox","");
+  frame.setAttribute("referrerpolicy","no-referrer");
+  frame.srcdoc = "<!doctype html>" + doc.documentElement.outerHTML;
+  return frame;
 }
 function reportHead(root, view) {
   const pub = view.publication || {};
@@ -480,11 +484,11 @@ function reportHead(root, view) {
   }
   if (facts.childElementCount) header.append(facts);
   root.append(header,tally(view.groups,"표결별 권고 · 사람 미검토 초안 · 실제 투표 미전송"));
-  if (pub.html) root.append(publicationFrame(pub));
+
 }
 function renderPortfolio(root, view) {
   const roster = view.companies;
-  const rowsWithVotes = roster.filter(r=>["done","review"].includes(r.status));
+  const rowsWithVotes = roster.filter(r=>r.status==="done");
   const done = roster.filter(r=>r.status==="done").length;
   const panel = textNode("header","","report-head");
   panel.append(textNode("p","의결권 행사 권고 보고서","report-kind"),textNode("h2","기업별 의결권 분석"),
@@ -504,13 +508,35 @@ function renderPortfolio(root, view) {
   controls.append(search,filter,order);
   const listing=textNode("div","","portfolio-list");
   const pages=textNode("div","","portfolio-pages");
-  root.append(controls,listing,pages);
+  const reportPane=textNode("section","","issuer-publication");
+  reportPane.hidden=true;
+  root.append(controls,listing,pages,reportPane);
+  function showReport(r, opener) {
+    const body=textNode("div","");
+    const back=button("기업 비교로 돌아가기",()=>{
+      reportPane.hidden=true;
+      for(const part of [panel, controls, listing, pages, ...root.querySelectorAll(":scope > .vote-tally")]) part.hidden=false;
+      reportPane.replaceChildren();
+      opener.focus();
+    });
+    for(const part of [panel, controls, listing, pages, ...root.querySelectorAll(":scope > .vote-tally")]) part.hidden=true;
+    reportPane.replaceChildren(back,body);
+    reportPane.hidden=false;
+    const report=view.reports?.[r.company];
+    if(report?.publication?.html) body.append(publicationFrame(report.publication));
+    else {
+      reportHead(body,r);
+      for(const group of r.groups || []) body.append(agendaBranch(group));
+    }
+    if(r.receipt) body.append(filingLink("소집공고 원문",r.receipt));
+    back.focus();
+  }
   let page=0;
   function update() {
     const found=roster.filter(r=>{
       if (![r.company,r.canonical].filter(Boolean).some(n=>n.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))) return false;
       const counts=voteCounts(r.groups || []);
-      return filter.value==="all" || (filter.value==="against" && counts.AGAINST>0)
+      return filter.value==="all" || (filter.value==="against" && r.status==="done" && counts.AGAINST>0)
         || (filter.value==="review" && (counts.REVIEW>0 || ["review","unavailable"].includes(r.status)))
         || (filter.value==="open" && r.status!=="done") || (filter.value==="done" && r.status==="done");
     });
@@ -549,8 +575,10 @@ function renderPortfolio(root, view) {
         if (r.status==="pending") node.append(textNode("p","아직 이 회사의 소집공고를 조회하지 않았습니다.","muted"));
         if (r.status==="ready") node.append(textNode("p","소집공고 안건 · 권고 작성 전","muted"));
         for(const group of r.groups || []) node.append(agendaBranch(group));
-        const publication = view.reports?.[r.company]?.publication;
-        if(publication?.html) node.append(publicationFrame(publication));
+        if(r.status==="done"){
+          const openReport=button("회사 보고서 보기",()=>showReport(r,openReport));
+          node.append(openReport);
+        }
         if(r.receipt) node.append(filingLink("소집공고 원문",r.receipt));
       });
       listing.append(node);
@@ -570,6 +598,12 @@ function renderPortfolio(root, view) {
 function renderAgenda(view) {
   const root = el("agenda");
   if (view.kind === "portfolio") { renderPortfolio(root,view); return; }
+  if (view.kind === "advice" && view.publication?.html) {
+    root.replaceChildren(publicationFrame(view.publication));
+    if(view.problems) root.prepend(textNode("p","남은 검토 사항 · "+view.problems+"건"));
+    if(view.receipt) root.append(filingLink("소집공고 원문",view.receipt));
+    return;
+  }
   const title = {notice:"주주총회 안건", results:"주주총회 표결 결과", draft:"의결권 분석 · 표결 목록", advice:"의결권 권고 초안"}[view.kind];
   root.replaceChildren(textNode("h2", [view.company, title].filter(Boolean).join(" · ")));
   if (view.kind === "advice") { root.replaceChildren(); reportHead(root,view); }
@@ -593,15 +627,16 @@ function renderAgenda(view) {
     renderCharter({meetings:view.meetings}, body);
   }
   if (view.sections?.length) {
-    const report = textNode("details", "", "agenda-branch report");
-    report.append(textNode("summary", "분석 보고서"));
+    const report = textNode("section", "", "report");
     for (const section of view.sections) {
       const part = textNode("details", "", "agenda-branch");
+      part.open = /권고 요약|주요 쟁점|안건별 권고/.test(section.title);
       part.append(textNode("summary", section.title));
       const body = textNode("div", "", "report-body");
       part.addEventListener("toggle", () => {
         if (part.open && !body.hasChildNodes()) reportNodes(section.items, body);
       });
+      if (part.open) reportNodes(section.items, body);
       part.append(body);
       report.append(part);
     }
@@ -609,6 +644,7 @@ function renderAgenda(view) {
   } else if (view.report) {
     const details = document.createElement("details");
     details.className = "agenda-branch";
+    details.open = true;
     details.append(textNode("summary", "분석 보고서 원문"), textNode("pre", view.report));
     root.append(details);
   }

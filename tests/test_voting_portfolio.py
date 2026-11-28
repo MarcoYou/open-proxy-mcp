@@ -66,3 +66,26 @@ def test_undated_extraordinary_falls_back_only_when_no_filing(monkeypatch):
     calls.clear()
     asyncio.run(voting_portfolio.prepare_company("A", 2022, "extraordinary", ""))
     assert len(calls) == 1 and calls[0]["year"] == 2022
+
+
+def test_batch_restores_only_verified_completions_and_checks_connection():
+    from open_proxy_mcp.services.voting_batch import access
+    import pytest
+
+    key = _ctx_opendart_key.set("test-batch-owner")
+    try:
+        r = {"status": "done", "company": "가", "receipt": "20260720000069", "groups": [], "settings": {}}
+        token = record(r)
+        handle, names, tokens = access("new", ["가", "나"], [token, record({**r, "company": "나", "status": "ready"})])
+        assert names == ["가", "나"] and tokens == [token]
+        assert access(handle, [], [token])[2] == [token]
+        with pytest.raises(ValueError):
+            access(handle, [], [record({**r, "receipt": "20260720000070"})])
+        other = _ctx_opendart_key.set("different-batch-owner")
+        try:
+            with pytest.raises(ValueError):
+                access(handle, [])
+        finally:
+            _ctx_opendart_key.reset(other)
+    finally:
+        _ctx_opendart_key.reset(key)
