@@ -140,6 +140,11 @@ def tool_error_boundary(mcp):
                 # A portfolio processes one issuer at a time inside its existing pacing slot.
                 setattr(mcp, "_portfolio_" + fn.__name__, fn)
             options = dict(d_kwargs)
+            if fn.__name__ in {"proxy_advice_start", "proxy_advice_finish"}:
+                description = options.get("description") or fn.__doc__ or ""
+                options["description"] = description.replace(
+                    "when:", "when: 한 회사의 주주총회만 분석할 때 사용한다. "
+                    "여러 회사를 함께 묻는 의결권 분석은 proxy_advice_portfolio가 공시 조회부터 기업별 통합 보고서까지 맡는다. ", 1)
             meta = chart_tool_meta(fn.__name__)
             if meta:
                 options["meta"] = {**options.get("meta", {}), **meta}
