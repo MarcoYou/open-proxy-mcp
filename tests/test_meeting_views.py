@@ -33,3 +33,16 @@ def test_notice_preserves_plain_response_and_native_metadata():
         return MeetingText("기존 응답", "opm/agenda", {"groups": []})
     result = asyncio.run(_wrap_tool_errors(shareholder_meeting_notice)())
     assert "기존 응답" in result.content[0].text and result.meta["opm/agenda"] == {"groups": []}
+
+
+def test_results_keep_charter_and_ballot_details_together():
+    from open_proxy_mcp.tools._meeting_views import result_view
+
+    result = result_view("원문", {"data": {"canonical_name": "예시", "charter_meetings": [{"ballots": []}],
+                        "results": {"items": [{"number": "제2-1호", "agenda": "정관 변경", "passed": "가결",
+                                               "remark": "비고 원문", "approval_rate_voted": 0}]}}})
+    view = result.widget_meta["opm/agenda"]
+    assert view["meetings"][0]["company"] == "예시"
+    child = view["groups"][0]["children"][0]
+    assert (child["title"], child["decision"], child["remark"], child["voted_rate"]) == ("정관 변경", "가결", "비고 원문", 0)
+    assert result == "원문"

@@ -4,43 +4,101 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OPM 공시 차트</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#17272f;background:white;font:15px/1.55 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-main{padding:8px 12px;max-width:1000px;margin:auto}#plot{width:100%;height:auto;display:block}
-.hit{fill:transparent;stroke:transparent;stroke-width:4;cursor:pointer;pointer-events:all;vector-effect:non-scaling-stroke}
-.hit.active{fill:#2c7e9726;stroke:#124f68;stroke-width:2}.hit.muted{fill:#ffffffa8}
-.controls{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;border-top:1px solid #d9e0dd;padding-top:10px}
-select{font:inherit;max-width:100%;min-height:36px;border:1px solid #829699;background:#fff;color:inherit;border-radius:4px}
-output{display:block;font-variant-numeric:tabular-nums;font-weight:600;margin:.4em 0;color:#164f62;min-height:1.5em}
-pre{margin:.4em 0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}#notes:empty{display:none}
-[hidden]{display:none!important}
-main{max-width:660px;margin:0 auto;padding:6px 10px}
-body{font-size:14px;line-height:1.45}
-h2,h3,h4,p{margin:0}h2{font-size:18px}h3{font-size:16px}h4{font-size:14px}
-select,button{font:inherit;color:inherit;border:1px solid #bac8c8;border-radius:5px;background:white;min-height:30px}
-button{cursor:pointer;padding:3px 10px}
-button[aria-pressed=true]{background:#e0efed;color:#173f42;border-color:#658c87;font-weight:650}
-button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #19687b;outline-offset:2px}
-.switch,.chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
-.controls{padding-top:5px}.controls select{min-height:30px}
-output:empty{display:none}
-#chart-scroll,#data-table{max-height:395px;overflow:auto}
-#data-table{margin:6px 0}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
-caption{text-align:left;font-size:15px;font-weight:650;padding:4px 0 8px}
-th,td{text-align:start;vertical-align:top;border-bottom:1px solid #e0e6e3;padding:5px 8px}
-th{position:sticky;top:0;background:#eff4f1}tbody tr:nth-child(even){background:#f8faf8}
-#charter select{margin:5px 0;max-width:100%}.columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 10px}
-.columns>div{border-top:2px solid #b5c7c5;padding-top:5px;min-width:0}.columns p{margin:3px 0;overflow-wrap:anywhere}
-.removed{color:#933d32;background:#fcf0eb;border-left:2px solid #bd7569;padding:2px 5px}
-.ballot{border-top:1px solid #cad6d2;margin-top:10px;padding:8px 0}.ballot a{margin-right:14px;color:#155a69}
-.muted{color:#526462}.ballot .muted{margin-top:5px}
-@media(max-width:450px){main{padding:5px 7px}.columns{grid-template-columns:1fr;gap:5px}.chips button{font-size:13px}}
-.agenda-branch{border-top:1px solid #d3dfda;padding:5px 0}
-.agenda-branch summary{cursor:pointer;padding:4px 0;color:#20474b;font-weight:600}
-.agenda-branch summary:focus-visible{outline:2px solid #19687b}.agenda-branch p,.agenda-branch details{margin-left:14px}
-.agenda-branch .decision{margin-left:8px;color:#1f5353;font-size:13px}
-#agenda>h2{margin:3px 0 8px}#agenda>a{color:#155a69}#agenda .muted{margin:4px 0}
+:root {
+  color-scheme: light dark;
+  --paper: #fff; --ink: #17272f; --muted: #52656a; --rule: #d9e0dd;
+  --soft: #f2f6f4; --accent: #155a70; --selected: #dfedf0;
+  --loss: #943632; --loss-bg: #f9eeeb; --gain: #23644c;
+  --focus: #2c7e97;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #182027; --ink: #edf2f1; --muted: #b1c2c5; --rule: #405156;
+    --soft: #212e34; --accent: #a0d9e6; --selected: #2a4752;
+    --loss: #ffb4a7; --loss-bg: #432c2d; --gain: #a6dec4; --focus: #89cddc;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; color: var(--ink); background: var(--paper);
+  font: 14px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere;
+}
+main { max-width: 660px; padding: 8px 12px; margin: auto; }
+h2,h3,h4,p,pre { margin: 0; }
+h2,h3,h4 { text-wrap: balance; }
+h2 { font-size: 18px; line-height: 1.35; }
+h3 { font-size: 16px; }
+h4 { font-size: 14px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a + a { margin-inline-start: 14px; }
+::selection { background: var(--selected); }
+button,select { color: inherit; background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; font: inherit; }
+button { cursor: pointer; padding: 4px 9px; }
+select { max-width: 100%; min-height: 30px; }
+:where(button,select,a,summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (hover:hover) { button:hover,summary:hover { background: var(--soft); } }
+button[aria-pressed=true] { color: var(--accent); background: var(--selected); font-weight: 650; }
+.switch,.chips,.controls,.ballot-heading { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.switch { gap: 14px; border-bottom: 1px solid var(--rule); margin: 6px 0 8px; }
+.switch button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 4px 1px; }
+.switch button[aria-pressed=true] { color: var(--accent); border-bottom-color: currentColor; }
+.chips { margin: 6px 0 9px; }
+.chips button { font-size: 13px; }
+.controls { border-top: 1px solid var(--rule); padding: 5px 0; color: var(--muted); }
+output { display: block; color: var(--accent); font-weight: 600; }
+#notes,.meeting-info,.muted { color: var(--muted); font-size: 13px; }
+#notes:empty,output:empty { display: none; }
+#chart-scroll,#data-table { max-height: 395px; overflow: auto; }
+#plot { width: 100%; height: auto; display: block; background: #fff; }
+.hit { fill: transparent; stroke: transparent; stroke-width: 4; cursor: pointer; pointer-events: all; vector-effect: non-scaling-stroke; }
+.hit.active { fill: #2c7e9726; stroke: #124f68; stroke-width: 2; }
+.hit.muted { fill: #ffffffa8; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+caption { text-align: start; font-size: 15px; font-weight: 650; padding: 3px 0 7px; }
+th,td { text-align: start; vertical-align: top; border-bottom: 1px solid var(--rule); padding: 5px 8px; }
+th { position: sticky; top: 0; background: var(--soft); }
+td.numeric { text-align: end; white-space: nowrap; }
+.meeting-info,#charter select { margin: 3px 0; }
+.columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px 12px; margin: 6px 0 10px; }
+.columns > h4 { color: var(--muted); border-top: 1px solid var(--rule); padding: 4px 0 2px; }
+.columns p { padding: 2px 5px; min-width: 0; }
+.unchanged { grid-column: 1 / -1; color: var(--muted); }
+.unchanged summary { cursor: pointer; padding: 3px 0; font-size: 13px; }
+.removed { color: var(--loss); background: var(--loss-bg); border-inline-start: 2px solid currentColor; }
+.ballot { border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 6px; }
+.ballot h4 { font-weight: 650; }
+.ballot .muted { margin-top: 4px; }
+.ballot a,#agenda>a { font-size: 13px; }
+.outcome { font-weight: 650; }
+[data-tone=positive] { color: var(--gain); }
+[data-tone=negative] { color: var(--loss); }
+#agenda>h2 { margin-bottom: 4px; }
+#agenda>.muted { margin-bottom: 5px; }
+.agenda-branch { border-top: 1px solid var(--rule); }
+.agenda-branch summary { cursor: pointer; padding: 6px 2px; font-weight: 600; }
+.agenda-branch summary::marker { color: var(--muted); font-size: .85em; }
+.agenda-branch .decision { float: inline-end; margin-inline-start: 9px; }
+.agenda-branch summary:after { content: ""; display: block; clear: both; }
+.agenda-branch p,.agenda-branch details,.agenda-branch pre { margin: 0 0 5px 17px; }
+.agenda-branch p { max-width: 72ch; }
+@media (max-width: 450px) {
+  main { padding: 6px 8px; }
+  .columns { gap: 2px 6px; }
+  .columns p { padding-inline: 3px; }
+  .chips { gap: 4px; }
+  .chips button { padding-inline: 6px; }
+  .agenda-branch p,.agenda-branch details { margin-left: 11px; }
+}
+@media (max-width: 350px) {
+  .columns { grid-template-columns: 1fr; }
+  .columns > h4 { display: none; }
+  .columns p:before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+}
 </style>
-<main><pre id="status" role="status">차트를 불러오는 중…</pre>
+<main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
 <section id="chart" hidden><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div>
 <div id="drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
@@ -143,7 +201,11 @@ function displayTable(table, title) {
   const body = element.createTBody();
   for (const values of table.rows) {
     const row = body.insertRow();
-    for (const value of values) row.insertCell().textContent = value ?? "—";
+    for (const value of values) {
+      const cell = row.insertCell();
+      cell.textContent = value ?? "—";
+      if (/^[+−-]?[\d,.]+(?:%|원|주|배|%p)?$/.test(String(value))) cell.className = "numeric";
+    }
   }
   el("data-table").replaceChildren(element);
 }
@@ -163,19 +225,47 @@ function filingLink(label, receipt) {
   link.rel = "noopener noreferrer";
   return link;
 }
-function clauseColumn(label, text, after) {
-  const container = document.createElement("div");
-  container.append(textNode("h4", label));
-  const parts = text.split(/(?=[①-⑳])/u).filter(Boolean);
-  for (const part of parts) {
-    const number = /^[①-⑳]/u.exec(part)?.[0];
-    const deleted = number && after.split(/(?=[①-⑳])/u).some(p =>
-      p.startsWith(number) && /^[①-⑳]\s*[(〈<]?\s*삭\s*제\s*[)〉>]?\s*[.]?\s*$/.test(p));
-    const entire = /^[(〈<]?\s*삭\s*제\s*[)〉>]?\s*$/.test(after.trim());
-    container.append(textNode("p", part, deleted || entire ? "removed" : ""));
+function compareClause(clause) {
+  const grid = textNode("div", "", "columns");
+  const labels = ["변경 전", "변경안"];
+  for (const label of labels) grid.append(textNode("h4", label));
+  const parts = value => (value || "").split(/(?=[①-⑳])/u).filter(Boolean);
+  const sides = [parts(clause.before), parts(clause.after)];
+  const key = part => /^[①-⑳]/u.exec(part)?.[0] || "";
+  // A circled reference inside a sentence can repeat a paragraph number.
+  // In that case, show the complete original wording on both sides.
+  if (sides.some(side => new Set(side.map(key)).size !== side.length)) {
+    [clause.before, clause.after].forEach((text, i) => {
+      const cell = textNode("p", text || "원문 미확인");
+      cell.dataset.label = labels[i];
+      grid.append(cell);
+    });
+    return grid;
   }
-  if (!parts.length) container.append(textNode("p", "원문 미확인"));
-  return container;
+  const keys = [...new Set(sides.flat().map(key))].sort();
+  for (const k of keys.length ? keys : [""]) {
+    const pair = sides.map(side => side.find(p => key(p) === k));
+    if (pair[0] && pair[0] === pair[1]) {
+      if (pair[0].trim() === clause.label.trim()) continue;
+      const same = textNode("details", "", "unchanged");
+      same.append(textNode("summary", [k, "변경 없는 문구"].filter(Boolean).join(" ")), textNode("p", pair[0]));
+      grid.append(same);
+      continue;
+    }
+    const removed = /^(?:[①-⑳]\s*)?[(〈<]?\s*삭\s*제\s*[)〉>]?\s*[.]?\s*$/.test((pair[1] || "").trim());
+    pair.forEach((part, i) => {
+      const cell = textNode("p", part || (sides[i].length ? "—" : "원문 미확인"), removed ? "removed" : "");
+      cell.dataset.label = labels[i];
+      grid.append(cell);
+    });
+  }
+  return grid;
+}
+function outcome(text) {
+  const node = textNode("span", text, "outcome");
+  if (["가결", "찬성"].includes(text)) node.dataset.tone = "positive";
+  if (["부결", "반대"].includes(text)) node.dataset.tone = "negative";
+  return node;
 }
 function ballotName(b) {
   return [b.number ? "제" + b.number + "호" : "의안번호 미확인", b.subject].filter(Boolean).join(" · ");
@@ -191,7 +281,10 @@ function renderCharter(view, root = el("charter")) {
   const picker = document.createElement("select");
   picker.setAttribute("aria-label", "회사와 주총 선택");
   view.meetings.forEach((m,i) => picker.add(new Option(m.company + " · " + (m.meeting_date || "회의일 미확인") + " · " + m.notice_receipt, i)));
-  root.append(picker);
+  if (view.meetings.length === 1) {
+    const meeting = view.meetings[0];
+    root.append(textNode("p", [meeting.company, meeting.meeting_date].filter(Boolean).join(" · "), "meeting-info"));
+  } else root.append(picker);
   const section = document.createElement("section");
   root.append(section);
   function openMeeting() {
@@ -209,23 +302,27 @@ function renderCharter(view, root = el("charter")) {
       for (const b of meeting.ballots) for (const c of b.clauses) {
         nav.append(button(c.label, () => { ballot = b; clause = c; clauseView(); }, c === clause));
       }
-      const columns = textNode("div", "", "columns");
-      columns.append(clauseColumn("변경 전", clause.before, clause.after), clauseColumn("변경안", clause.after, clause.after));
-      panels.append(nav, textNode("h3", clause.label), columns);
+      panels.append(nav, textNode("h3", clause.label), compareClause(clause));
       if (clause.reason) panels.append(textNode("h4", "회사가 밝힌 변경 사유"), textNode("p", clause.reason));
       panels.append(ballotGroup(ballot, false));
     }
     function ballotGroup(b, all) {
       const group = textNode("section", "", "ballot");
-      group.append(textNode("h4", ballotName(b)), textNode("p", "안건 표결 결과 · " + (b.outcome || "미확인")));
-      group.append(textNode("p", b.number ? "이 안건의 소집공고에 실린 조항" : "안건 연결을 확인할 수 없는 조항", "muted"));
-      const list = textNode("div", "", "chips");
-      for (const c of b.clauses) list.append(button(c.label, () => {
-        ballot = b; clause = c; clauseView();
-        panels.querySelector("h3").setAttribute("tabindex", "-1");
-        panels.querySelector("h3").focus();
-      }, all ? undefined : c === clause));
-      group.append(list, filingLink("소집공고 원문", meeting.notice_receipt), filingLink("표결 결과 원문", b.result_receipt));
+      const heading = textNode("div", "", "ballot-heading");
+      const vote = outcome(b.outcome || "표결 결과 미확인");
+      heading.append(textNode("h4", ballotName(b)), vote);
+      group.append(heading);
+      if (all) {
+        group.append(textNode("p", b.number ? "이 안건의 소집공고에 실린 조항" : "안건 연결을 확인할 수 없는 조항", "muted"));
+        const list = textNode("div", "", "chips");
+        for (const c of b.clauses) list.append(button(c.label, () => {
+          ballot = b; clause = c; clauseView();
+          panels.querySelector("h3").setAttribute("tabindex", "-1");
+          panels.querySelector("h3").focus();
+        }, all ? undefined : c === clause));
+        group.append(list);
+      }
+      group.append(filingLink("소집공고 원문", meeting.notice_receipt), filingLink("표결 결과 원문", b.result_receipt));
       return group;
     }
     function ballotView() {
@@ -246,15 +343,21 @@ const voteNames = {FOR:"찬성", AGAINST:"반대", REVIEW:"검토", ABSTAIN:"기
 function agendaBranch(item) {
   const node = document.createElement("details");
   node.className = "agenda-branch";
-  const number = item.number || (item.id ? "제" + item.id + "호" : "");
+  const number = item.number || (item.id ? (/^제|호(?:의안)?$/.test(item.id) ? item.id : "제" + item.id + "호") : "");
   const label = [number, item.title].filter(Boolean).join(" · ");
   const heading = textNode("summary", label || "안건");
-  if (item.decision) heading.append(textNode("span", voteNames[item.decision] || item.decision, "decision"));
+  if (item.decision) {
+    const decision = outcome(voteNames[item.decision] || item.decision);
+    decision.classList.add("decision");
+    heading.append(" ", decision);
+  }
   node.append(heading);
   const proposer = item.proposer || item.source;
   if (typeof proposer === "string" && proposer) node.append(textNode("p", "제안자 · " + proposer));
   if (item.category_label) node.append(textNode("p", "안건 유형 · " + item.category_label));
   if (item.conditional) node.append(textNode("p", String(item.conditional)));
+  if (item.voted_rate != null && item.voted_rate !== "") node.append(textNode("p", "출석주식수 기준 찬성률 · " + item.voted_rate + "%"));
+  if (item.remark) node.append(textNode("p", item.remark));
   if (item.reason) node.append(textNode("p", item.reason));
   if (item.unchecked) node.append(textNode("p", "판단 근거 확인 필요", "muted"));
   for (const problem of item.problems || []) node.append(textNode("p", "확인 필요 · " + (problem.message || problem.code || problem)));
@@ -265,11 +368,11 @@ function agendaBranch(item) {
 }
 function renderAgenda(view) {
   const root = el("agenda");
-  const title = {notice:"주주총회 안건", draft:"의결권 분석 · 표결 목록", advice:"의결권 권고 초안"}[view.kind];
+  const title = {notice:"주주총회 안건", results:"주주총회 표결 결과", draft:"의결권 분석 · 표결 목록", advice:"의결권 권고 초안"}[view.kind];
   root.replaceChildren(textNode("h2", [view.company, title].filter(Boolean).join(" · ")));
-  if (view.kind !== "notice") root.append(textNode("p", "사람 미검토 · 실제 투표 미전송", "muted"));
+  if (view.kind === "advice" || view.kind === "draft") root.append(textNode("p", "사람 미검토 · 실제 투표 미전송", "muted"));
   if (view.problems) root.append(textNode("p", "남은 검토 사항 · " + view.problems + "건"));
-  if (view.kind !== "notice") {
+  if (view.kind === "advice" || view.kind === "draft") {
     const settings = view.settings || {};
     const stance = {active:"적극", neutral:"중립", conservative:"보수", all:"전체 성향 비교"}[settings.stance];
     const firmness = {decisive:"명확", balanced:"균형", cautious:"신중"}[settings.firmness];
@@ -281,6 +384,7 @@ function renderAgenda(view) {
     const details = document.createElement("details");
     details.className = "agenda-branch";
     const body = document.createElement("div");
+    details.open = view.kind === "results";
     details.append(textNode("summary", "정관 변경 전후와 표결"), body);
     root.append(details);
     renderCharter({meetings:view.meetings}, body);
@@ -291,6 +395,7 @@ function renderAgenda(view) {
     details.append(textNode("summary", "분석 보고서 원문"), textNode("pre", view.report));
     root.append(details);
   }
+  if (view.result_receipt) root.append(filingLink("표결 결과 원문", view.result_receipt));
   if (view.receipt) root.append(filingLink("소집공고 원문", view.receipt));
   for (const note of view.notes || []) if (typeof note === "string") root.append(textNode("p", note, "muted"));
 }

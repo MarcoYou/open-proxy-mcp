@@ -76,13 +76,14 @@ def charter_meetings(filings):
         meetings.append({"meeting_date": day, "notice_receipt": receipt, "ballots": list(ballots.values())})
     return meetings
 
-async def notice_meetings(client, issuer, notice, comparison):
+async def notice_meetings(client, issuer, notice, comparison, *, result=None):
     """A result is supplementary. Keep the notice when it is unavailable."""
     filings = [{"rcept_no": notice["rcept_no"], "charter_document": comparison}]
     if issuer and comparison.get("meeting_date"):
         from .shareholder_meeting import _find_meeting_result_filing
         try:
-            result, _, _ = await _find_meeting_result_filing(issuer, int(comparison["meeting_date"][:4]), notice)
+            if result is None:
+                result, _, _ = await _find_meeting_result_filing(issuer, int(comparison["meeting_date"][:4]), notice)
             if result:
                 receipt = result["rcept_no"]
                 doc = await client.get_document_cached(receipt)

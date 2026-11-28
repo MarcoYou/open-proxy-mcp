@@ -26,8 +26,8 @@ _FINANCIAL_SCOPES = {
     "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v5.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v6.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 def chart_tool_meta(name):
@@ -99,6 +99,8 @@ def with_chart_output(fn):
         if name == "transfer_donut" and receipt and not (query.get("start_date") or query.get("end_date")):
             query.update(start_date=receipt[:8], end_date=receipt[:8])
         raw = await fn(*args, **query)
+        if isinstance(raw, CallToolResult):
+            raw = (raw.structured_content or {}).get("result", "")
         try:
             payload = json.loads(raw)
         except (ValueError, TypeError):

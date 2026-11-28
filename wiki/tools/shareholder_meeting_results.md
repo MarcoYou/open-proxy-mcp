@@ -2,12 +2,14 @@
 type: tool
 title: shareholder_meeting_results
 domain: data
-updated: 2026-11-03
+updated: 2026-11-28
 description: 주주총회 의결 결과 (사후) — DART API 우선, KIND fallback
 related: [shareholder_meeting_notice, evidence]
 ---
 
 # shareholder_meeting_results
+
+일반 결과 조회에서는 상위 안건을 눌러 세부 표결을 펼친다. 같은 회차의 정관 신구대조가 있으면 변경 문구와 표결 결과도 함께 표시한다.
 
 `format="chart"`를 쓰면 출석주식수 기준 안건별 찬성률과 결의 결과를 대화형 차트와 근거 표로 반환한다.
 

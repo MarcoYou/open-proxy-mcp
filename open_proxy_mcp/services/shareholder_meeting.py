@@ -2545,7 +2545,9 @@ async def build_shareholder_meeting_payload(
         explicit_aoi = parse_aoi_xml(html)
         comparison = notice_comparison(explicit_aoi["amendments"], agenda, meeting_info)
         if comparison:
-            data["charter_meetings"] = await notice_meetings(_client, selected.get("corp_code"), latest_notice, comparison)
+            data["charter_meetings"] = await notice_meetings(
+                _client, selected.get("corp_code"), latest_notice, comparison,
+                result=selected_candidate.get("result_filing") if include_results else None)
     if include_aoi:
         if not html:
             warnings.append("HTML을 확보하지 못해 정관변경 상세를 파싱할 수 없다.")

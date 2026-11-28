@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from open_proxy_mcp.services.contracts import as_pretty_json
 from open_proxy_mcp.services.shareholder_meeting import build_shareholder_meeting_payload
+from open_proxy_mcp.tools._meeting_views import result_view
 from open_proxy_mcp.tools._shareholder_meeting_render import (
     render_ambiguous,
     render_error,
@@ -34,16 +35,17 @@ def register_tools(mcp):
             company,
             meeting_type=meeting_type,
             scope="results",
+            include_charter_view=True,
             year=year or None,
             start_date=start_date,
             end_date=end_date,
             lookback_months=lookback_months,
         )
         if format == "json":
-            return as_pretty_json(payload)
+            return result_view(as_pretty_json(payload), payload)
         status = payload.get("status")
         if status == "ambiguous":
             return render_ambiguous(payload, "shareholder_meeting_results")
         if status in {"exact", "partial", "requires_review", "conflict"}:
-            return render_results(payload)
+            return result_view(render_results(payload), payload)
         return render_error(payload, "shareholder_meeting_results")

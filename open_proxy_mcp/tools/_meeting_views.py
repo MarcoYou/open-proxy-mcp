@@ -81,3 +81,23 @@ def notice_view(text, payload, scope):
                            "receipt": (data.get("notice") or {}).get("rcept_no"), "groups": data["agendas"],
                            "meetings": meetings, "notes": payload.get("warnings", [])})
     return text
+
+
+def result_view(text, payload):
+    data = payload.get("data") or {}
+    results = data.get("results") or {}
+    rows = []
+    for item in results.get("items", []):
+        rows.append({"id": item.get("number") or "", "title": item.get("agenda") or "",
+                     "decision": item.get("passed") or "", "reason": item.get("passed_raw") or "",
+                     "remark": item.get("remark") or "", "voted_rate": item.get("approval_rate_voted")})
+    company = data.get("canonical_name") or payload.get("subject")
+    meetings = [{**meeting, "company": company} for meeting in data.get("charter_meetings", [])]
+    if not rows and not meetings:
+        return text
+    return MeetingText(text, "opm/agenda", {
+        "kind": "results", "company": company, "groups": numbered_groups(rows), "meetings": meetings,
+        "receipt": (data.get("notice") or {}).get("rcept_no"),
+        "result_receipt": (data.get("result_reference") or {}).get("rcept_no"),
+        "notes": [n for n in [results.get("void_notice"), *payload.get("warnings", [])] if n],
+    })
