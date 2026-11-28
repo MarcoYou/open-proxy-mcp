@@ -33,7 +33,7 @@ def test_batch_checks_coverage_and_uses_engine_decision():
         prep = {"status":"ready", "company":"A", "canonical":"A", "receipt":"20260720000069",
                 "meeting":"2026-08-13", "cutoff_at":"2026-08-12T17:00:00+09:00"}
         async def start(**kw):
-            return json.dumps({"case_id":"fixture", "ballots_draft":[{"ballot_unit_id":"1"}]})
+            return json.dumps({"case_id":"fixture", "company":"A", "notice_rcept_no":prep["receipt"], "cutoff_at":prep["cutoff_at"], "ballots_draft":[{"ballot_unit_id":"1"}]})
         async def finish(**kw):
             return json.dumps({"ballots":[{"ballot_unit_id":"1","final_decision":"REVIEW"}], "problem_count":0})
         m = SimpleNamespace(_portfolio_proxy_advice_start=start,_portfolio_proxy_advice_finish=finish)

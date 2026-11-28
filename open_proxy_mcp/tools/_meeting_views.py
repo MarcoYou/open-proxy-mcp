@@ -40,10 +40,12 @@ def advice_view(name, text, arguments):
                        "unchecked": bool(row.get("decision_unchecked"))})
     sections = report_sections(payload.get("report_html"))
     publication = source_report(payload.get("report_html"))
+    settings = payload.get("settings") or arguments.get("settings") or {}
+    settings = {k: v.get("value") if isinstance(v, dict) else v for k, v in settings.items() if k in {"stance", "firmness"}}
     return {"kind": "draft" if start else "advice", "sections": sections, "publication": publication,
             "meeting": report.get("meeting", ""), "cutoff": arguments.get("cutoff_at", ""), "company": payload.get("company") or report.get("company") or "",
             "groups": numbered_groups(listed), "report": payload.get("report_markdown") or "",
-            "settings": payload.get("settings") or arguments.get("settings") or {},
+            "settings": settings,
             "problems": payload.get("problem_count"), "notes": payload.get("notes", []) if start else [],
             "receipt": payload.get("notice_rcept_no") or report.get("notice_rcept_no") or ""}
 

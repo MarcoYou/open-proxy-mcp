@@ -115,7 +115,8 @@ async def finish_company(mcp, row, request):
     company, receipt, cutoff = row["canonical"], row["receipt"], row["cutoff_at"]
     options = request.get("settings") or {}
     st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))
-    if not st.get("case_id") or not st.get("ballots_draft"):
+    if (not st.get("case_id") or not st.get("ballots_draft") or st.get("company") != company
+            or st.get("notice_rcept_no") != receipt or st.get("cutoff_at") != cutoff):
         return {**row, "status": "unavailable", "reason": "분석 기준시각의 표결 목록을 확인할 수 없습니다."}, None
     expected = {str(b["ballot_unit_id"]) for b in st["ballots_draft"]}
     ballots = request.get("ballots") or []
@@ -124,13 +125,14 @@ async def finish_company(mcp, row, request):
     ids = [str(b.get("ballot_unit_id", "")) for b in ballots]
     if len(ids) != len(set(ids)) or set(ids) != expected:
         return {**row, "reason": "소집공고의 전체 표결 단위와 판단문이 일치하지 않습니다."}, None
-    settings = {**(st.get("settings") or {}), **options}
+    settings = {k: v for k, v in options.items() if k in {"stance", "firmness"}}
     report = {"company": company, "meeting": row["meeting"], "notice_rcept_no": receipt, "portfolio": True,
               "portfolio_preparation": record(row), "portfolio_case": record({
                   "kind": "case", "case_id": st["case_id"], "canonical": company, "receipt": receipt,
                   "cutoff_at": cutoff, "ids": sorted(expected)})}
     args = {"case_id": st["case_id"], "cutoff_at": cutoff, "ballots": ballots, "settings": settings, "report": report}
-    raw = await finish(**args)
+    upstream_report = {k: v for k, v in report.items() if not k.startswith("portfolio")}
+    raw = await finish(**{**args, "report": upstream_report})
     view = advice_view("proxy_advice_finish", raw, args)
     if not view:
         return {**row, "reason": "권고 검증 응답을 확인할 수 없습니다."}, None

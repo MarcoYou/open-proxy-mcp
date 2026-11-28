@@ -59,7 +59,11 @@ def with_chart_output(fn):
 
         @functools.wraps(fn)
         async def advice(*args, **kwargs):
-            text = await fn(*args, **kwargs)
+            upstream = kwargs
+            if fn.__name__ == "proxy_advice_finish" and (kwargs.get("report") or {}).get("portfolio"):
+                report = {k: v for k, v in kwargs["report"].items() if not k.startswith("portfolio")}
+                upstream = {**kwargs, "report": report}
+            text = await fn(*args, **upstream)
             view = advice_view(fn.__name__, text, kwargs)
             if not view:
                 return text
