@@ -79,7 +79,7 @@ def report_sections(html):
 
     sections = []
     for section in soup.select("section"):
-        heading = section.find("h2", recursive=False)
+        heading = section.find("h2")
         if heading:
             title = heading.get_text(" ", strip=True)
             heading.extract()

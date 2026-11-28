@@ -51,7 +51,7 @@ def test_results_keep_charter_and_ballot_details_together():
 def test_html_report_becomes_readable_sections_without_executable_markup():
     from open_proxy_mcp.tools._meeting_views import report_sections
 
-    html = """<main><section><h2>권고 요약</h2><p>미검토 초안</p><script>example()</script>
+    html = """<main><section><header><h2>권고 요약</h2></header><p>미검토 초안</p><script>example()</script>
               <table><tr><th>안건</th><td>1호</td></tr></table>
               <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260720000069">공시</a></section></main>"""
     sections = report_sections(html)
