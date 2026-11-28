@@ -1,0 +1,54 @@
+import asyncio
+import json
+from types import SimpleNamespace
+
+from open_proxy_mcp.dart.client import _ctx_opendart_key
+from open_proxy_mcp.services.voting_portfolio import combine, finish_company, record
+from open_proxy_mcp.tools._meeting_views import source_report
+
+
+def test_portfolio_preserves_all_companies_and_checks_record_connection():
+    token = _ctx_opendart_key.set("test-portfolio-connection")
+    try:
+        names = [f"회사{i}" for i in range(85)]
+        row = {"company": names[1], "receipt": "20260720000069", "status": "done", "groups": []}
+        saved = record(row)
+        rows, invalid = combine(names, [saved, saved, "invalid"])
+        assert list(rows) == names and len(rows) == 85 and invalid == 1
+        assert rows[names[1]] == row and rows[names[-1]]["status"] == "pending"
+        rows, _ = combine(names, [saved, record({**row, "receipt": "20260720000070"})])
+        assert rows[names[1]]["conflict"]
+        other = _ctx_opendart_key.set("another-test-connection")
+        try:
+            assert combine(names, [saved])[1] == 1
+        finally:
+            _ctx_opendart_key.reset(other)
+    finally:
+        _ctx_opendart_key.reset(token)
+
+
+def test_batch_checks_coverage_and_uses_engine_decision():
+    token = _ctx_opendart_key.set("test-portfolio-finish")
+    try:
+        prep = {"status":"ready", "company":"A", "canonical":"A", "receipt":"20260720000069",
+                "meeting":"2026-08-13", "cutoff_at":"2026-08-12T17:00:00+09:00"}
+        async def start(**kw):
+            return json.dumps({"case_id":"fixture", "ballots_draft":[{"ballot_unit_id":"1"}]})
+        async def finish(**kw):
+            return json.dumps({"ballots":[{"ballot_unit_id":"1","final_decision":"REVIEW"}], "problem_count":0})
+        m = SimpleNamespace(_portfolio_proxy_advice_start=start,_portfolio_proxy_advice_finish=finish)
+        row, v = asyncio.run(finish_company(m,prep,{"receipt":prep["receipt"], "ballots":[]}))
+        assert row["status"] == "ready" and v is None
+        row, v = asyncio.run(finish_company(m,prep,{"receipt":prep["receipt"], "ballots":[
+            {"ballot_unit_id":"1","title":"정관","decision":"FOR","reason":"근거"}]}))
+        assert row["status"] == "done" and row["groups"][0]["decision"] == "REVIEW"
+    finally:
+        _ctx_opendart_key.reset(token)
+
+
+def test_original_report_keeps_styles_and_disclosures_without_scripts():
+    pub = source_report('<html><head><meta name="generator" content="opm-report-html-2"><style>h1{color:red}</style></head>'
+                        '<body><header class="doc-head"><h1>회사 주총</h1></header><script>bad()</script>'
+                        '<details onclick="bad()"><summary>판단 근거</summary>본문</details></body></html>')
+    assert pub["title"] == "회사 주총" and "details" in pub["html"] and "h1{color:red}" in pub["html"]
+    assert "bad()" not in pub["html"] and "Content-Security-Policy" in pub["html"]

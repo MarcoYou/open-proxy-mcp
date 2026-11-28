@@ -111,7 +111,7 @@ def build_mcp() -> MCPServer:
             "For questions about changes to a company charter, use "
             "shareholder_meeting_notice in its aoi_change view. For a meeting agenda call it with the company name. "
             "Display the returned interactive view directly, even when the user does not mention a widget or chart. "
-            "Use the voting advice tools for a voting analysis. Their final report also has an interactive view.\n\n"
+            "Use the voting advice tools for a voting analysis. Their final report also has an interactive view. For multi-company voting analysis, start with proxy_advice_portfolio and page through its meeting list. Analyze each company using its actual case, passing portfolio=true, portfolio_case from start and portfolio_preparation from the prepared company in the finish report, then call proxy_advice_portfolio in compare mode with the returned records. Never count a prepared meeting as a voting recommendation.\n\n"
             "When someone asks to see a chart, use the matching tool with format=chart. "
             "Display the returned MCP App in the conversation. "
             "For ownership before and after a share transfer, request the transfer donut. "

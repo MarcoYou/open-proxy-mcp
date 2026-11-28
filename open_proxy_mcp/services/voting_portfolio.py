@@ -1,0 +1,137 @@
+"""Carry a portfolio in the caller's conversation without storing its voting reports."""
+from __future__ import annotations
+
+import base64
+import hmac
+import json
+import zlib
+from datetime import date, timedelta
+
+from open_proxy_mcp.dart.client import _ctx_opendart_key
+
+
+def _key():
+    key = _ctx_opendart_key.get()
+    return hmac.digest(key.encode(), b"opm-portfolio-v1", "sha256") if key else None
+
+
+def record(row):
+    key = _key()
+    if not key:
+        return None
+    body = json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode()
+    body = zlib.compress(body)
+    sig = hmac.digest(key, body, "sha256")
+    return base64.urlsafe_b64encode(sig + body).decode()
+
+
+def read_record(token):
+    key = _key()
+    if not key or not isinstance(token, str):
+        return None
+    try:
+        raw = base64.b64decode(token, altchars=b"-_", validate=True)
+        if not hmac.compare_digest(raw[:32], hmac.digest(key, raw[32:], "sha256")):
+            return None
+        return json.loads(zlib.decompress(raw[32:]))
+    except (ValueError, TypeError, UnicodeError, zlib.error):
+        return None
+
+
+def decisions(items):
+    for item in items:
+        if item.get("decision"):
+            yield item
+        yield from decisions(item.get("children", []))
+
+
+def advice_row(view, arguments):
+    report = arguments.get("report") or {}
+    if not report.get("portfolio") or not view.get("company") or not view.get("receipt"):
+        return None
+    groups = view["groups"]
+    votes = list(decisions(groups))
+    case = read_record(report.get("portfolio_case"))
+    verified = (case and case.get("kind") == "case" and case.get("case_id") == arguments.get("case_id")
+                and case.get("receipt") == view["receipt"] and case.get("canonical") == view["company"]
+                and case.get("cutoff_at") == arguments.get("cutoff_at")
+                and set(case["ids"]) == {str(v["id"]) for v in votes})
+    incomplete = not verified or view["problems"] or any(row.get("unchecked") for row in votes)
+    prepared = read_record(report.get("portfolio_preparation"))
+    name = view["company"]
+    if prepared and prepared.get("canonical") == name and prepared.get("receipt") == view["receipt"]:
+        name = prepared["company"]
+    return {"company": name, "canonical": view["company"], "receipt": view["receipt"], "meeting": report.get("meeting", ""),
+            "status": "review" if incomplete else "done", "groups": groups, "settings": view["settings"],
+            "cutoff_at": arguments.get("cutoff_at", ""), "problems": view["problems"],
+            "reason": "" if verified else "전체 표결 목록과 기준시각의 대조 필요"}
+
+
+async def prepare_company(company, year, meeting_type, cutoff):
+    from .shareholder_meeting import build_shareholder_meeting_payload
+    p = await build_shareholder_meeting_payload(company, scope="summary", year=year or None, meeting_type=meeting_type)
+    data = p.get("data") or {}
+    notice = data.get("notice") or {}
+    selection = data.get("selected_meeting") or {}
+    day = selection.get("meeting_date")
+    target = notice.get("rcept_no")
+    if not day or not target or p.get("status") not in {"partial", "exact"}:
+        return {"company": company, "status": "unavailable", "reason": "회차 또는 소집공고를 특정할 수 없습니다."}
+    cutoff = cutoff or (date.fromisoformat(day[:10]) - timedelta(days=1)).isoformat() + "T17:00:00+09:00"
+    return {"company": company, "canonical": data.get("canonical_name") or company, "status": "ready",
+            "receipt": target, "meeting": day, "cutoff_at": cutoff, "groups": data.get("agendas") or []}
+
+
+def combine(companies, records):
+    rows = {name: {"company": name, "status": "pending"} for name in companies}
+    rank = {"pending": 0, "unavailable": 1, "ready": 2, "review": 3, "done": 4}
+    invalid = 0
+    for token in records:
+        row = read_record(token)
+        if not row or row.get("status") not in rank:
+            invalid += 1
+            continue
+        name = row["company"]
+        if name not in rows:
+            continue
+        prior = rows[name]
+        if prior.get("receipt") and row.get("receipt") and prior["receipt"] != row["receipt"]:
+            rows[name] = {"company": name, "status": "unavailable", "conflict": True,
+                          "reason": "서로 다른 주총 회차가 포함됐습니다. 비교할 회차의 기록만 선택하세요."}
+        elif not prior.get("conflict") and rank[row["status"]] >= rank[prior["status"]]:
+            rows[name] = row
+    return rows, invalid
+
+
+async def finish_company(mcp, row, request):
+    from open_proxy_mcp.tools._meeting_views import advice_view
+
+    start = getattr(mcp, "_portfolio_proxy_advice_start", None)
+    finish = getattr(mcp, "_portfolio_proxy_advice_finish", None)
+    if not start or not finish:
+        return {**row, "status": "unavailable", "reason": "이 서버에 의결권 권고 도구가 설치되지 않았습니다."}, None
+    if request.get("receipt") != row["receipt"]:
+        return {**row, "status": "unavailable", "reason": "판단문과 소집공고의 접수번호가 다릅니다."}, None
+    company, receipt, cutoff = row["canonical"], row["receipt"], row["cutoff_at"]
+    options = request.get("settings") or {}
+    st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))
+    if not st.get("case_id") or not st.get("ballots_draft"):
+        return {**row, "status": "unavailable", "reason": "분석 기준시각의 표결 목록을 확인할 수 없습니다."}, None
+    expected = {str(b["ballot_unit_id"]) for b in st["ballots_draft"]}
+    ballots = request.get("ballots") or []
+    if not all(isinstance(b, dict) for b in ballots):
+        return {**row, "status": "ready", "reason": "표결별 판단 입력을 확인하세요."}, None
+    ids = [str(b.get("ballot_unit_id", "")) for b in ballots]
+    if len(ids) != len(set(ids)) or set(ids) != expected:
+        return {**row, "reason": "소집공고의 전체 표결 단위와 판단문이 일치하지 않습니다."}, None
+    settings = {**(st.get("settings") or {}), **options}
+    report = {"company": company, "meeting": row["meeting"], "notice_rcept_no": receipt, "portfolio": True,
+              "portfolio_preparation": record(row), "portfolio_case": record({
+                  "kind": "case", "case_id": st["case_id"], "canonical": company, "receipt": receipt,
+                  "cutoff_at": cutoff, "ids": sorted(expected)})}
+    args = {"case_id": st["case_id"], "cutoff_at": cutoff, "ballots": ballots, "settings": settings, "report": report}
+    raw = await finish(**args)
+    view = advice_view("proxy_advice_finish", raw, args)
+    if not view:
+        return {**row, "reason": "권고 검증 응답을 확인할 수 없습니다."}, None
+    return advice_row(view, args), view

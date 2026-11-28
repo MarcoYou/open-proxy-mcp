@@ -136,6 +136,9 @@ def tool_error_boundary(mcp):
 
     def wrapping_tool(*d_args, **d_kwargs):
         def deco(fn):
+            if fn.__name__ in {"proxy_advice_start", "proxy_advice_finish"}:
+                # A portfolio processes one issuer at a time inside its existing pacing slot.
+                setattr(mcp, "_portfolio_" + fn.__name__, fn)
             options = dict(d_kwargs)
             meta = chart_tool_meta(fn.__name__)
             if meta:

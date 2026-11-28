@@ -101,6 +101,33 @@ td.numeric { text-align: end; white-space: nowrap; }
   .columns > h4 { display: none; }
   .columns p:before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
 }
+
+.report-head { border-bottom: 2px solid var(--ink); padding: 4px 0 9px; margin-bottom: 10px; }
+.report-kind { color: var(--muted); font-size: 12px; margin-bottom: 3px; }
+.report-head h2 { font-size: 21px; font-weight: 650; }
+.report-meta { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px 16px; margin: 8px 0 0; }
+.report-meta > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; border-top: 1px solid var(--rule); padding: 3px 0; }
+.report-meta dt,.report-meta dd { font-size: 12px; margin: 0; }
+.report-meta dt,.issuer-status { color: var(--muted); }
+.vote-tally { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; margin: 8px 0 12px; }
+.vote-counts { display: flex; gap: 10px; }
+.count-cell { flex: 1; display: grid; }
+.count-cell strong { font: 650 26px/1.12 "IBM Plex Mono",ui-monospace,monospace; }
+.count-cell span,.issuer-status { font-size: 12px; }
+[data-tone=review] { color: #865d26; }
+.distribution { display:flex; overflow:hidden; background:var(--soft); border-radius:3px; min-height:5px; margin:7px 0 4px; }
+.portion { background:var(--muted); }.portion[data-tone=positive]{background:#2d8465}.portion[data-tone=negative]{background:#b03432}.portion[data-tone=review]{background:#ac782e}
+.publication { width: 100%; height: min(65vh,540px); min-height: 300px; border: 1px solid var(--rule); background:var(--paper); }
+.portfolio-controls,.portfolio-pages { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.portfolio-controls input { min-width:0; width: min(14em, 55%); border:1px solid var(--rule); border-radius:4px; padding:5px 7px; color:var(--ink); background:var(--paper);font:inherit; }
+.issuer-status { font-weight:500; margin-left:5px; }
+.issuer-distribution { display:inline-flex; align-items:center; flex-wrap:wrap; gap:8px; float:inline-end; }
+.issuer-distribution .distribution { width:64px; min-height:6px; }
+.issuer-distribution small { font-weight:500; font-variant-numeric:tabular-nums; }
+.portfolio-pages { justify-content:flex-end; color:var(--muted); }
+.portfolio-pages button:disabled { opacity:.45; cursor:default; }
+@media (prefers-color-scheme:dark) { [data-tone=review] { color:#efbe6f; } }
+@media (max-width:450px) { .issuer-distribution { display:flex; float:none; margin-left:16px; }.report-meta { grid-template-columns:1fr; } }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
@@ -388,11 +415,165 @@ function reportNodes(items, parent) {
     parent.append(node);
   }
 }
+const portfolioStatus = {pending:"미조회", ready:"분석 준비", unavailable:"조회 확인 필요", done:"분석 완료", review:"검토 필요"};
+const votePalette = {FOR:"positive", AGAINST:"negative", REVIEW:"review"};
+function flattenVotes(groups) {
+  return groups.flatMap(item => [...(item.decision ? [item] : []), ...flattenVotes(item.children || [])]);
+}
+function voteCounts(groups) {
+  const counts = {FOR:0, AGAINST:0, REVIEW:0, OTHER:0};
+  for (const item of flattenVotes(groups)) counts[Object.hasOwn(votePalette,item.decision) ? item.decision : "OTHER"]++;
+  return counts;
+}
+function distribution(counts) {
+  const bar = textNode("div", "", "distribution");
+  bar.setAttribute("aria-hidden","true");
+  for (const [key,count] of Object.entries(counts)) {
+    if (!count) continue;
+    const part = textNode("span", "", "portion");
+    part.dataset.tone = votePalette[key] || "neutral";
+    part.style.flexGrow = String(count);
+    bar.append(part);
+  }
+  return bar;
+}
+function tally(groups, subtitle) {
+  const panel = textNode("section", "", "vote-tally");
+  const counts = voteCounts(groups);
+  const cells = textNode("div", "", "vote-counts");
+  for (const key of Object.keys(counts)) {
+    if (key === "OTHER" && !counts.OTHER) continue;
+    const cell = textNode("div", "", "count-cell");
+    cell.dataset.tone = votePalette[key] || "neutral";
+    cell.append(textNode("strong", String(counts[key])),textNode("span",voteNames[key] || "기타"));
+    cells.append(cell);
+  }
+  panel.append(cells,distribution(counts),textNode("p",subtitle,"muted"));
+  return panel;
+}
+function publicationFrame(publication) {
+  const details = textNode("details","","agenda-branch");
+  details.append(textNode("summary","원본 양식으로 읽기"));
+  details.addEventListener("toggle", () => {
+    if (!details.open || details.querySelector("iframe")) return;
+    const frame = document.createElement("iframe");
+    frame.className = "publication";
+    frame.title = publication.title || "의결권 행사 권고 보고서";
+    frame.setAttribute("sandbox","");
+    frame.setAttribute("referrerpolicy","no-referrer");
+    frame.srcdoc = publication.html;
+    details.append(frame);
+  });
+  return details;
+}
+function reportHead(root, view) {
+  const pub = view.publication || {};
+  const header = textNode("header","","report-head");
+  header.append(textNode("p","의결권 행사 권고 보고서","report-kind"),
+                textNode("h2",[view.company,view.meeting].filter(Boolean).join(" · ") || pub.title || "의결권 권고 초안"));
+  const meta = pub.metadata || {};
+  const facts = textNode("dl","","report-meta");
+  for (const [label,value] of Object.entries(meta).slice(0,4)) {
+    const pair = document.createElement("div");
+    pair.append(textNode("dt",label),textNode("dd",value));
+    facts.append(pair);
+  }
+  if (facts.childElementCount) header.append(facts);
+  root.append(header,tally(view.groups,"표결별 권고 · 사람 미검토 초안 · 실제 투표 미전송"));
+  if (pub.html) root.append(publicationFrame(pub));
+}
+function renderPortfolio(root, view) {
+  const roster = view.companies;
+  const rowsWithVotes = roster.filter(r=>["done","review"].includes(r.status));
+  const done = roster.filter(r=>r.status==="done").length;
+  const panel = textNode("header","","report-head");
+  panel.append(textNode("p","의결권 행사 권고 보고서","report-kind"),textNode("h2","기업별 의결권 분석"),
+    textNode("p",`분석 완료 ${done} / ${roster.length}개사`,"meeting-info"));
+  root.replaceChildren(panel);
+  if (rowsWithVotes.length) root.append(tally(rowsWithVotes.flatMap(r=>r.groups),"검증 응답이 있는 회사의 표결만 합산 · 사람 미검토 초안"));
+  if (view.invalid_records) root.append(textNode("p",`이 연결에서 확인되지 않은 기록 ${view.invalid_records}건`,"muted"));
+  const controls=textNode("div","","portfolio-controls");
+  const search=document.createElement("input");
+  search.type="search"; search.placeholder="회사명 검색"; search.setAttribute("aria-label","회사명 검색");
+  const filter=document.createElement("select");
+  filter.setAttribute("aria-label","비교할 회사");
+  for(const [val,label] of Object.entries({all:"전체 회사",against:"반대 안건 있음",review:"검토 안건·확인 필요",open:"분석 미완료",done:"분석 완료"})) filter.add(new Option(label,val));
+  const order=document.createElement("select");
+  order.setAttribute("aria-label","회사 정렬");
+  for (const [value,label] of [["input","요청 순서"],["against","반대 많은 순"],["review","검토 많은 순"]]) order.add(new Option(label,value));
+  controls.append(search,filter,order);
+  const listing=textNode("div","","portfolio-list");
+  const pages=textNode("div","","portfolio-pages");
+  root.append(controls,listing,pages);
+  let page=0;
+  function update() {
+    const found=roster.filter(r=>{
+      if (![r.company,r.canonical].filter(Boolean).some(n=>n.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))) return false;
+      const counts=voteCounts(r.groups || []);
+      return filter.value==="all" || (filter.value==="against" && counts.AGAINST>0)
+        || (filter.value==="review" && (counts.REVIEW>0 || ["review","unavailable"].includes(r.status)))
+        || (filter.value==="open" && r.status!=="done") || (filter.value==="done" && r.status==="done");
+    });
+    if (order.value !== "input") {
+      const key = order.value === "against" ? "AGAINST" : "REVIEW";
+      found.sort((a,b)=>voteCounts(b.groups || [])[key]-voteCounts(a.groups || [])[key]);
+    }
+    const size=10;
+    const last=Math.max(0,Math.ceil(found.length/size)-1);
+    page=Math.min(page,last);
+    listing.replaceChildren(); pages.replaceChildren();
+    if (!found.length) listing.append(textNode("p","조건에 맞는 회사가 없습니다.","muted"));
+    for(const r of found.slice(page*size,(page+1)*size)) {
+      const node=textNode("details","","agenda-branch company-report");
+      const head=document.createElement("summary");
+      const name=textNode("span",r.company,"issuer-name");
+      const state=textNode("span",portfolioStatus[r.status],"issuer-status");
+      head.append(name," ",state);
+      const counts=voteCounts(r.groups || []);
+      if (["done","review"].includes(r.status)) {
+        const line=textNode("span","","issuer-distribution");
+        line.append(distribution(counts),textNode("small",`찬성 ${counts.FOR} · 반대 ${counts.AGAINST} · 검토 ${counts.REVIEW}`));
+        head.append(line);
+      }
+      node.append(head);
+      node.addEventListener("toggle",()=>{
+        if (!node.open || node.childElementCount>1) return;
+        if (r.meeting) node.append(textNode("p",r.meeting,"meeting-info"));
+        if (r.cutoff_at) node.append(textNode("p","분석 기준시각 · "+r.cutoff_at,"muted"));
+        if (r.settings?.stance || r.settings?.firmness) {
+          const stance={active:"적극",neutral:"중립",conservative:"보수",all:"전체 성향"};
+          const firmness={decisive:"결론우선",balanced:"균형",cautious:"신중"};
+          node.append(textNode("p",[stance[r.settings.stance],firmness[r.settings.firmness]].filter(Boolean).join(" · "),"muted"));
+        }
+        if (r.reason) node.append(textNode("p",r.reason));
+        if (r.status==="pending") node.append(textNode("p","아직 이 회사의 소집공고를 조회하지 않았습니다.","muted"));
+        if (r.status==="ready") node.append(textNode("p","소집공고 안건 · 권고 작성 전","muted"));
+        for(const group of r.groups || []) node.append(agendaBranch(group));
+        const publication = view.reports?.[r.company]?.publication;
+        if(publication?.html) node.append(publicationFrame(publication));
+        if(r.receipt) node.append(filingLink("소집공고 원문",r.receipt));
+      });
+      listing.append(node);
+    }
+    if(last>0){
+      const back=button("이전",()=>{page--;update()});
+      const next=button("다음",()=>{page++;update()});
+      back.disabled=page===0;next.disabled=page===last;
+      pages.append(back,textNode("span",`${page+1} / ${last+1}`),next);
+    }
+  }
+  search.addEventListener("input",()=>{page=0;update()});
+  for (const select of [filter,order]) select.addEventListener("change",()=>{page=0;update()});
+  update();
+}
+
 function renderAgenda(view) {
   const root = el("agenda");
+  if (view.kind === "portfolio") { renderPortfolio(root,view); return; }
   const title = {notice:"주주총회 안건", results:"주주총회 표결 결과", draft:"의결권 분석 · 표결 목록", advice:"의결권 권고 초안"}[view.kind];
   root.replaceChildren(textNode("h2", [view.company, title].filter(Boolean).join(" · ")));
-  if (view.kind === "advice" || view.kind === "draft") root.append(textNode("p", "사람 미검토 · 실제 투표 미전송", "muted"));
+  if (view.kind === "advice") { root.replaceChildren(); reportHead(root,view); }
+  if (view.kind === "draft") root.append(textNode("p", "사람 미검토 · 실제 투표 미전송", "muted"));
   if (view.problems) root.append(textNode("p", "남은 검토 사항 · " + view.problems + "건"));
   if (view.kind === "advice" || view.kind === "draft") {
     const settings = view.settings || {};

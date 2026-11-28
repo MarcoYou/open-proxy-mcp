@@ -39,11 +39,46 @@ def advice_view(name, text, arguments):
                        "proposer": draft.get("proposer", ""), "problems": row.get("problems", []),
                        "unchecked": bool(row.get("decision_unchecked"))})
     sections = report_sections(payload.get("report_html"))
-    return {"kind": "draft" if start else "advice", "sections": sections, "company": payload.get("company") or report.get("company") or "",
+    publication = source_report(payload.get("report_html"))
+    return {"kind": "draft" if start else "advice", "sections": sections, "publication": publication,
+            "meeting": report.get("meeting", ""), "cutoff": arguments.get("cutoff_at", ""), "company": payload.get("company") or report.get("company") or "",
             "groups": numbered_groups(listed), "report": payload.get("report_markdown") or "",
             "settings": payload.get("settings") or arguments.get("settings") or {},
             "problems": payload.get("problem_count"), "notes": payload.get("notes", []) if start else [],
             "receipt": payload.get("notice_rcept_no") or report.get("notice_rcept_no") or ""}
+
+
+def source_report(html):
+    """Keep the report publisher's typography, figures and native disclosure controls."""
+    if not html:
+        return {}
+    from bs4 import BeautifulSoup
+
+    doc = BeautifulSoup(html, "html.parser")
+    generator = doc.select_one('meta[name="generator"]')
+    if not generator or not generator.get("content", "").startswith("opm-report-html-") or not doc.head:
+        return {}
+    title = doc.select_one(".doc-head h1")
+    metadata = {}
+    for pair in doc.select(".doc-head .meta > div"):
+        dt, dd = pair.find("dt"), pair.find("dd")
+        if dt and dd:
+            metadata[dt.get_text(" ", strip=True)] = dd.get_text(" ", strip=True)
+    # No executable content or external assets in the embedded publication.
+    for tag in doc.select("script, iframe, object, embed, form, button, link, base, meta[http-equiv]"):
+        tag.decompose()
+    for tag in doc.find_all(True):
+        for attr in list(tag.attrs):
+            if attr.lower().startswith("on") or attr in {"src", "srcset", "action", "formaction", "srcdoc", "ping"}:
+                del tag[attr]
+        if tag.has_attr("href") and not str(tag["href"]).startswith("#"):
+            # The outer widget exposes the filing link. Keep all source text here.
+            del tag["href"]
+    csp = doc.new_tag("meta")
+    csp["http-equiv"] = "Content-Security-Policy"
+    csp["content"] = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    doc.head.insert(0, csp)
+    return {"html": str(doc), "title": title.get_text(" ", strip=True) if title else "", "metadata": metadata}
 
 
 def report_sections(html):

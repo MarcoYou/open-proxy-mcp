@@ -26,12 +26,12 @@ _FINANCIAL_SCOPES = {
     "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v6.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v7.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 def chart_tool_meta(name):
-    if name in _SCOPES or name in {"shareholder_meeting_notice", "proxy_advice_start", "proxy_advice_finish"}:
+    if name in _SCOPES or name in {"shareholder_meeting_notice", "proxy_advice_start", "proxy_advice_finish", "proxy_advice_portfolio"}:
         return {"ui": {"resourceUri": CHART_URI}, "openai/outputTemplate": CHART_URI}
     return {}
 
@@ -61,7 +61,26 @@ def with_chart_output(fn):
         async def advice(*args, **kwargs):
             text = await fn(*args, **kwargs)
             view = advice_view(fn.__name__, text, kwargs)
-            return attach_view(text, {"opm/agenda": view}) if view else text
+            if not view:
+                return text
+            if view["kind"] == "draft":
+                from open_proxy_mcp.services.voting_portfolio import record
+                data = json.loads(text)
+                if data.get("case_id"):
+                    proof = record({"kind": "case", "case_id": data["case_id"], "canonical": data.get("company"),
+                                    "receipt": data.get("notice_rcept_no"), "cutoff_at": data.get("cutoff_at"),
+                                    "ids": [str(b["ballot_unit_id"]) for b in data["ballots_draft"]]})
+                    if proof:
+                        data["portfolio_case"] = proof
+                        text = json.dumps(data, ensure_ascii=False)
+            if view["kind"] == "advice" and (kwargs.get("report") or {}).get("portfolio"):
+                from open_proxy_mcp.services.voting_portfolio import advice_row, record
+                row = advice_row(view, kwargs)
+                if row:
+                    data = json.loads(text)
+                    data["portfolio_record"] = record(row)
+                    text = json.dumps(data, ensure_ascii=False)
+            return attach_view(text, {"opm/agenda": view})
 
         return advice
     if fn.__name__ not in _SCOPES:

@@ -1,0 +1,76 @@
+"""Prepare company meetings in pages and compare verified voting recommendations."""
+import asyncio
+import json
+from collections import Counter
+import logging
+from datetime import datetime
+
+from ._meeting_views import MeetingText
+from open_proxy_mcp.services.voting_portfolio import combine, finish_company, prepare_company, record
+
+
+def summary(row):
+    from open_proxy_mcp.services.voting_portfolio import decisions
+
+    counts = Counter(item["decision"] for item in decisions(row.get("groups", [])))
+    return {"company": row["company"], "status": row["status"], "counts": dict(counts)}
+
+
+def register_tools(mcp):
+    @mcp.tool()
+    async def proxy_advice_portfolio(companies: list[str], records: list[str] | None = None,
+                                     mode: str = "prepare", offset: int = 0, page_size: int = 3,
+                                     year: int = 0, meeting_type: str = "auto", cutoff_at: str = "",
+                                     judgments: list[dict] | None = None) -> str:
+        """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
+        when: 둘 이상 기업의 의결권 분석, 일괄 권고, 포트폴리오 반대·검토 안건 비교.
+        companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
+        mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
+        mode=finish: 회사별 판단문을 한꺼번에 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
+            receipt(소집공고), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
+        records: 준비 단계 및 회사별 최종 권고 응답의 portfolio_record 목록. 동일 연결에서 발급한 기록만 사용한다.
+        workflow: 다음 쪽이 있으면 그대로 이어간다. 준비된 회사별로 제시된 분석을 수행해 최종 보고서에 portfolio=true, 준비 기록(portfolio_preparation), 분석 시작 기록(portfolio_case)을 담는다. 마지막에 전체 회사와 최종 기록을 compare로 전달한다. 미완료는 그대로 표시한다.
+        cutoff_at: 시간대가 있는 분석 기준시각. 미지정 시 각 회의 전날 오후 5시 한국시간.
+        """
+        names = list(dict.fromkeys(n.strip() for n in companies if n.strip()))
+        if not names or mode not in {"prepare", "finish", "compare"} or offset < 0 or not 1 <= page_size <= 30:
+            return "회사 목록, 조회 방식(prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
+        if cutoff_at:
+            try:
+                if datetime.fromisoformat(cutoff_at).utcoffset() is None:
+                    raise ValueError
+            except ValueError:
+                return "분석 기준시각에 날짜와 시간대를 포함하세요."
+        rows, invalid = combine(names, records or [])
+        page = []
+        publications = {}
+        judgments_by_company = {j.get("company"): j for j in judgments or []}
+        if mode in {"prepare", "finish"}:
+            for i, name in enumerate(names[offset:offset + page_size]):
+                if (mode == "prepare" and rows[name]["status"] in {"ready", "review", "done"}) or rows[name].get("conflict"):
+                    continue
+                if mode == "finish" and (name not in judgments_by_company or rows[name]["status"] == "done"):
+                    continue
+                if i:
+                    await asyncio.sleep(.4)
+                try:
+                    row = rows[name] if rows[name]["status"] == "ready" else await prepare_company(name, year, meeting_type, cutoff_at)
+                    if mode == "finish" and row["status"] == "ready":
+                        row, detail = await finish_company(mcp, row, judgments_by_company[name])
+                        if detail:
+                            publications[name] = detail
+                except Exception:
+                    logging.getLogger(__name__).warning("Portfolio meeting lookup unavailable")
+                    row = {"company": name, "status": "unavailable", "reason": "공시 조회 실패. 이 회사부터 다시 조회하세요."}
+                rows[name] = row
+                item = {k: v for k, v in row.items() if k != "groups"}
+                item["portfolio_record"] = record(row)
+                if row["status"] == "ready":
+                    item["analysis_arguments"] = {"company": row["canonical"], "notice_rcept_no": row["receipt"],
+                                                  "cutoff_at": row["cutoff_at"]}
+                page.append(item)
+        next_offset = offset + page_size if mode != "compare" and offset + page_size < len(names) else None
+        view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
+        brief = {"companies": [summary(r) for r in rows.values()], "page": page,
+                 "next_offset": next_offset, "invalid_records": invalid, "human_reviewed": False, "votes_submitted": 0}
+        return MeetingText(json.dumps(brief, ensure_ascii=False), "opm/agenda", view)
