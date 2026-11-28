@@ -415,7 +415,7 @@ function reportNodes(items, parent) {
     parent.append(node);
   }
 }
-const portfolioStatus = {pending:"미조회", ready:"분석 준비", unavailable:"조회 확인 필요", done:"분석 완료", review:"검토 필요"};
+const portfolioStatus = {pending:"미조회", ready:"분석 준비", unavailable:"조회 확인 필요", done:"분석 완료", reported:"가져온 보고서", review:"검토 필요"};
 const votePalette = {FOR:"positive", AGAINST:"negative", REVIEW:"review"};
 function flattenVotes(groups) {
   return groups.flatMap(item => [...(item.decision ? [item] : []), ...flattenVotes(item.children || [])]);
@@ -488,11 +488,14 @@ function reportHead(root, view) {
 }
 function renderPortfolio(root, view) {
   const roster = view.companies;
-  const rowsWithVotes = roster.filter(r=>r.status==="done");
-  const done = roster.filter(r=>r.status==="done").length;
+  const hasReport = r => r.status === "done" || r.status === "reported";
+  const rowsWithVotes = roster.filter(hasReport);
+  const imported = rowsWithVotes.filter(r=>r.status==="reported").length;
+  const done = rowsWithVotes.length;
   const panel = textNode("header","","report-head");
   panel.append(textNode("p","의결권 행사 권고 보고서","report-kind"),textNode("h2","기업별 의결권 분석"),
     textNode("p",`분석 완료 ${done} / ${roster.length}개사`,"meeting-info"));
+  if (imported) panel.append(textNode("p", `이 연결의 완료 기록 ${done-imported}개사 · 다른 OPM에서 가져온 완료 보고서 ${imported}개사`, "meeting-info"));
   root.replaceChildren(panel);
   if (rowsWithVotes.length) root.append(tally(rowsWithVotes.flatMap(r=>r.groups),"검증 응답이 있는 회사의 표결만 합산 · 사람 미검토 초안"));
   if (view.invalid_records) root.append(textNode("p",`이 연결에서 확인되지 않은 기록 ${view.invalid_records}건`,"muted"));
@@ -536,9 +539,9 @@ function renderPortfolio(root, view) {
     const found=roster.filter(r=>{
       if (![r.company,r.canonical].filter(Boolean).some(n=>n.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))) return false;
       const counts=voteCounts(r.groups || []);
-      return filter.value==="all" || (filter.value==="against" && r.status==="done" && counts.AGAINST>0)
+      return filter.value==="all" || (filter.value==="against" && hasReport(r) && counts.AGAINST>0)
         || (filter.value==="review" && (counts.REVIEW>0 || ["review","unavailable"].includes(r.status)))
-        || (filter.value==="open" && r.status!=="done") || (filter.value==="done" && r.status==="done");
+        || (filter.value==="open" && !hasReport(r)) || (filter.value==="done" && hasReport(r));
     });
     if (order.value !== "input") {
       const key = order.value === "against" ? "AGAINST" : "REVIEW";
@@ -556,7 +559,7 @@ function renderPortfolio(root, view) {
       const state=textNode("span",portfolioStatus[r.status],"issuer-status");
       head.append(name," ",state);
       const counts=voteCounts(r.groups || []);
-      if (["done","review"].includes(r.status)) {
+      if (hasReport(r) || r.status==="review") {
         const line=textNode("span","","issuer-distribution");
         line.append(distribution(counts),textNode("small",`찬성 ${counts.FOR} · 반대 ${counts.AGAINST} · 검토 ${counts.REVIEW}`));
         head.append(line);
@@ -575,7 +578,7 @@ function renderPortfolio(root, view) {
         if (r.status==="pending") node.append(textNode("p","아직 이 회사의 소집공고를 조회하지 않았습니다.","muted"));
         if (r.status==="ready") node.append(textNode("p","소집공고 안건 · 권고 작성 전","muted"));
         for(const group of r.groups || []) node.append(agendaBranch(group));
-        if(r.status==="done"){
+        if(hasReport(r)){
           const openReport=button("회사 보고서 보기",()=>showReport(r,openReport));
           node.append(openReport);
         }

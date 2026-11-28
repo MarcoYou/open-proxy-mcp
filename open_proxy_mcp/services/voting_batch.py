@@ -34,7 +34,7 @@ def access(handle, names, additions=()):
     verified = []
     for token in additions:
         row = read_record(token)
-        if row and row.get("status") == "done":
+        if row and row.get("status") in {"done", "reported"}:
             verified.append((row, token))
     now = time.monotonic()
     with _lock:
@@ -60,10 +60,12 @@ def access(handle, names, additions=()):
                 previous = read_record(existing)
                 if any(previous.get(k) != row.get(k) for k in ("receipt", "cutoff_at", "settings", "groups")):
                     raise ValueError("같은 회사에 서로 다른 회차 또는 권고가 있습니다. 새 비교번호로 분리하세요.")
-                continue
+                if previous.get("status") == "done" or row["status"] == "reported":
+                    continue
             updates[name] = token
         size = sum(len(t) for item in _batches.values() for t in item.records.values())
-        if size + sum(map(len, updates.values())) > _BYTES:
+        increase = sum(len(token) - len(batch.records.get(name, "")) for name, token in updates.items())
+        if size + increase > _BYTES:
             raise ValueError("임시 비교 용량이 찼습니다. 페이지별 완료 기록으로 비교하세요.")
         batch.records.update(updates)
         return handle, list(batch.names), list(batch.records.values())

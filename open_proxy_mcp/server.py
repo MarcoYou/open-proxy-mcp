@@ -114,7 +114,7 @@ def build_mcp() -> MCPServer:
             "Use the voting advice tools for a voting analysis. For voting advice on two or more issuers, start with proxy_advice_portfolio for the whole list. "
             "For extraordinary meetings set meeting_type=extraordinary and omit year unless the user gave one. Read the evidence and rules returned for each issuer. Continue in the same turn. Submit all issuers' ballots, filing receipts and reasoning "
             "together in its finish mode to produce the final comparison and original-format reports. "
-            "If the receipts are known, finish needs no prior records. Use compare only to join multiple completed pages. "
+            "If the receipts are known, finish needs no prior records. Use compare for completed reports: if the user gives a comparison reference (비교번호), pass it as batch_id and open the full roster directly. "
             "Show the final native portfolio widget before answering. Never count a prepared meeting as a recommendation.\n\n"
             "When someone asks to see a chart, use the matching tool with format=chart. "
             "Display the returned MCP App in the conversation. "

@@ -35,7 +35,7 @@ def register_tools(mcp):
             mode=finish로 함께 보낸다. 이미 공시와 판단이 있으면 준비 기록 없이 실행할 수 있다. 한 쪽에 담긴 회사는
             이 응답으로 비교가 끝난다. 여러 쪽을 합칠 때만 페이지별 완료 기록을 compare에 전달한다.
         batch_id: 여러 쪽을 분석할 때 첫 조회에 "new"를 넣는다. 응답의 짧은 비교번호를 이후 호출에 유지한다.
-            완료된 쪽은 자동 합산된다. 같은 연결에서 번호와 mode=compare만 보내면 기존 전체 결과가 한 번에 열린다.
+            완료된 쪽은 자동 합산된다. 같은 연결에서 번호와 mode=compare만 보내면 기존 전체 결과가 한 번에 열린다. reported는 다른 OPM에서 끝내 가져온 보고서로, 이 서버에서 검증한 done과 구별한다.
             번호는 서버 메모리에 최대 2시간 유지되며 재시작 시 만료된다. records로 복원할 수 있다.
         cutoff_at: 시간대가 있는 분석 기준시각. 미지정 시 각 회의 전날 오후 5시 한국시간.
         """
@@ -68,8 +68,8 @@ def register_tools(mcp):
         judgments_by_company = {j.get("company"): j for j in judgments or []}
         if mode != "compare":
             for i, name in enumerate(names[offset:offset + page_size]):
-                if (mode == "prepare" and rows[name]["status"] in {"ready", "review", "done"}
-                        or mode == "analyze" and rows[name]["status"] == "done" or rows[name].get("conflict")):
+                if (mode == "prepare" and rows[name]["status"] in {"ready", "review", "done", "reported"}
+                        or mode == "analyze" and rows[name]["status"] in {"done", "reported"} or rows[name].get("conflict")):
                     continue
                 if mode == "finish" and (name not in judgments_by_company or rows[name]["status"] == "done"):
                     continue
@@ -116,8 +116,10 @@ def register_tools(mcp):
             except ValueError as error:
                 return str(error)
             completed, _ = combine(names, cached_records)
-            rows.update({name: row for name, row in completed.items() if row["status"] == "done"})
+            rows.update({name: row for name, row in completed.items() if row["status"] in {"done", "reported"}})
         next_offset = offset + page_size if mode != "compare" and offset + page_size < len(names) else None
+        if mode in {"prepare", "analyze"} and all(r["status"] in {"done", "reported"} for r in rows.values()):
+            next_offset = None
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
         brief = {"companies": [summary(r) for r in rows.values()], "page": page,
                  "next_offset": next_offset, "invalid_records": invalid, "human_reviewed": False, "votes_submitted": 0}

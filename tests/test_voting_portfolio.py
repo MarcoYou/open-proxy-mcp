@@ -89,3 +89,31 @@ def test_batch_restores_only_verified_completions_and_checks_connection():
             _ctx_opendart_key.reset(other)
     finally:
         _ctx_opendart_key.reset(key)
+
+def test_export_keeps_incomplete_judgments_out_of_comparisons():
+    from open_proxy_mcp.services.voting_batch import access
+    from open_proxy_mcp.services.voting_portfolio import advice_row
+
+    key = _ctx_opendart_key.set("test-portable-owner")
+    try:
+        receipt = "20260720000069"
+        cutoff = "2026-08-12T17:00:00+09:00"
+        case = record({"kind": "case", "case_id": "meeting", "canonical": "A", "receipt": receipt,
+                       "cutoff_at": cutoff, "ids": ["1"]})
+        args = {"case_id": "meeting", "cutoff_at": cutoff,
+                "report": {"portfolio": True, "portfolio_export": True, "portfolio_case": case}}
+        view = {"company": "A", "receipt": receipt, "groups": [{"id": "1", "decision": "AGAINST"}],
+                "settings": {}, "problems": 0}
+        portable = advice_row(view, args)
+        assert portable["status"] == "reported"
+        incomplete = advice_row({**view, "problems": 1}, args)
+        assert incomplete["status"] == "review"
+        handle, names, saved = access("new", ["A"], [record(incomplete)])
+        assert not saved
+        _, _, saved = access(handle, names, [record(portable)])
+        assert combine(names, saved)[0]["A"]["status"] == "reported"
+        direct = {**portable, "status": "done"}
+        _, _, saved = access(handle, names, [record(direct), record(portable)])
+        assert combine(names, saved)[0]["A"]["status"] == "done"
+    finally:
+        _ctx_opendart_key.reset(key)

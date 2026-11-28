@@ -61,8 +61,9 @@ def advice_row(view, arguments):
     name = view["company"]
     if prepared and prepared.get("canonical") == name and prepared.get("receipt") == view["receipt"]:
         name = prepared["company"]
+    status = "reported" if report.get("portfolio_export") else "done"
     return {"company": name, "canonical": view["company"], "receipt": view["receipt"], "meeting": report.get("meeting", ""),
-            "status": "review" if incomplete else "done", "groups": groups, "settings": view["settings"],
+            "status": "review" if incomplete else status, "groups": groups, "settings": view["settings"],
             "cutoff_at": arguments.get("cutoff_at", ""), "problems": view["problems"],
             "reason": "" if verified else "전체 표결 목록과 기준시각의 대조 필요"}
 
@@ -102,7 +103,7 @@ async def prepare_company(company, year, meeting_type, cutoff, receipt=""):
 
 def combine(companies, records):
     rows = {name: {"company": name, "status": "pending"} for name in companies}
-    rank = {"pending": 0, "unavailable": 1, "ready": 2, "review": 3, "done": 4}
+    rank = {"pending": 0, "unavailable": 1, "ready": 2, "review": 3, "reported": 4, "done": 5}
     invalid = 0
     for token in records:
         row = read_record(token)
