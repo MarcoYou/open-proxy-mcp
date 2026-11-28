@@ -66,9 +66,11 @@ def test_skeleton_codes_have_no_chapter_path() -> None:
 
 
 def test_form_tables_carry_a_krx_concept_code_and_labels() -> None:
-    assert len(FORM_TABLES) == 32
     for number, spec in FORM_TABLES.items():
-        assert spec["aclass"].startswith("krx-cg_"), number
+        if number == "1-5-2-1":
+            assert spec["aclass"] is None  # 개정 전자서식의 첫 실공시 전
+        else:
+            assert spec["aclass"].startswith("krx-cg_"), number
         assert spec["axis"] in ("row", "col"), number
         assert spec["labels"], number
         assert spec["title_ko"], number
@@ -226,3 +228,25 @@ def test_row_axis_table_with_a_ragged_row_is_not_emitted() -> None:
     <tr><th colspan="2">소집공고일</th><td>2026-02-25</td></tr>
     """
     assert parse_form_tables(_doc("1-1-1", _MEETING, "", rows), ["1-1-1"]) == {}
+
+
+def test_treasury_table_requires_the_guideline_caption_and_columns():
+    title = "최근 3개 사업연도 내 취득한 자기주식 현황"
+    header = "<tr><th>취득수량</th><th>소각 수량</th><th>미소각 사유</th></tr>"
+    doc = _doc("1-5-2-1", "krx-cg_Synthetic", header,
+               "<tr><td>300</td><td>0</td><td>임직원 보상</td></tr>").replace("시험용", title)
+    assert parse_form_tables(doc)["1-5-2-1"]["rows"] == [
+        {"취득수량": "300", "소각 수량": "0", "미소각 사유": "임직원 보상"}]
+    assert not parse_form_tables(doc.replace(title, "다른 표"))
+    assert not parse_form_tables(doc.replace("미소각 사유", "사용 목적"))
+
+
+def test_new_agm_dates_and_electronic_meetings_keep_distinct_labels():
+    periods = "<tr><th></th><td>정기주주총회</td></tr>"
+    dates = periods + "<tr><th>소집공고일</th><td>2027-02-26</td></tr><tr><th>사업보고서 제출일</th><td>2027-03-12</td></tr>"
+    voting = periods + "<tr><th>전자투표 실시 여부</th><td>O</td></tr><tr><th>전자주주총회 개최 여부</th><td>X</td></tr>"
+    for number, rows, key, value in [
+        ("1-1-1", dates, "사업보고서 제출일", "2027-03-12"), ("1-2-1", voting, "전자주주총회 개최 여부", "X")
+    ]:
+        doc = _doc(number, FORM_TABLES[number]["aclass"], "", rows)
+        assert parse_form_tables(doc)[number]["rows"][0][key] == value

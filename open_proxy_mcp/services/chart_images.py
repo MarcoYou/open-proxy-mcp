@@ -188,8 +188,12 @@ def _governance(p):
         return labels.get(str(v or "").replace(" ", ""), "미상")
     data = [(r["label"], status(r.get("prior")), status(r.get("current"))) for r in rows]
     meta = d.get("report_meta") or {}
+    source_header = meta.get("metric_prior_header")
+    prior_header = source_header or "직전기"
     title = f"{d.get('canonical_name') or p.get('subject', '')} · 지배구조 핵심지표"
     caption = f"기준 {meta.get('reporting_period_end') or '미상'} · 공시 {meta.get('rcept_dt') or '미상'} · DART {meta.get('rcept_no') or ''}"
+    if source_header:
+        caption += f" · 비교 기준 {source_header}"
     wrapped = [fill(label, width=26) for label, _, _ in data]
     heights = [max(1.4, (s.count("\n")+1)*.92) for s in wrapped]
     fig = _figure(title, max(3, 1.4 + sum(heights)*.28), width=5.6)
@@ -198,13 +202,13 @@ def _governance(p):
     bottom = sum(heights)
     ax.set(xlim=(0,1), ylim=(-1.4,bottom+1.8))
     ax.text(.01, bottom+.85, "핵심지표", weight="bold", color=_MUTED)
-    for x, heading in ((.76,"직전기"),(.92,"당기")):
+    for x, heading in ((.76, "비교값" if source_header else prior_header), (.92, "당기")):
         ax.text(x,bottom+.85,heading,ha="center",weight="bold")
     y = bottom
     for label, height, (_, prior, curr) in zip(wrapped, heights, data):
         y -= height/2
         name = label.replace("\n", " ")
-        group = fig.chart_marks.group(name, f"{name} · 직전기 {prior} · 당기 {curr}")
+        group = fig.chart_marks.group(name, f"{name} · {prior_header} {prior} · 당기 {curr}")
         fig.chart_marks.artist(group, ax.text(.01,y,label,va="center",fontsize=9.5))
         for x,s in ((.76,prior),(.92,curr)):
             border, face = _STATE_COLORS[s]
@@ -216,7 +220,7 @@ def _governance(p):
         y -= height/2
         ax.hlines(y, .01, .985, color=_RULE, linewidth=.5)
     ax.text(.01,-.95,caption,fontsize=9,color=_MUTED)
-    return fig, f"**{title}** · {caption}\n\n" + _figure_table(fig, ["항목","직전기","당기"], data)
+    return fig, f"**{title}** · {caption}\n\n" + _figure_table(fig, ["항목", prior_header, "당기"], data)
 
 
 def _percent_value(raw):

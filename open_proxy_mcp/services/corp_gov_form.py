@@ -139,6 +139,14 @@ FORM_TABLES: dict[str, dict[str, Any]] = {
         "axis": 'col',
         "labels": ['구분', '당기', '전기', '전전기'],
     },
+    '1-5-2-1': {
+        # 거래소 2026.11 개정 전문. 전자서식 개념코드는 첫 제출분에서 확인한다.
+        "aclass": None,
+        "title_ko": "최근 3개 사업연도내 취득한 자기주식 현황",
+        "axis": "col",
+        "labels": ["취득기간", "취득 개시일", "취득 종료일", "주식 종류", "취득 수량", "취득 금액",
+                   "취득 목적", "소각 수량", "미소각 수량", "미소각 사유", "자기주식 보유처분 계획서 주주총회 승인여부"],
+    },
     '2-1-1-1': {
         "aclass": 'krx-cg_NumberOfAuthorizedSharesAbstract',
         "title_ko": '발행가능 주식총수(주)',
@@ -326,6 +334,8 @@ KEY_LABELS: dict[str, list[str]] = {
     "1-1-1": ["주주총회"],
     "1-2-1": ["주주총회"],
     "1-2-2": ["주주총회", "의안"],
+    "1-4-1": ["배당 회차"],
+    "1-5-2-1": [],
     "4-1-2": ["이사"],
     "4-2-1": ["이사"],
     "4-3-1": ["주주총회", "후보"],
@@ -350,7 +360,7 @@ _KEY_SHAPES: dict[str, re.Pattern[str]] = {
 }
 _KEY_SHAPE_MIN = 0.7
 
-_TABLE_NUM_RE = re.compile(r"^표\s*([\d\-]+)\s*[:：]")
+_TABLE_NUM_RE = re.compile(r"^[<〈]?\s*표\s*([\d\-]+)\s*[:：]")
 
 
 def _text(node: Any) -> str:
@@ -410,14 +420,14 @@ def _column_labels(header_rows: list[Any], key_labels: list[str]) -> list[str]:
     return list(key_labels) + labels[leading:]
 
 
-def _parse_fact_table(table: Any, number: str) -> dict[str, Any] | None:
+def _parse_fact_table(table: Any, number: str, keys: list[str]) -> dict[str, Any] | None:
     rows = table.findall(".//tr")
     header_rows = [tr for tr in rows if len(tr) and all(cell.tag == "th" for cell in tr)]
     body_rows = rows[len(header_rows):]
     if not header_rows or not body_rows:
         return None
-    labels = _column_labels(header_rows, KEY_LABELS.get(number, []))
-    if not labels:
+    labels = _column_labels(header_rows, keys)
+    if not labels or len(set(labels)) != len(labels):
         return None
     # 행마다 칸 수가 머리글과 맞는지 따로 본다 — 한 행이라도 어긋나면 그 아래가 통째로
     # 밀린 값을 이름에 붙이게 되므로, 맞추기보다 그 표를 내지 않는다.
@@ -431,7 +441,6 @@ def _parse_fact_table(table: Any, number: str) -> dict[str, Any] | None:
         record = {labels[c]: grid.get((r, c), "") for c in range(width)}
         if any(record.values()):
             records.append(record)
-    keys = KEY_LABELS.get(number, [])
     if keys and not _key_column_holds(records, labels[0], _KEY_SHAPES.get(number)):
         labels = [f"키{i + 1}" for i in range(len(keys))] + labels[len(keys):]
         records = [dict(zip(labels, row.values())) for row in records]
@@ -533,15 +542,28 @@ def parse_form_tables(html: str, numbers: list[str] | None = None) -> dict[str, 
             continue
         spec = FORM_TABLES.get(number)
         table = group.find('.//table[@class="fact-table"]')
-        if spec is None or table is None or spec["aclass"] != aclass:
+        if spec is None or table is None:
             continue
+        title = re.sub(r"[>〉](?:\s*\d+\))?\s*$", "", (label or "")[matched.end():]).strip()
+        if spec["aclass"] is None:
+            # 새 표는 번호만으로 회수하지 않는다. 제목과 실제 머리글도 대조한다.
+            compact_title = re.sub(r"\s+", "", title)
+            headers = {re.sub(r"\s+", "", _text(cell)) for cell in table.iter("th")}
+            if (re.sub(r"\s+", "", spec["title_ko"]) != compact_title
+                    or not {"취득수량", "소각수량", "미소각사유"} <= headers):
+                continue
+        elif spec["aclass"] != aclass:
+            continue
+        keys = KEY_LABELS[number]
+        if number == "5-2-1" and "독립이사" in title.replace(" ", ""):
+            keys = ["독립이사"]
         parsed = (
             _parse_row_axis_table(table, number)
             if spec["axis"] == "row"
-            else _parse_fact_table(table, number)
+            else _parse_fact_table(table, number, keys)
         )
         if parsed:
-            found[number] = {"title": spec["title_ko"], **parsed}
+            found[number] = {"title": title or spec["title_ko"], **parsed}
     return found
 
 
@@ -1112,8 +1134,11 @@ COMPLIANCE_FLAGS: tuple[dict[str, Any], ...] = (
 )
 
 #: Y/N 이 아닌 값도 온다 — 배당을 안 한 회사는 예측가능성 항목에 「배당 미실시」를 적는다.
-_FLAG_YES = "Y"
-_FLAG_NO = "N"
+_FLAG_VALUES = {"Y(O)": True, "Y": True, "YES": True, "N(X)": False, "N": False, "NO": False}
+
+
+def _flag_wording(text: str) -> str:
+    return re.sub(r"\s+", "", text).rstrip(".").replace("사외이사", "독립이사")
 
 
 def parse_compliance_flags(html: str) -> list[dict[str, Any]]:
@@ -1138,19 +1163,29 @@ def parse_compliance_flags(html: str) -> list[dict[str, Any]]:
         nth[aclass] = nth.get(aclass, 0) + 1
         spec = known.get((aclass, nth[aclass]))
         raw = (cells[0].get("valuetxt") or "").strip()
-        head = raw[:1]
-        label = spec["label"] if spec else _flag_label(group)
+        # 문항이 추가되면 같은 개념코드의 순번이 밀릴 수 있다. 보이는 질문과 라벨을 먼저 읽는다.
+        label = _flag_label(group)
+        section, question = _flag_context(group)
+        if spec and ((label and _flag_wording(label) != _flag_wording(spec["label"]))
+                     or (section and section != spec["section"])
+                     or (question and _flag_wording(question) != _flag_wording(spec["question"]))):
+            spec = None
+        section = section or (spec or {}).get("section", "")
+        label = label or (spec or {}).get("label", "")
+        same_metric = (spec or {}).get("same_as_metric", "")
+        if "독립이사" in label:
+            same_metric = same_metric.replace("사외이사", "독립이사")
         found.append({
             # 답 옆에 붙은 라벨은 「시행 여부」·「소통 여부」처럼 무엇의 시행인지 못 말한다.
             # 무엇을 물었는지는 위쪽 `(N) …` 줄에 있고 그게 서식이 정한 질문이다.
-            "question": spec["question"] if spec else label,
+            "question": question or (spec or {}).get("question") or label,
             "label": label,
             "concept": aclass,
-            "section": (spec or {}).get("section", ""),
-            "principle": _principle_of((spec or {}).get("section", "")),
+            "section": section,
+            "principle": _principle_of(section),
             "value": raw,
-            "complied": True if head == _FLAG_YES else (False if head == _FLAG_NO else None),
-            "same_as_metric": (spec or {}).get("same_as_metric", ""),
+            "complied": _FLAG_VALUES.get(raw.replace(" ", "").upper()),
+            "same_as_metric": same_metric,
         })
     return found
 
@@ -1165,13 +1200,27 @@ def _principle_of(section: str) -> str:
 
 
 def _flag_label(group: Any) -> str:
-    """레지스트리에 없는 플래그의 라벨 — 바로 앞 문단에서 읽는다."""
+    """답 바로 앞의 서식 라벨을 읽는다."""
     node = group.getprevious()
-    for _ in range(2):
-        if node is None:
-            break
-        text = _text(node)
-        if text and len(text) < 100:
-            return text[:44]
-        node = node.getprevious()
+    if node is not None and node.tag in {"span", "p"}:
+        return _text(node)
     return ""
+
+
+def _flag_context(group: Any) -> tuple[str, str]:
+    container = group.getparent()
+    principle = next((p for p in container.iterancestors()
+                      if "detail-principle" in (p.get("class") or "").split()), None)
+    if principle is None:
+        return "", ""
+    heading = principle.find("section-1")
+    code = re.match(r"\[(\d{6})\]", _text(heading)) if heading is not None else None
+    for node in container.itersiblings(preceding=True):
+        if node.tag == "section-1":
+            break
+        prompt = node.find("span")
+        if prompt is not None:
+            match = re.match(r"(?:\(\d+\)|[가-하]\.)\s*(.+)", _text(prompt))
+            if match:
+                return code[1] if code else "", match[1]
+    return code[1] if code else "", ""

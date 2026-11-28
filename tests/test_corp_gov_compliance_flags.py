@@ -112,6 +112,18 @@ def test_empty_document_yields_no_flags() -> None:
     assert parse_compliance_flags("") == []
 
 
+def test_reused_concept_does_not_attach_an_old_question_to_the_new_answer():
+    doc = f"""<div class="detail-principle">
+      <section-1>[201100] (세부원칙 1-1) - 주총 정보 제공</section-1>
+      <div><span>(2) 사업보고서 제출 시점과 지연 사유</span></div>
+      <div><span>주총 2주 전 사업보고서 제출 여부</span><table-group aclass="{_SHARED}">
+        <table><tr><td valuetxt="N(X)">N(X)</td></tr></table></table-group></div></div>"""
+    [flag] = parse_compliance_flags(doc)
+    assert (flag["question"], flag["label"], flag["principle"]) == (
+        "사업보고서 제출 시점과 지연 사유", "주총 2주 전 사업보고서 제출 여부", "1-1")
+    assert flag["complied"] is False and not flag["same_as_metric"]
+
+
 def test_a_yes_is_not_always_good_so_no_rate_is_computed() -> None:
     """「불성실공시법인 지정」은 Y 가 제재를 받았다는 뜻이다 — Y 를 준수로 세면 방향이 뒤집힌다."""
     doc = "<body>" + _flag(

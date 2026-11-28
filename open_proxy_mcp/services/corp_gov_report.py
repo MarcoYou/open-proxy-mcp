@@ -1,6 +1,6 @@
 """corp_gov_report data tool.
 
-기업지배구조보고서 (2024년 사업연도부터 전체 KOSPI 의무공시).
+기업지배구조보고서 (2026년 제출분부터 전체 KOSPI 의무공시).
 - DART 전용 구조화 API 없음 → list.json + 원문 파싱 방식
 - 원문에서 15개 핵심지표 준수 여부, 기업개요, 준수율 추출
 - KOSDAQ 대상은 자율공시 (일부만 제출)
@@ -32,6 +32,7 @@ from open_proxy_mcp.services.contracts import (
 from open_proxy_mcp.services.date_utils import format_iso_date, format_yyyymmdd
 from open_proxy_mcp.services.corp_gov_form import (
     COMPLIANCE_FLAGS,
+    FORM_TABLES,
     KEY_LABELS,
     parse_compliance_flags,
     parse_form_tables,
@@ -87,11 +88,6 @@ _METRIC_LABELS = [
     "내부감사기구가 분기별 1회 이상 경영진 참석 없이 외부감사인과 회의 개최",
     "경영 관련 중요정보에 내부감사기구가 접근할 수 있는 절차 마련 여부",
 ]
-
-
-def _extract_text(html: str) -> str:
-    soup = BeautifulSoup(html or "", "lxml")
-    return soup.get_text("\n", strip=True)
 
 
 def _is_financial_form(text: str) -> bool:
@@ -300,6 +296,75 @@ def _is_compliance_val(s: str) -> bool:
     return s in _COMPLIANCE_VALUES
 
 
+def _metric_key(label: str) -> str:
+    """공시 원문 표기는 유지하고, 같은 지표를 연도 사이에서 연결할 때만 정규화한다."""
+    key = re.sub(r"\s+", "", label)
+    key = re.sub(r"(?:10|11)\)$", "", key)
+    return key.replace("4주간(間)전", "4주전").replace("독립이사가이사회의장", "사외이사가이사회의장")
+
+
+def _read_metrics(soup: BeautifulSoup, text: str) -> tuple[list[dict[str, Any]], str]:
+    spec = FORM_TABLES["#key-indicators"]
+    group = soup.find("table-group", aclass=spec["aclass"])
+    table = group.find("table", class_="fact-table") if group else None
+    if table is None:
+        # 구서식·개념코드 변경 시에도 머리글이 있는 표를 우선한다.
+        for header in soup.find_all(string=re.compile(r"^\s*핵심\s*지표\s*$")):
+            cell = header.find_parent(["th", "td"])
+            if cell:
+                table = cell.find_parent("table")
+                if table:
+                    break
+    if table is None:
+        prior_heading = re.search(r"\(\s*직전\s*(?:공시대상기간|보고서)\s*\)\s*준수\s*여부", text)
+        return _parse_metrics(text), " ".join(prior_heading[0].split()) if prior_heading else ""
+
+    rows = table.select(":scope > tr, :scope > thead > tr, :scope > tbody > tr")
+    for pos, row in enumerate(rows):
+        headings = [c.get_text(" ", strip=True) for c in row.find_all(["th", "td"], recursive=False)]
+        compact = [re.sub(r"\s+", "", h) for h in headings]
+        if "핵심지표" not in compact:
+            continue
+        current = [i for i, h in enumerate(compact) if "준수여부" in h and "직전" not in h]
+        prior = [i for i, h in enumerate(compact) if "준수여부" in h and "직전" in h]
+        if len(current) != 1 or len(prior) != 1:
+            return [], ""
+        current_col, prior_col = current[0], prior[0]
+        label_col = compact.index("핵심지표")
+        note_col = compact.index("비고") if "비고" in compact else None
+        metrics = []
+        for body_row in rows[pos + 1:]:
+            cells = body_row.find_all(["th", "td"], recursive=False)
+            if len(cells) != len(headings):
+                continue
+            values = [c.get_text(" ", strip=True) or str(c.get("value") or "").strip() for c in cells]
+            if values[label_col] and _is_compliance_val(values[current_col]):
+                metrics.append({
+                    "label": values[label_col], "current": values[current_col], "prior": values[prior_col],
+                    "note": values[note_col] if note_col is not None else "",
+                })
+        return metrics, headings[prior_col]
+    return [], ""
+
+
+def _principle_source(soup: BeautifulSoup, number: str) -> str:
+    """요청한 절 하나에서 서식 문항·회사 답변·표의 행을 원문 순서로 제공한다."""
+    marker = re.compile(r"\(\s*세부원칙\s*" + re.escape(number) + r"\s*\)")
+    for section in soup.select(".detail-principle"):
+        heading = section.find("section-1")
+        if not heading or not marker.search(heading.get_text(" ", strip=True)):
+            continue
+        for hidden in section.select("table[class*='not-display'], script, style"):
+            hidden.decompose()
+        for table in section.select("table.fact-table"):
+            rows = [" | ".join(c.get_text(" ", strip=True) or str(c.get("value") or "")
+                               for c in row.find_all(["th", "td"], recursive=False))
+                    for row in table.find_all("tr")]
+            table.replace_with("\n".join(rows))
+        return section.get_text("\n", strip=True)
+    return ""
+
+
 def _parse_metrics(text: str) -> list[dict[str, Any]]:
     """15개 핵심지표 표 파싱 (서식 차이 대응).
 
@@ -313,7 +378,8 @@ def _parse_metrics(text: str) -> list[dict[str, Any]]:
 
     # 각 지표의 시작 위치 찾기 (prefix 25자 매칭)
     metric_starts: list[tuple[int, str]] = []
-    for label in _METRIC_LABELS:
+    for label in (*_METRIC_LABELS, "주주총회 4주간(間) 전에 소집공고 실시",
+                  "현금배당 관련 예측가능성 제공", "독립이사가 이사회 의장인지 여부"):
         key = label[:25]
         idx = scan_text.find(key)
         if idx != -1:
@@ -515,6 +581,7 @@ async def build_corp_gov_report_payload(
     *,
     scope: str = "summary",
     year: int = 0,
+    principle: str = "",
 ) -> dict[str, Any]:
     total_started_at = time.perf_counter()
     timings_ms: dict[str, int] = {}
@@ -524,6 +591,13 @@ async def build_corp_gov_report_payload(
 
     if scope not in _SUPPORTED_SCOPES:
         return _unsupported_scope_payload(company_query, scope)
+    principle = principle.strip()
+    if principle and (scope != "principles" or not re.fullmatch(r"[1-9]\d?-[1-9]\d?", principle)):
+        return ToolEnvelope(
+            tool="corp_gov_report", status=AnalysisStatus.ERROR, subject=company_query,
+            warnings=["세부원칙 번호는 세부원칙 조회에서 4-3처럼 지정하세요."],
+            data={"scope": scope, "usage": build_usage(0)},
+        ).to_dict()
 
     client = get_dart_client()
     calls_start = client.api_call_snapshot()
@@ -723,7 +797,8 @@ async def build_corp_gov_report_payload(
         html = ""
     _mark("load_report_document", stage_started_at)
 
-    text = _extract_text(html) if html else ""
+    soup = BeautifulSoup(html, "lxml")
+    text = soup.get_text("\n", strip=True)
 
     # 금융회사 지배구조 연차보고서 형식 감지 (KB금융·신한지주·삼성생명·미래에셋증권 등).
     # 「금융회사의 지배구조에 관한 법률」 연차보고서를 기한 내 공시하면 거래소 서식 제출이
@@ -775,8 +850,10 @@ async def build_corp_gov_report_payload(
 
     compliance_rate = _parse_compliance_rate(text) if text else None
     summary_block = _parse_company_summary(text, html) if text else {}
-    metrics = _parse_metrics(text) if text else []
-    principles = _parse_principles(text) if text else []
+    metrics, prior_header = _read_metrics(soup, text)
+    source = _principle_source(soup, principle) if principle else ""
+    principles = _parse_principles(source if principle else text) if scope in {"summary", "principles"} else []
+    del soup
 
     compliant = sum(1 for m in metrics if m.get("current") in ("O", "○", "준수"))
     non_compliant = sum(1 for m in metrics if m.get("current") in ("X", "×", "미준수"))
@@ -790,6 +867,7 @@ async def build_corp_gov_report_payload(
         "metrics_parsed_count": len(metrics),
         "metrics_compliant": compliant,
         "metrics_non_compliant": non_compliant,
+        "metric_prior_header": prior_header,
     }
     data["report_meta"] = report_meta
     data["company_overview"] = summary_block
@@ -810,13 +888,24 @@ async def build_corp_gov_report_payload(
     if scope == "metrics":
         data["metrics"] = metrics
     if scope == "principles":
-        data["principles"] = principles[:30]  # 최대 30개
+        if principle:
+            data["principle_detail"] = {"principle_number": principle, "source_text": source}
+            data["principles"] = [p for p in principles if p["principle_number"] == principle]
+            if not source:
+                warnings.append(f"세부원칙 {principle}의 본문을 식별하지 못했습니다. 공시 원문을 확인하세요.")
+        else:
+            data["principles"] = principles[:30]
     if scope == "tables":
         # 이미 받아 둔 원문에서 뽑으므로 DART 콜은 늘지 않는다. 표는 원문 열 이름을 그대로
         # 쓴다 — 서식 라벨을 우리 이름으로 바꾸면 원문 대조가 끊긴다.
         tables = parse_form_tables(html) if html else {}
         data["tables"] = tables
-        missing = [no for no in sorted(KEY_LABELS) if no not in tables]
+        revised_form = "직전보고서" in re.sub(r"\s+", "", prior_header)
+        if revised_form and "1-2-2" in tables:
+            tables["1-2-2"]["unit_note"] = (
+                "집중투표 대상 안건의 행사·찬성 수량은 의결권 수로 기재합니다."
+            )
+        missing = [no for no in sorted(KEY_LABELS) if no not in tables and (no != "1-5-2-1" or revised_form)]
         if missing:
             warnings.append(f"서식 표 미추출: {', '.join('표 ' + n for n in missing)}")
         unnamed = [no for no, t in sorted(tables.items()) if not t.get("key_labels_verified")]
@@ -838,10 +927,8 @@ async def build_corp_gov_report_payload(
         data["flags_no"] = sum(1 for f in flags if f["complied"] is False)
         if not flags:
             warnings.append("세부 준수 플래그를 읽지 못했습니다 — 원문을 확인하세요.")
-        elif len(flags) != len(COMPLIANCE_FLAGS):
-            warnings.append(
-                f"세부 준수 플래그 {len(flags)}개 — 서식 기준 {len(COMPLIANCE_FLAGS)}개와 다릅니다."
-            )
+        elif target_filing.get("rcept_dt", "").startswith("2026") and len(flags) != len(COMPLIANCE_FLAGS):
+            warnings.append(f"문항 {len(flags)}개의 답을 읽었습니다. 2026년 제출 서식의 문항 수와 달라 원문 확인이 필요합니다.")
 
     if scope == "timeline":
         # 최근 N개 filings(최대 5개) 각각 원문 파싱 → 연도별 비교
@@ -877,11 +964,12 @@ async def build_corp_gov_report_payload(
             if err:
                 warnings.append(f"{f.get('rcept_dt', '')} 원문 조회 실패: {err}")
                 continue
-            t = _extract_text(h) if h else ""
+            past_soup = BeautifulSoup(h, "lxml")
+            t = past_soup.get_text("\n", strip=True)
             if not t:
                 continue
             cr = _parse_compliance_rate(t)
-            m_list = _parse_metrics(t)
+            m_list, _ = _read_metrics(past_soup, t)
             timeline_reports.append({
                 "rcept_no": f.get("rcept_no", ""),
                 "rcept_dt": f.get("rcept_dt", ""),
@@ -896,9 +984,9 @@ async def build_corp_gov_report_payload(
         for idx in range(1, len(sorted_reports)):
             older = sorted_reports[idx - 1]
             newer = sorted_reports[idx]
-            for label in _METRIC_LABELS:
-                old_v = older.get("metrics", {}).get(label)
-                new_v = newer.get("metrics", {}).get(label)
+            old_values = {_metric_key(label): value for label, value in older["metrics"].items()}
+            for label, new_v in newer["metrics"].items():
+                old_v = old_values.get(_metric_key(label))
                 if old_v and new_v and old_v != new_v:
                     if old_v in ("X", "×") and new_v in ("O", "○"):
                         direction = "improved"
@@ -934,7 +1022,7 @@ async def build_corp_gov_report_payload(
     ]
 
     # 사건은 발견됨(target_filing 있음). 파싱 실패만 PARTIAL로 처리.
-    parse_failed = 1 if not metrics else 0
+    parse_failed = int(len(metrics) != 15 or bool(principle and not source))
     final_meta = build_filing_meta(
         filing_count=len(filings),  # 보고서 수
         parsed_count=len(filings) - parse_failed,
