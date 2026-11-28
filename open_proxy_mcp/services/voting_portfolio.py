@@ -67,14 +67,27 @@ def advice_row(view, arguments):
             "reason": "" if verified else "전체 표결 목록과 기준시각의 대조 필요"}
 
 
-async def prepare_company(company, year, meeting_type, cutoff):
+async def prepare_company(company, year, meeting_type, cutoff, receipt=""):
     from .shareholder_meeting import build_shareholder_meeting_payload
     p = await build_shareholder_meeting_payload(company, scope="summary", year=year or None, meeting_type=meeting_type)
     data = p.get("data") or {}
     notice = data.get("notice") or {}
     selection = data.get("selected_meeting") or {}
-    day = selection.get("meeting_date")
     target = notice.get("rcept_no")
+    if receipt and target != receipt:
+        # The candidates were resolved for this issuer. Never trust a bare receipt as a company identifier.
+        matching = next((item for item in data.get("alternative_meetings") or []
+                         if item.get("notice_rcept_no") == receipt), None)
+        if not matching:
+            return {"company": company, "status": "unavailable", "reason": "지정한 소집공고와 해당 회사의 조회 회차가 다릅니다."}
+        canonical = data.get("canonical_name")
+        pinned = await build_shareholder_meeting_payload(canonical or company, scope="summary", rcept_no=receipt)
+        if pinned.get("status") not in {"exact", "partial"}:
+            return {"company": company, "status": "unavailable", "reason": "확인한 회차의 소집공고를 읽을 수 없습니다."}
+        data = {**(pinned.get("data") or {}), "canonical_name": canonical}
+        selection = matching
+        target = receipt
+    day = selection.get("meeting_date")
     if not day or not target or p.get("status") not in {"partial", "exact"}:
         return {"company": company, "status": "unavailable", "reason": "회차 또는 소집공고를 특정할 수 없습니다."}
     cutoff = cutoff or (date.fromisoformat(day[:10]) - timedelta(days=1)).isoformat() + "T17:00:00+09:00"

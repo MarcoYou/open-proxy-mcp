@@ -27,9 +27,11 @@ def register_tools(mcp):
         companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
         mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
         mode=finish: 회사별 판단문을 한꺼번에 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
-            receipt(소집공고), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
+            receipt(소집공고), meeting_type(선택, 임시는 extraordinary), cutoff_at(선택), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
         records: 준비 단계 및 회사별 최종 권고 응답의 portfolio_record 목록. 동일 연결에서 발급한 기록만 사용한다.
-        workflow: 다음 쪽이 있으면 그대로 이어간다. 준비된 회사별로 제시된 분석을 수행해 최종 보고서에 portfolio=true, 준비 기록(portfolio_preparation), 분석 시작 기록(portfolio_case)을 담는다. 마지막에 전체 회사와 최종 기록을 compare로 전달한다. 미완료는 그대로 표시한다.
+        workflow: 공시와 규칙을 읽고 각 회사 판단을 작성한다. 마지막 호출은 전체 회사 목록과 회사별 judgments를
+            mode=finish로 함께 보낸다. 이미 공시와 판단이 있으면 준비 기록 없이 실행할 수 있다. 한 쪽에 담긴 회사는
+            이 응답으로 비교가 끝난다. 여러 쪽을 합칠 때만 페이지별 완료 기록을 compare에 전달한다.
         cutoff_at: 시간대가 있는 분석 기준시각. 미지정 시 각 회의 전날 오후 5시 한국시간.
         """
         names = list(dict.fromkeys(n.strip() for n in companies if n.strip()))
@@ -54,7 +56,16 @@ def register_tools(mcp):
                 if i:
                     await asyncio.sleep(.4)
                 try:
-                    row = rows[name] if rows[name]["status"] == "ready" else await prepare_company(name, year, meeting_type, cutoff_at)
+                    request = judgments_by_company.get(name, {}) if mode == "finish" else {}
+                    receipt = str(request.get("receipt") or "")
+                    if receipt and (not receipt.isdigit() or len(receipt) != 14):
+                        raise ValueError("Invalid meeting receipt")
+                    if rows[name]["status"] == "ready" and (not receipt or receipt == rows[name].get("receipt")):
+                        row = rows[name]
+                    else:
+                        row = await prepare_company(name, int(receipt[:4]) if receipt else year,
+                                                    request.get("meeting_type") or meeting_type,
+                                                    request.get("cutoff_at") or cutoff_at, receipt)
                     if mode == "finish" and row["status"] == "ready":
                         row, detail = await finish_company(mcp, row, judgments_by_company[name])
                         if detail:
