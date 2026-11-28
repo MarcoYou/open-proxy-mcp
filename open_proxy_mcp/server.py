@@ -111,11 +111,11 @@ def build_mcp() -> MCPServer:
             "For questions about changes to a company charter, use "
             "shareholder_meeting_notice in its aoi_change view. For a meeting agenda call it with the company name. "
             "Display the returned interactive view directly, even when the user does not mention a widget or chart. "
-            "Use the voting advice tools for a voting analysis. For multiple companies use proxy_advice_portfolio. "
-            "Read the facts and rules for each issuer. Submit all issuers' ballots, filing receipts and reasoning "
+            "Use the voting advice tools for a voting analysis. For voting advice on two or more issuers, start with proxy_advice_portfolio for the whole list. "
+            "For extraordinary meetings set meeting_type=extraordinary and omit year unless the user gave one. Read the evidence and rules returned for each issuer. Continue in the same turn. Submit all issuers' ballots, filing receipts and reasoning "
             "together in its finish mode to produce the final comparison and original-format reports. "
             "If the receipts are known, finish needs no prior records. Use compare only to join multiple completed pages. "
-            "Never count a prepared meeting as a recommendation.\n\n"
+            "Show the final native portfolio widget before answering. Never count a prepared meeting as a recommendation.\n\n"
             "When someone asks to see a chart, use the matching tool with format=chart. "
             "Display the returned MCP App in the conversation. "
             "For ownership before and after a share transfer, request the transfer donut. "
@@ -136,7 +136,9 @@ def build_mcp() -> MCPServer:
             "period, result, the target's opinion — with `proxy_contest` set to `tender_offer`. "
             "Answer from these filings rather than from news.\n\n"
             "Tool responses may carry an operator `notices` field or a 📢 block; relay it to the user "
-            "once, briefly, in their language, before answering — it is an announcement, not data."
+            "once, briefly, in their language, before answering — it is an announcement, not data.\n\n"
+            "The individual voting-advice sequence below applies to a single issuer. For a portfolio, "
+            "use the portfolio workflow above, with one final combined result in this turn."
         ),
     )
     register_all_tools(mcp)

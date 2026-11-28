@@ -52,3 +52,17 @@ def test_original_report_keeps_styles_and_disclosures_without_scripts():
                         '<details onclick="bad()"><summary>판단 근거</summary>본문</details></body></html>')
     assert pub["title"] == "회사 주총" and "details" in pub["html"] and "h1{color:red}" in pub["html"]
     assert "bad()" not in pub["html"] and "Content-Security-Policy" in pub["html"]
+
+
+def test_undated_extraordinary_falls_back_only_when_no_filing(monkeypatch):
+    from open_proxy_mcp.services import shareholder_meeting, voting_portfolio
+    calls = []
+    async def notice(company, **kw):
+        calls.append(kw)
+        return {"status": "no_filing"}
+    monkeypatch.setattr(shareholder_meeting, "build_shareholder_meeting_payload", notice)
+    row = asyncio.run(voting_portfolio.prepare_company("A", 0, "extraordinary", ""))
+    assert row["status"] == "unavailable" and calls[-1]["lookback_months"] == 60
+    calls.clear()
+    asyncio.run(voting_portfolio.prepare_company("A", 2022, "extraordinary", ""))
+    assert len(calls) == 1 and calls[0]["year"] == 2022

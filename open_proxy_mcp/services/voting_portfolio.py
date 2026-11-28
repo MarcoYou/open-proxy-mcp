@@ -70,6 +70,11 @@ def advice_row(view, arguments):
 async def prepare_company(company, year, meeting_type, cutoff, receipt=""):
     from .shareholder_meeting import build_shareholder_meeting_payload
     p = await build_shareholder_meeting_payload(company, scope="summary", year=year or None, meeting_type=meeting_type)
+    if p.get("status") == "no_filing" and not year and not receipt and meeting_type == "extraordinary":
+        p = await build_shareholder_meeting_payload(company, scope="summary", meeting_type=meeting_type,
+                                                    lookback_months=60)
+        if p.get("status") == "no_filing":
+            return {"company": company, "status": "unavailable", "reason": "최근 5년 내 임시주총 소집공고를 찾지 못했습니다."}
     data = p.get("data") or {}
     notice = data.get("notice") or {}
     selection = data.get("selected_meeting") or {}
@@ -114,6 +119,49 @@ def combine(companies, records):
         elif not prior.get("conflict") and rank[row["status"]] >= rank[prior["status"]]:
             rows[name] = row
     return rows, invalid
+
+
+async def analysis_material(mcp, row, rule_catalog):
+    """Resolve an issuer once and bring its evidence into the same model turn as the portfolio."""
+    start = getattr(mcp, "_portfolio_proxy_advice_start", None)
+    read = getattr(mcp, "_portfolio_proxy_advice_read", None)
+    rules = getattr(mcp, "_portfolio_proxy_advice_rules", None)
+    if not (start and read and rules):
+        return {"error": "의결권 분석 확장이 설치되지 않았습니다."}
+    case = json.loads(await start(company=row["canonical"], notice_rcept_no=row["receipt"], cutoff_at=row["cutoff_at"]))
+    ballots = case.get("ballots_draft", [])
+    if not ballots or not case.get("case_id"):
+        return {"error": case.get("error") or "표결 단위를 확인할 수 없습니다."}
+    material = {key: value for key, value in case.items() if value and key not in {
+        "next", "rules", "timings_s", "notices", "schema", "human_reviewed", "votes_submitted", "portfolio_case"}}
+    reads = [b.get("source", {}).get("read") or {} for b in ballots]
+    headings = list(dict.fromkeys(r["find"] for r in reads
+                                  if r.get("rcept_no") == row["receipt"] and isinstance(r.get("find"), str)))
+    if headings:
+        excerpt = json.loads(await read(rcept_no=row["receipt"], find=headings[:8],
+                                        cutoff_at=row["cutoff_at"], max_chars=3500))
+        material["notice_sections"] = excerpt.get("sections") or excerpt
+    criteria = [{"ballot_unit_id": b["ballot_unit_id"], "title": b.get("title", ""),
+                 "opg_category": b.get("opg_category", "")} for b in ballots]
+    material["applicable_rules"] = []
+    page = 1
+    while True:
+        result = json.loads(await rules(ballots=criteria, case_id=case["case_id"], page=page))
+        scope = {k: result[k] for k in ("guideline", "per_ballot", "shared_rules", "error", "text_mode", "copy_id") if k in result}
+        scope["rule_versions"] = []
+        for rule in result.get("rules", []):
+            if isinstance(rule, dict) and rule.get("id"):
+                # Keep issuer- and date-specific variants of the same rule separate.
+                if rule not in rule_catalog:
+                    rule_catalog.append(rule)
+                scope["rule_versions"].append(rule_catalog.index(rule))
+        material["applicable_rules"].append(scope)
+        pages = int(result.get("pages", 1))
+        if page >= min(3, pages):
+            material["remaining_rule_pages"] = list(range(page + 1, pages + 1))
+            break
+        page += 1
+    return material
 
 
 async def finish_company(mcp, row, request):

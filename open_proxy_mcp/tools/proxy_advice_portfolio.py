@@ -5,26 +5,28 @@ from collections import Counter
 import logging
 from datetime import datetime
 
+from mcp.types import ToolAnnotations
+
 from ._meeting_views import MeetingText
-from open_proxy_mcp.services.voting_portfolio import combine, finish_company, prepare_company, record
+from open_proxy_mcp.services.voting_portfolio import analysis_material, combine, decisions, finish_company, prepare_company, record
 
 
 def summary(row):
-    from open_proxy_mcp.services.voting_portfolio import decisions
-
     counts = Counter(item["decision"] for item in decisions(row.get("groups", [])))
     return {"company": row["company"], "status": row["status"], "counts": dict(counts)}
 
 
 def register_tools(mcp):
-    @mcp.tool()
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True))
     async def proxy_advice_portfolio(companies: list[str], records: list[str] | None = None,
-                                     mode: str = "prepare", offset: int = 0, page_size: int = 3,
+                                     mode: str = "analyze", offset: int = 0, page_size: int = 3,
                                      year: int = 0, meeting_type: str = "auto", cutoff_at: str = "",
                                      judgments: list[dict] | None = None) -> str:
         """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
         when: 둘 이상 기업의 의결권 분석, 일괄 권고, 포트폴리오 반대·검토 안건 비교.
         companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
+        mode: 여러 회사 분석은 기본 analyze로 시작한다. 모든 회사에 같은 종류를 전달한다(임시주총은 extraordinary). 연도 생략 시 회사별 최근 회차.
+        analyze는 표결 단위·공시 원문·적용 규칙을 함께 제공한다. 같은 사용자 요청 안에서 나머지 규칙을 읽고 finish까지 수행한다.
         mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
         mode=finish: 회사별 판단문을 한꺼번에 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
             receipt(소집공고), meeting_type(선택, 임시는 extraordinary), cutoff_at(선택), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
@@ -35,8 +37,8 @@ def register_tools(mcp):
         cutoff_at: 시간대가 있는 분석 기준시각. 미지정 시 각 회의 전날 오후 5시 한국시간.
         """
         names = list(dict.fromkeys(n.strip() for n in companies if n.strip()))
-        if not names or mode not in {"prepare", "finish", "compare"} or offset < 0 or not 1 <= page_size <= 30:
-            return "회사 목록, 조회 방식(prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
+        if not names or mode not in {"analyze", "prepare", "finish", "compare"} or offset < 0 or not 1 <= page_size <= 30:
+            return "회사 목록, 조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
         if cutoff_at:
             try:
                 if datetime.fromisoformat(cutoff_at).utcoffset() is None:
@@ -46,10 +48,11 @@ def register_tools(mcp):
         rows, invalid = combine(names, records or [])
         page = []
         publications = {}
+        rule_catalog = []
         judgments_by_company = {j.get("company"): j for j in judgments or []}
-        if mode in {"prepare", "finish"}:
+        if mode != "compare":
             for i, name in enumerate(names[offset:offset + page_size]):
-                if (mode == "prepare" and rows[name]["status"] in {"ready", "review", "done"}) or rows[name].get("conflict"):
+                if (mode in {"prepare", "analyze"} and rows[name]["status"] in {"ready", "review", "done"}) or rows[name].get("conflict"):
                     continue
                 if mode == "finish" and (name not in judgments_by_company or rows[name]["status"] == "done"):
                     continue
@@ -79,9 +82,35 @@ def register_tools(mcp):
                 if row["status"] == "ready":
                     item["analysis_arguments"] = {"company": row["canonical"], "notice_rcept_no": row["receipt"],
                                                   "cutoff_at": row["cutoff_at"]}
+                    if mode == "analyze" or (mode == "prepare" and len(names) <= 3):
+                        try:
+                            item["analysis_material"] = await analysis_material(mcp, row, rule_catalog)
+                        except Exception:
+                            logging.getLogger(__name__).warning("Portfolio evidence packet unavailable")
+                            item["analysis_material"] = {"next_tool": "proxy_advice_start", "arguments": item["analysis_arguments"]}
+                if row.get("status") == "review":
+                    item["ballot_problems"] = [{"ballot_unit_id": b["id"], "problems": b.get("problems"),
+                                               "unchecked": b.get("unchecked")} for b in decisions(row.get("groups", []))
+                                              if b.get("problems") or b.get("unchecked")]
                 page.append(item)
         next_offset = offset + page_size if mode != "compare" and offset + page_size < len(names) else None
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
         brief = {"companies": [summary(r) for r in rows.values()], "page": page,
                  "next_offset": next_offset, "invalid_records": invalid, "human_reviewed": False, "votes_submitted": 0}
-        return MeetingText(json.dumps(brief, ensure_ascii=False), "opm/agenda", view)
+        if rule_catalog:
+            brief["rule_catalog"] = rule_catalog
+        if mode in {"analyze", "prepare"} and any(row["status"] == "ready" for row in rows.values()):
+            brief["next_action"] = {
+                "tool": "proxy_advice_portfolio", "mode": "finish", "companies": names,
+                "instruction": "아직 중간 단계입니다. 현재 요청에서 회사별 원문과 적용 규칙을 읽고 누락 자료만 보충한 뒤 "
+                               "회사별 판단을 한 호출에 보내세요. 전체 회사의 결과 위젯이 최종 답입니다.",
+                "judgment_fields": {"company": "요청 회사", "receipt": "소집공고 접수번호",
+                                    "ballots": ["ballot_unit_id", "title", "proposer", "decision", "reason", "rule_ids", "filings_used"]},
+            }
+        if mode == "finish" and any(p["status"] in {"ready", "review"} for p in page):
+            brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "finish", "companies": names,
+                                    "instruction": "판단 검증이 남았습니다. page의 reason·ballot_problems를 확인하고 "
+                                                   "현재 요청에서 판단을 보완해 다시 검증하세요."}
+        if "next_action" in brief:
+            brief = {"next_action": brief.pop("next_action"), **brief}
+        return MeetingText(json.dumps(brief, ensure_ascii=False, separators=(",", ":")), "opm/agenda", view)
