@@ -21,7 +21,7 @@ def register_tools(mcp):
     async def proxy_advice_portfolio(companies: list[str] | None = None, records: list[str] | None = None,
                                      mode: str = "analyze", offset: int = 0, page_size: int = 3,
                                      year: int = 0, meeting_type: str = "auto", cutoff_at: str = "",
-                                     judgments: list[dict] | None = None, batch_id: str = "") -> str:
+                                     judgments: list[dict] | None = None, batch_id: str = "", portfolio_name: str = "") -> str:
         """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
         when: 두 곳 이상의 회사명과 함께 정기·임시주총 의결권 분석을 요청할 때. 회사별 안건, 일괄 권고와 반대·검토 안건 비교.
         companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
@@ -37,12 +37,18 @@ def register_tools(mcp):
         batch_id: 여러 쪽을 분석할 때 첫 조회에 "new"를 넣는다. 응답의 짧은 비교번호를 이후 호출에 유지한다.
             완료된 쪽은 자동 합산된다. 같은 연결에서 번호와 mode=compare만 보내면 기존 전체 결과가 한 번에 열린다. reported는 다른 OPM에서 끝내 가져온 보고서로, 이 서버에서 검증한 done과 구별한다.
             번호는 서버 메모리에 최대 2시간 유지되며 재시작 시 만료된다. records로 복원할 수 있다.
+        portfolio_name: 사용자가 같은 연결의 다른 채팅에서 이름으로 다시 열도록 요청한 보고서 제목. 새 비교번호를 만들 때만 등록한다.
+            기존 보고서를 보여 달라면 제목과 mode=compare를 보내면 된다. 번호나 회사 전체를 다시 입력할 필요가 없다.
         cutoff_at: 시간대가 있는 분석 기준시각. 미지정 시 각 회의 전날 오후 5시 한국시간.
         """
         from open_proxy_mcp.services.voting_batch import access
         names = list(dict.fromkeys(n.strip() for n in companies or [] if n.strip()))
         if mode not in {"analyze", "prepare", "finish", "compare"} or offset < 0 or not 1 <= page_size <= 30:
             return "조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
+        if portfolio_name and not batch_id and not names:
+            batch_id = "named"
+        if portfolio_name and not batch_id and mode == "compare":
+            batch_id = "named"
         if not batch_id and mode == "analyze" and offset == 0 and len(names) > page_size and not records:
             from open_proxy_mcp.dart.client import _ctx_opendart_key
             if _ctx_opendart_key.get():
@@ -50,7 +56,7 @@ def register_tools(mcp):
         cached_records = []
         if batch_id:
             try:
-                batch_id, names, cached_records = access(batch_id, names, records or [])
+                batch_id, names, cached_records = access(batch_id, names, records or [], portfolio_name)
             except ValueError as error:
                 return str(error)
         if not names:
@@ -121,6 +127,8 @@ def register_tools(mcp):
         if mode in {"prepare", "analyze"} and all(r["status"] in {"done", "reported"} for r in rows.values()):
             next_offset = None
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
+        from open_proxy_mcp.services.voting_workbook import portfolio_workbook
+        view["workbook"] = portfolio_workbook(view["companies"])
         brief = {"companies": [summary(r) for r in rows.values()], "page": page,
                  "next_offset": next_offset, "invalid_records": invalid, "human_reviewed": False, "votes_submitted": 0}
         if batch_id:

@@ -19,17 +19,21 @@ class Batch:
     owner: bytes
     names: tuple[str, ...]
     expires: float
+    title: str = ""
     records: dict[str, str] = field(default_factory=dict)
 
 
 _batches: dict[str, Batch] = {}
 
 
-def access(handle, names, additions=()):
+def access(handle, names, additions=(), title=""):
     """Atomically merge verified completions and return a consistent copy of the roster."""
     key = _ctx_opendart_key.get()
     if not key:
         raise ValueError("연결을 확인한 뒤 비교번호를 다시 요청하세요.")
+    title = title.strip()
+    if len(title) > 96:
+        raise ValueError("보고서 이름을 96자 이내로 적어 주세요.")
     owner = hashlib.sha256(key.encode()).digest()
     verified = []
     for token in additions:
@@ -40,11 +44,18 @@ def access(handle, names, additions=()):
     with _lock:
         for old in [i for i, item in _batches.items() if item.expires <= now]:
             del _batches[old]
+        named = next((i for i, item in _batches.items() if title and item.owner == owner and item.title == title), None)
+        if handle == "named":
+            if not named:
+                raise ValueError("이 연결에서 해당 이름의 비교 보고서를 찾을 수 없습니다.")
+            handle = named
         if handle == "new":
+            if named:
+                raise ValueError("이 연결에 같은 이름의 비교 보고서가 있습니다. 기존 보고서를 열거나 다른 이름을 사용하세요.")
             if not names or len(_batches) >= _BATCHES:
                 raise ValueError("비교 목록을 저장할 수 없습니다. 회사 목록과 페이지별 완료 기록으로 계속할 수 있습니다.")
             handle = secrets.token_urlsafe(16)
-            _batches[handle] = Batch(owner, tuple(names), now + _TTL)
+            _batches[handle] = Batch(owner, tuple(names), now + _TTL, title=title)
         batch = _batches.get(handle)
         if not batch or batch.owner != owner:
             raise ValueError("이 연결에서 비교번호를 찾을 수 없습니다. 페이지별 완료 기록으로 복원하세요.")

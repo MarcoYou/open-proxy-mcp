@@ -121,13 +121,27 @@ td.numeric { text-align: end; white-space: nowrap; }
 .portfolio-controls,.portfolio-pages { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; }
 .portfolio-controls input { min-width:0; width: min(14em, 55%); border:1px solid var(--rule); border-radius:4px; padding:5px 7px; color:var(--ink); background:var(--paper);font:inherit; }
 .issuer-status { font-weight:500; margin-left:5px; }
-.issuer-distribution { display:inline-flex; align-items:center; flex-wrap:wrap; gap:8px; float:inline-end; }
-.issuer-distribution .distribution { width:64px; min-height:6px; }
-.issuer-distribution small { font-weight:500; font-variant-numeric:tabular-nums; }
+.portfolio-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.export-xlsx { display:inline-flex; gap:5px; align-items:center; min-height:32px; white-space:nowrap; }
+.export-xlsx svg { width:17px; height:17px; }
+.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,minmax(2.5em,9%)); gap:6px; align-items:center; padding:7px 4px; }
+.portfolio-cols { font-size:12px; color:var(--muted); border-top:1px solid var(--rule); }
+.portfolio-cols > :not(:first-child),.issuer-count { text-align:right; }
+.company-report > summary { list-style:none; }
+.company-report > summary::-webkit-details-marker { display:none; }
+.company-report > summary:after { display:none; }
+.company-label:before { content:"▸"; margin-right:6px; color:var(--muted); }
+.company-report[open] > summary .company-label:before { content:"▾"; }
+.issuer-count { font-variant-numeric:tabular-nums; }
+.company-report .portfolio-ballot { margin:0 0 0 14px; padding-inline:8px; }
+.portfolio-ballot[data-vote=AGAINST] { background:var(--loss-bg); border-inline-start:3px solid var(--loss); }
+.portfolio-ballot[data-vote=AGAINST] > summary { color:var(--loss); }
+.portfolio-ballot[data-vote=REVIEW] .decision { color:#805717; }
+@media (prefers-color-scheme:dark) { .portfolio-ballot[data-vote=REVIEW] .decision { color:#efbe6f; } }
 .portfolio-pages { justify-content:flex-end; color:var(--muted); }
 .portfolio-pages button:disabled { opacity:.45; cursor:default; }
 @media (prefers-color-scheme:dark) { [data-tone=review] { color:#efbe6f; } }
-@media (max-width:450px) { .issuer-distribution { display:flex; float:none; margin-left:16px; }.report-meta { grid-template-columns:1fr; } }
+@media (max-width:450px) { .issuer-status { display:block; margin-left:17px; }.report-meta { grid-template-columns:1fr; } }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
@@ -486,6 +500,64 @@ function reportHead(root, view) {
   root.append(header,tally(view.groups,"표결별 권고 · 사람 미검토 초안 · 실제 투표 미전송"));
 
 }
+let hostDownloads = false;
+let downloadId = 10;
+const downloadRequests = new Map();
+function workbookButton(file) {
+  const control = button("엑셀", async () => {
+    if (hostDownloads) {
+      const id = ++downloadId;
+      control.disabled = true;
+      const settle = failed => {
+        downloadRequests.delete(id);
+        control.disabled = false;
+        control.lastChild.textContent = failed ? "저장 재시도" : "엑셀";
+      };
+      const timeout = setTimeout(() => settle(true), 60000);
+      downloadRequests.set(id, failed => { clearTimeout(timeout); settle(failed); });
+      post({id,method:"ui/download-file",params:{contents:[{type:"resource",resource:{
+        uri:"file:///"+encodeURIComponent(file.name),mimeType:file.mimeType,blob:file.blob}}]}});
+      return;
+    }
+    const bytes = Uint8Array.from(atob(file.blob), c => c.charCodeAt(0));
+    const blob = new Blob([bytes],{type:file.mimeType});
+    const link = document.createElement("a");
+    if (window.openai?.uploadFile && window.openai?.getFileDownloadUrl) {
+      control.disabled = true;
+      try {
+        const {fileId} = await window.openai.uploadFile(new File([blob],file.name,{type:file.mimeType}));
+        const {downloadUrl} = await window.openai.getFileDownloadUrl({fileId});
+        if (new URL(downloadUrl).protocol !== "https:") throw new Error("download URL");
+        link.href=downloadUrl;
+        link.download=file.name;
+        link.textContent="엑셀 파일 내려받기";
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        control.after(link);
+        control.hidden=true;
+        link.click();
+      } catch {
+        control.lastChild.textContent="저장 재시도";
+      } finally {
+        control.disabled=false;
+      }
+      return;
+    }
+    link.href = URL.createObjectURL(blob);
+    link.download = file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href),60000);
+  });
+  control.className = "export-xlsx";
+  control.title = "전체 회사와 안건을 엑셀 파일로 저장";
+  control.setAttribute("aria-label",control.title);
+  const icon = svgElement("svg",{viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":1.7,"aria-hidden":"true"});
+  icon.append(svgElement("path",{d:"M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"}));
+  control.prepend(icon);
+  return control;
+}
 function renderPortfolio(root, view) {
   const roster = view.companies;
   const hasReport = r => r.status === "done" || r.status === "reported";
@@ -493,8 +565,10 @@ function renderPortfolio(root, view) {
   const imported = rowsWithVotes.filter(r=>r.status==="reported").length;
   const done = rowsWithVotes.length;
   const panel = textNode("header","","report-head");
-  panel.append(textNode("p","의결권 행사 권고 보고서","report-kind"),textNode("h2","기업별 의결권 분석"),
-    textNode("p",`분석 완료 ${done} / ${roster.length}개사`,"meeting-info"));
+  const heading=textNode("div","","portfolio-heading");
+  heading.append(textNode("h2","기업별 의결권 분석"));
+  if(view.workbook) heading.append(workbookButton(view.workbook));
+  panel.append(heading,textNode("p",`분석 완료 ${done} / ${roster.length}개사`,"meeting-info"));
   if (imported) panel.append(textNode("p", `이 연결의 완료 기록 ${done-imported}개사 · 다른 OPM에서 가져온 완료 보고서 ${imported}개사`, "meeting-info"));
   root.replaceChildren(panel);
   if (rowsWithVotes.length) root.append(tally(rowsWithVotes.flatMap(r=>r.groups),"검증 응답이 있는 회사의 표결만 합산 · 사람 미검토 초안"));
@@ -552,17 +626,25 @@ function renderPortfolio(root, view) {
     page=Math.min(page,last);
     listing.replaceChildren(); pages.replaceChildren();
     if (!found.length) listing.append(textNode("p","조건에 맞는 회사가 없습니다.","muted"));
+    if(found.length) {
+      const labels=textNode("div","","portfolio-cols");
+      for(const label of ["회사 · 분석 상태","찬성","반대","검토"]) labels.append(textNode("span",label));
+      listing.append(labels);
+    }
     for(const r of found.slice(page*size,(page+1)*size)) {
       const node=textNode("details","","agenda-branch company-report");
       const head=document.createElement("summary");
       const name=textNode("span",r.company,"issuer-name");
       const state=textNode("span",portfolioStatus[r.status],"issuer-status");
-      head.append(name," ",state);
+      const companyLabel=textNode("span","","company-label");
+      companyLabel.append(name," ",state);
+      head.append(companyLabel);
       const counts=voteCounts(r.groups || []);
-      if (hasReport(r) || r.status==="review") {
-        const line=textNode("span","","issuer-distribution");
-        line.append(distribution(counts),textNode("small",`찬성 ${counts.FOR} · 반대 ${counts.AGAINST} · 검토 ${counts.REVIEW}`));
-        head.append(line);
+      for(const vote of ["FOR","AGAINST","REVIEW"]) {
+        const cell=textNode("span",hasReport(r) ? String(counts[vote]) : "—","issuer-count");
+        cell.setAttribute("aria-label",voteNames[vote]+" "+(hasReport(r) ? counts[vote]+"건" : "미산출"));
+        if(hasReport(r) && counts[vote]>0) cell.dataset.tone=votePalette[vote];
+        head.append(cell);
       }
       node.append(head);
       node.addEventListener("toggle",()=>{
@@ -577,7 +659,17 @@ function renderPortfolio(root, view) {
         if (r.reason) node.append(textNode("p",r.reason));
         if (r.status==="pending") node.append(textNode("p","아직 이 회사의 소집공고를 조회하지 않았습니다.","muted"));
         if (r.status==="ready") node.append(textNode("p","소집공고 안건 · 권고 작성 전","muted"));
-        for(const group of r.groups || []) node.append(agendaBranch(group));
+        if(hasReport(r)) {
+          for(const item of flattenVotes(r.groups || [])) {
+            const ballot=agendaBranch({...item,children:[]});
+            ballot.classList.add("portfolio-ballot");
+            ballot.dataset.vote=item.decision;
+            ballot.open=item.decision==="AGAINST";
+            node.append(ballot);
+          }
+        } else {
+          for(const group of r.groups || []) node.append(agendaBranch(group));
+        }
         if(hasReport(r)){
           const openReport=button("회사 보고서 보기",()=>showReport(r,openReport));
           node.append(openReport);
@@ -752,7 +844,12 @@ function resize() {
 window.addEventListener("message", event => {
   if (event.source !== window.parent || event.data?.jsonrpc !== "2.0") return;
   const msg = event.data;
+  if(downloadRequests.has(msg.id)) {
+    downloadRequests.get(msg.id)(Boolean(msg.error || msg.result?.isError));
+    return;
+  }
   if (msg.id === 1 && msg.result && !ready) {
+    hostDownloads = Boolean(msg.result.hostCapabilities?.downloadFile);
     ready = true;
     post({method:"ui/notifications/initialized",params:{}});
     resize();

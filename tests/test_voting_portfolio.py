@@ -117,3 +117,45 @@ def test_export_keeps_incomplete_judgments_out_of_comparisons():
         assert combine(names, saved)[0]["A"]["status"] == "done"
     finally:
         _ctx_opendart_key.reset(key)
+
+
+def test_named_portfolio_is_opt_in_and_scoped_to_the_connection():
+    import pytest
+    from open_proxy_mcp.services.voting_batch import access
+
+    key = _ctx_opendart_key.set("named-portfolio-test")
+    try:
+        handle, _, _ = access("new", ["A"], title="회의 보고서")
+        assert access("named", [], title="회의 보고서")[0] == handle
+        with pytest.raises(ValueError):
+            access("new", ["A"], title="회의 보고서")
+        other = _ctx_opendart_key.set("other-portfolio-test")
+        try:
+            with pytest.raises(ValueError):
+                access("named", [], title="회의 보고서")
+        finally:
+            _ctx_opendart_key.reset(other)
+    finally:
+        _ctx_opendart_key.reset(key)
+
+
+def test_workbook_excludes_unresolved_counts_and_keeps_literal_cell_text():
+    import base64
+    from io import BytesIO
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+    from open_proxy_mcp.services.voting_workbook import portfolio_workbook
+
+    item = {"id": "1-1", "title": "=1+1", "decision": "AGAINST", "reason": "서면투표 폐지"}
+    rows = [{"company": "가", "status": "reported", "groups": [{"children": [item]}]},
+            {"company": "나", "status": "ready", "groups": [item]}]
+    data = portfolio_workbook(rows)
+    with ZipFile(BytesIO(base64.b64decode(data["blob"]))) as book:
+        ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        summary = ET.fromstring(book.read("xl/worksheets/sheet1.xml"))
+        assert summary.find(".//s:c[@r='E2']/s:v", ns).text == "1"
+        assert summary.find(".//s:c[@r='E3']", ns) is None
+        ballots = ET.fromstring(book.read("xl/worksheets/sheet2.xml"))
+        assert len(ballots.findall(".//s:row", ns)) == 2
+        assert ballots.find(".//s:f", ns) is None
+        assert "=1+1" in book.read("xl/sharedStrings.xml").decode()
