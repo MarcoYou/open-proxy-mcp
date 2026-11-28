@@ -245,7 +245,7 @@ function compareClause(clause) {
   const keys = [...new Set(sides.flat().map(key))].sort();
   for (const k of keys.length ? keys : [""]) {
     const pair = sides.map(side => side.find(p => key(p) === k));
-    if (pair[0] && pair[0] === pair[1]) {
+    if (pair[0] && pair[0].trim() === pair[1]?.trim()) {
       if (pair[0].trim() === clause.label.trim()) continue;
       const same = textNode("details", "", "unchanged");
       same.append(textNode("summary", [k, "변경 없는 문구"].filter(Boolean).join(" ")), textNode("p", pair[0]));
