@@ -2115,6 +2115,7 @@ async def build_shareholder_meeting_payload(
     end_date: str = "",
     lookback_months: int = 12,
     include_coverage: bool = False,
+    include_charter_view: bool = False,
     rcept_no: str = "",
 ) -> dict[str, Any]:
     """주총 summary/agenda facade."""
@@ -2538,6 +2539,13 @@ async def build_shareholder_meeting_payload(
         else:
             # 파싱 신뢰도 경고(방향 판정 불가·외화·단위미상)를 payload warnings로 노출
             warnings.extend(compensation.get("summary", {}).get("warnings", []))
+    if include_charter_view and html and (scope == "aoi_change" or any("정관" in (a.get("title") or "") for a in agenda)):
+        from .charter_vote_view import notice_comparison, notice_meetings
+        # Only explicit ballot numbers in the source may link a vote to a clause.
+        explicit_aoi = parse_aoi_xml(html)
+        comparison = notice_comparison(explicit_aoi["amendments"], agenda, meeting_info)
+        if comparison:
+            data["charter_meetings"] = await notice_meetings(_client, selected.get("corp_code"), latest_notice, comparison)
     if include_aoi:
         if not html:
             warnings.append("HTML을 확보하지 못해 정관변경 상세를 파싱할 수 없다.")

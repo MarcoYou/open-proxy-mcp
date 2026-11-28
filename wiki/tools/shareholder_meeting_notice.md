@@ -2,7 +2,7 @@
 type: tool
 title: shareholder_meeting_notice
 domain: data
-updated: 2026-11-26
+updated: 2026-11-28
 description: 주주총회 소집공고 (사전) — DART API/XML 기반 · 이사회 소집결의(scope=resolution)
 related: [shareholder_meeting_results, ownership_structure, proxy_contest, evidence]
 ---
@@ -204,6 +204,10 @@ sequenceDiagram
   공시(번호 점프)는 정상 분류다.
 - `annual` 조회에서 정기 소집공고가 아직 없으면 결산월과 예상 정기주총 window를 warning에 표시한다.
 
+## 채팅 안에서 보기
+
+정관 변경을 물으면 `aoi_change` 기본 응답에 조항별 신구대조가 붙는다. 안건 목록(`summary`)은 공시의 상위 번호를 펼치면 하위 안건을 읽을 수 있다. 권고 도구의 표결 초안 및 분석 결과도 안건 번호별로 펼치며 판단 근거와 보고서 원문을 확인할 수 있다. 기존 Markdown과 JSON 응답 본문은 그대로 제공한다.
+
 ## 사용 예
 
 ```
@@ -273,6 +277,8 @@ sequenceDiagram
   못 보던 상태였다.
 
 ## 변경 이력
+
+- 2026-11-28 주총 안건과 정관 신구대조 기본 응답에 대화형 보기를 추가했다.
 
 - 2026-11-26 “선임할 수 있다”와 “이내·까지”만 적힌 선거는 실제 선출 의석을 미확인으로 둔다. 같은 제목에 있는 이사회 정원 상한은 이번 선임 인원에 더하지 않는다. 의결권 분석에서도 확정 의석이 필요한 집중투표 계산과 명시된 최대 인원 검사를 구분한다.
 

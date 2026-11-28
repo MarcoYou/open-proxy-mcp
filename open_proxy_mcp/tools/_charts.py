@@ -23,15 +23,15 @@ _SCOPES = {
 
 
 _FINANCIAL_SCOPES = {
-    "governance_screen": (None, None),"quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly"}
+    "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v4.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v5.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 def chart_tool_meta(name):
-    if name in _SCOPES:
+    if name in _SCOPES or name in {"shareholder_meeting_notice", "proxy_advice_start", "proxy_advice_finish"}:
         return {"ui": {"resourceUri": CHART_URI}, "openai/outputTemplate": CHART_URI}
     return {}
 
@@ -54,6 +54,16 @@ def _render(name, payload):
 
 
 def with_chart_output(fn):
+    if fn.__name__ in {"proxy_advice_start", "proxy_advice_finish"}:
+        from ._meeting_views import advice_view, attach_view
+
+        @functools.wraps(fn)
+        async def advice(*args, **kwargs):
+            text = await fn(*args, **kwargs)
+            view = advice_view(fn.__name__, text, kwargs)
+            return attach_view(text, {"opm/agenda": view}) if view else text
+
+        return advice
     if fn.__name__ not in _SCOPES:
         return fn
     default, detail = _SCOPES[fn.__name__]

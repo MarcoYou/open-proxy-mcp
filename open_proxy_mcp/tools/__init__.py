@@ -110,7 +110,13 @@ def _wrap_tool_errors(fn):
         async with _pacing.slot() as ticket:
             try:
                 name = getattr(fn, "__name__", "")
-                return _pacing.attach(ticket, _attach_notices(name, _declare_resolution_notes(name, await fn(*args, **kwargs))))
+                result = await fn(*args, **kwargs)
+                text = _pacing.attach(ticket, _attach_notices(name, _declare_resolution_notes(name, result)))
+                meta = getattr(result, "widget_meta", None)
+                if meta:
+                    from ._meeting_views import attach_view
+                    return attach_view(str(text), meta)
+                return text
             except DART_EXTERNAL_ERRORS as exc:  # 외부·부하 → graceful degrade
                 name = getattr(fn, "__name__", "tool")
                 return _pacing.attach(ticket, _attach_notices(name, degrade_response(name, kwargs.get("format", "md"), exc)))

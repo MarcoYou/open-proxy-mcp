@@ -157,4 +157,11 @@ def register_tools(mcp):
             companies, as_of=as_of, governance_assessments=governance_assessments,
             evidence_sources=evidence_sources, review_materiality=review_materiality,
             since=since, known_receipts=known_receipts, pattern_review=pattern_review)
-        return as_pretty_json(payload) if format == "json" else render_governance_screen(payload)
+        text = as_pretty_json(payload) if format == "json" else render_governance_screen(payload)
+        if pattern_review == "정관" and format != "json":
+            from ._meeting_views import MeetingText
+            meetings = [{**m, "company": (r.get("company") or {}).get("corp_name") or r["query"]}
+                        for r in payload["companies"] for m in r.get("charter_meetings", [])]
+            if meetings:
+                return MeetingText(text, "opm/charter", {"meetings": meetings, "notes": payload.get("warnings", [])})
+        return text

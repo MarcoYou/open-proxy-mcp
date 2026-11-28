@@ -23,8 +23,12 @@ def charter_document(title, doc):
     amendments = parse_aoi_xml(html)["amendments"]
     if not amendments:
         return None
+    return notice_comparison(amendments, parse_agenda_xml(text, html), parse_meeting_info_xml(text, html))
+
+
+def notice_comparison(amendments, agendas, info):
     agenda_titles = {}
-    for item in parse_agenda_xml(text, html):
+    for item in agendas:
         if "정관" in item.get("title", ""):
             for node in [item, *item.get("children", [])]:
                 number = _number(node.get("number") or node.get("id"))
@@ -42,7 +46,7 @@ def charter_document(title, doc):
             clauses.append(dict(label=label, before=before, after=after, reason=row.get("reason", ""),
                                 agenda=number, subject=agenda_titles.get(number, "")))
     if clauses:
-        day = _parse_notice_meeting_date(parse_meeting_info_xml(text, html).get("datetime", ""))
+        day = _parse_notice_meeting_date(info.get("datetime", ""))
         return {"meeting_date": day.isoformat() if day else "", "clauses": clauses}
 
 
@@ -71,3 +75,18 @@ def charter_meetings(filings):
             ballots[number]["clauses"].append({key: clause[key] for key in ("label", "before", "after", "reason")})
         meetings.append({"meeting_date": day, "notice_receipt": receipt, "ballots": list(ballots.values())})
     return meetings
+
+async def notice_meetings(client, issuer, notice, comparison):
+    """A result is supplementary. Keep the notice when it is unavailable."""
+    filings = [{"rcept_no": notice["rcept_no"], "charter_document": comparison}]
+    if issuer and comparison.get("meeting_date"):
+        from .shareholder_meeting import _find_meeting_result_filing
+        try:
+            result, _, _ = await _find_meeting_result_filing(issuer, int(comparison["meeting_date"][:4]), notice)
+            if result:
+                receipt = result["rcept_no"]
+                doc = await client.get_document_cached(receipt)
+                filings.append({"rcept_no": receipt, "charter_document": charter_document(result["report_nm"], doc)})
+        except Exception:
+            pass  # The widget labels an uncorroborated ballot result as unconfirmed.
+    return charter_meetings(filings)

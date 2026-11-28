@@ -37,6 +37,7 @@ def register_tools(mcp):
         format: str = "md",
     ) -> str:
         """desc: 주주총회 **소집공고** (사전, DART API/XML). 안건·이사 후보·보수한도·정관변경.
+        정관이 뭐가 바뀌었는지 물으면 aoi_change, 주총 안건을 물으면 summary. 기본 응답에 클릭 가능한 신구대조 또는 상위 안건 목록이 포함된다.
         when: 주총 일정·안건·후보·보수·정관 확인. 결과는 `shareholder_meeting_results`.
         rule: 회사 식별 exact만 자동 선택. 정정공시 있으면 최신 정정본 자동 선택.
         meeting_type: `auto`(정기/임시 최신 회차 자동) / `annual` / `extraordinary`
@@ -60,10 +61,12 @@ def register_tools(mcp):
             end_date=end_date,
             lookback_months=lookback_months,
             include_coverage=include_coverage,
+            include_charter_view=scope in {"aoi_change", "summary"},
             rcept_no=rcept_no,
         )
+        from ._meeting_views import notice_view
         if format == "json":
-            return as_pretty_json(payload)
+            return notice_view(as_pretty_json(payload), payload, scope)
         status = payload.get("status")
         if status == "ambiguous":
             return render_ambiguous(payload, "shareholder_meeting_notice")
@@ -74,9 +77,9 @@ def register_tools(mcp):
         if scope == "compensation":
             return render_compensation(payload)
         if scope == "aoi_change":
-            return render_aoi(payload)
+            return notice_view(render_aoi(payload), payload, scope)
         if scope == "prov_financials":
             return render_provisional_financials(payload)
         if status in {"exact", "partial", "requires_review", "conflict"}:
-            return render_summary(payload)
+            return notice_view(render_summary(payload), payload, scope)
         return render_error(payload, "shareholder_meeting_notice")

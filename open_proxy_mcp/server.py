@@ -108,6 +108,10 @@ def build_mcp() -> MCPServer:
         instructions=(
             "Korean-listed company disclosure (DART) analysis. Natural-language questions "
             "work — you don't need tool names. Answer in the user's language.\n\n"
+            "For questions about changes to a company charter (정관 뭐가 바뀌었어?), use "
+            "shareholder_meeting_notice with scope=aoi_change. For a meeting agenda use its summary. "
+            "Display the returned interactive view directly, even when the user does not mention a widget or chart. "
+            "Use the voting advice tools for a voting analysis. Their final report also has an interactive view.\n\n"
             "When someone asks to see a chart, use the matching tool with format=chart. "
             "Display the returned MCP App in the conversation. "
             "For ownership before and after a share transfer, request the transfer donut. "

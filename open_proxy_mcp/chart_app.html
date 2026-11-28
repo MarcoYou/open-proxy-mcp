@@ -34,9 +34,14 @@ th{position:sticky;top:0;background:#eff4f1}tbody tr:nth-child(even){background:
 .ballot{border-top:1px solid #cad6d2;margin-top:10px;padding:8px 0}.ballot a{margin-right:14px;color:#155a69}
 .muted{color:#526462}.ballot .muted{margin-top:5px}
 @media(max-width:450px){main{padding:5px 7px}.columns{grid-template-columns:1fr;gap:5px}.chips button{font-size:13px}}
+.agenda-branch{border-top:1px solid #d3dfda;padding:5px 0}
+.agenda-branch summary{cursor:pointer;padding:4px 0;color:#20474b;font-weight:600}
+.agenda-branch summary:focus-visible{outline:2px solid #19687b}.agenda-branch p,.agenda-branch details{margin-left:14px}
+.agenda-branch .decision{margin-left:8px;color:#1f5353;font-size:13px}
+#agenda>h2{margin:3px 0 8px}#agenda>a{color:#155a69}#agenda .muted{margin:4px 0}
 </style>
 <main><pre id="status" role="status">차트를 불러오는 중…</pre>
-<section id="charter" hidden></section>
+<section id="agenda" hidden></section><section id="charter" hidden></section>
 <section id="chart" hidden><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div>
 <div id="drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
@@ -175,9 +180,7 @@ function clauseColumn(label, text, after) {
 function ballotName(b) {
   return [b.number ? "제" + b.number + "호" : "의안번호 미확인", b.subject].filter(Boolean).join(" · ");
 }
-function renderCharter(view) {
-  const root = el("charter");
-  el("status").hidden = el("chart").hidden = true;
+function renderCharter(view, root = el("charter")) {
   root.hidden = false;
   root.replaceChildren(textNode("h2", "정관 변경과 표결"));
   for (const note of view.notes || []) root.append(textNode("p", note, "muted"));
@@ -239,9 +242,71 @@ function renderCharter(view) {
   openMeeting();
 }
 
+const voteNames = {FOR:"찬성", AGAINST:"반대", REVIEW:"검토", ABSTAIN:"기권", NO_VOTE:"표결 제외"};
+function agendaBranch(item) {
+  const node = document.createElement("details");
+  node.className = "agenda-branch";
+  const number = item.number || (item.id ? "제" + item.id + "호" : "");
+  const label = [number, item.title].filter(Boolean).join(" · ");
+  const heading = textNode("summary", label || "안건");
+  if (item.decision) heading.append(textNode("span", voteNames[item.decision] || item.decision, "decision"));
+  node.append(heading);
+  const proposer = item.proposer || item.source;
+  if (typeof proposer === "string" && proposer) node.append(textNode("p", "제안자 · " + proposer));
+  if (item.category_label) node.append(textNode("p", "안건 유형 · " + item.category_label));
+  if (item.conditional) node.append(textNode("p", String(item.conditional)));
+  if (item.reason) node.append(textNode("p", item.reason));
+  if (item.unchecked) node.append(textNode("p", "판단 근거 확인 필요", "muted"));
+  for (const problem of item.problems || []) node.append(textNode("p", "확인 필요 · " + (problem.message || problem.code || problem)));
+  const children = item.children || [];
+  for (const child of children) node.append(agendaBranch(child));
+  if (node.childElementCount === 1) node.append(textNode("p", "별도 세부 내역 없음", "muted"));
+  return node;
+}
+function renderAgenda(view) {
+  const root = el("agenda");
+  const title = {notice:"주주총회 안건", draft:"의결권 분석 · 표결 목록", advice:"의결권 권고 초안"}[view.kind];
+  root.replaceChildren(textNode("h2", [view.company, title].filter(Boolean).join(" · ")));
+  if (view.kind !== "notice") root.append(textNode("p", "사람 미검토 · 실제 투표 미전송", "muted"));
+  if (view.problems) root.append(textNode("p", "남은 검토 사항 · " + view.problems + "건"));
+  if (view.kind !== "notice") {
+    const settings = view.settings || {};
+    const stance = {active:"적극", neutral:"중립", conservative:"보수", all:"전체 성향 비교"}[settings.stance];
+    const firmness = {decisive:"명확", balanced:"균형", cautious:"신중"}[settings.firmness];
+    const labels = [stance && "성향 · " + stance, firmness && "판단 강도 · " + firmness].filter(Boolean);
+    if (labels.length) root.append(textNode("p", labels.join(" / "), "muted"));
+  }
+  for (const group of view.groups) root.append(agendaBranch(group));
+  if (view.meetings?.length) {
+    const details = document.createElement("details");
+    details.className = "agenda-branch";
+    const body = document.createElement("div");
+    details.append(textNode("summary", "정관 변경 전후와 표결"), body);
+    root.append(details);
+    renderCharter({meetings:view.meetings}, body);
+  }
+  if (view.report) {
+    const details = document.createElement("details");
+    details.className = "agenda-branch";
+    details.append(textNode("summary", "분석 보고서 원문"), textNode("pre", view.report));
+    root.append(details);
+  }
+  if (view.receipt) root.append(filingLink("소집공고 원문", view.receipt));
+  for (const note of view.notes || []) if (typeof note === "string") root.append(textNode("p", note, "muted"));
+}
+
 function render(result) {
+  const agenda = result?._meta?.["opm/agenda"];
+  if (agenda) {
+    el("status").hidden = el("chart").hidden = el("charter").hidden = true;
+    el("agenda").hidden = false;
+    if (renderedChart !== agenda) renderAgenda(agenda);
+    renderedChart = agenda;
+    return;
+  }
   const charter = result?._meta?.["opm/charter"];
   if (charter) {
+    el("status").hidden = el("chart").hidden = el("agenda").hidden = true;
     if (renderedChart !== charter) renderCharter(charter);
     renderedChart = charter;
     return;
@@ -265,7 +330,7 @@ function render(result) {
   if (renderedChart === chart.svg) return;
   renderedChart = chart.svg;
   groups = chart.groups;
-  el("charter").hidden = true;
+  el("agenda").hidden = el("charter").hidden = true;
   el("chart-switch").hidden = !chart.table;
   if (chart.table) displayTable(chart.table, chart.table.caption || chart.title);
   chartMode(false);
@@ -309,7 +374,7 @@ function renderChatGPT(globals) {
   const metadata = globals?.toolResponseMetadata;
   if (!metadata) return;
   for (const candidate of [metadata, metadata.mcp_tool_result?._meta, metadata.call_tool_result?._meta]) {
-    if (candidate?.["opm/chart"] || candidate?.["opm/charter"]) {
+    if (candidate?.["opm/chart"] || candidate?.["opm/charter"] || candidate?.["opm/agenda"]) {
       render({_meta:candidate});
       return;
     }

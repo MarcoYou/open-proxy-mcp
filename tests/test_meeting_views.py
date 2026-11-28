@@ -1,0 +1,35 @@
+import asyncio
+import json
+
+from open_proxy_mcp.tools import _wrap_tool_errors
+from open_proxy_mcp.tools._charts import with_chart_output
+from open_proxy_mcp.tools._meeting_views import MeetingText, numbered_groups
+
+
+def test_out_of_order_hierarchy_preserves_parent_and_siblings():
+    groups = numbered_groups([{"id": "2-1", "title": "가"}, {"id": "2", "title": "상위"},
+                              {"id": "2-2-1", "title": "나"}, {"id": "A", "title": "별도"}])
+    assert [g["title"] for g in groups] == ["상위", "별도"]
+    assert [r["id"] for r in groups[0]["children"]] == ["2-1", "2-2"]
+    assert groups[0]["children"][1]["children"][0]["title"] == "나"
+
+
+def test_finish_uses_final_decision_and_retains_original_report():
+    raw = json.dumps({"ballots": [{"ballot_unit_id": "2-1", "final_decision": "REVIEW"}],
+                      "report_markdown": "보고서", "problem_count": 1}, ensure_ascii=False)
+
+    async def proxy_advice_finish(ballots):
+        return raw
+    tool = with_chart_output(proxy_advice_finish)
+    result = asyncio.run(tool(ballots=[{"ballot_unit_id": "2-1", "title": "선임", "decision": "FOR", "reason": "근거"}]))
+    view = result.meta["opm/agenda"]
+    row = view["groups"][0]["children"][0]
+    assert (row["title"], row["decision"], row["reason"]) == ("선임", "REVIEW", "근거")
+    assert view["report"] == "보고서" and result.structured_content == {"result": raw}
+
+
+def test_notice_preserves_plain_response_and_native_metadata():
+    async def shareholder_meeting_notice():
+        return MeetingText("기존 응답", "opm/agenda", {"groups": []})
+    result = asyncio.run(_wrap_tool_errors(shareholder_meeting_notice)())
+    assert "기존 응답" in result.content[0].text and result.meta["opm/agenda"] == {"groups": []}
