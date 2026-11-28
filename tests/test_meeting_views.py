@@ -46,3 +46,16 @@ def test_results_keep_charter_and_ballot_details_together():
     child = view["groups"][0]["children"][0]
     assert (child["title"], child["decision"], child["remark"], child["voted_rate"]) == ("정관 변경", "가결", "비고 원문", 0)
     assert result == "원문"
+
+
+def test_html_report_becomes_readable_sections_without_executable_markup():
+    from open_proxy_mcp.tools._meeting_views import report_sections
+
+    html = """<main><section><h2>권고 요약</h2><p>미검토 초안</p><script>example()</script>
+              <table><tr><th>안건</th><td>1호</td></tr></table>
+              <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260720000069">공시</a></section></main>"""
+    sections = report_sections(html)
+    assert sections[0]["title"] == "권고 요약"
+    text = json.dumps(sections, ensure_ascii=False)
+    assert "미검토 초안" in text and '"tag": "table"' in text and "rcpNo=20260720000069" in text
+    assert "example()" not in text and "script" not in text

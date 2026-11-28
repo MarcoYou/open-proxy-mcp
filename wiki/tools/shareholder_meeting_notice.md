@@ -314,3 +314,5 @@ sequenceDiagram
 - 분쟁 맥락: [[proxy_contest]]
 - 안건 파서 전수감사 기록(KOSPI300·시장 전체): private storage `wiki-private/architecture/audits/`
 - 검증 회고 (측정 함정 5패턴·프로토콜): agenda-parser-validation-260621
+
+의결권 권고 초안에 HTML 보고서가 있으면 채팅에서 보고서의 각 절을 펼쳐 읽을 수 있다.

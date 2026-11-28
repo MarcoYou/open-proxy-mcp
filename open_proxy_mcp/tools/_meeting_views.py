@@ -38,11 +38,53 @@ def advice_view(name, text, arguments):
                        "decision": row.get("final_decision", ""), "reason": draft.get("reason", ""),
                        "proposer": draft.get("proposer", ""), "problems": row.get("problems", []),
                        "unchecked": bool(row.get("decision_unchecked"))})
-    return {"kind": "draft" if start else "advice", "company": payload.get("company") or report.get("company") or "",
+    sections = report_sections(payload.get("report_html"))
+    return {"kind": "draft" if start else "advice", "sections": sections, "company": payload.get("company") or report.get("company") or "",
             "groups": numbered_groups(listed), "report": payload.get("report_markdown") or "",
             "settings": payload.get("settings") or arguments.get("settings") or {},
             "problems": payload.get("problem_count"), "notes": payload.get("notes", []) if start else [],
             "receipt": payload.get("notice_rcept_no") or report.get("notice_rcept_no") or ""}
+
+
+def report_sections(html):
+    """Retain the report's sections, paragraphs and tables as inert widget data."""
+    if not html:
+        return []
+    from bs4 import BeautifulSoup, Comment, NavigableString, Tag
+
+    soup = BeautifulSoup(html, "html.parser")
+    for node in soup.select("script, style, nav, button, form, svg, [aria-hidden=true]"):
+        node.decompose()
+    allowed = {"p", "ul", "ol", "li", "strong", "em", "small", "h3", "h4", "h5", "br",
+               "table", "thead", "tbody", "tr", "th", "td", "caption", "details", "summary", "dl", "dt", "dd"}
+
+    def nodes(parent):
+        result = []
+        for child in parent.children:
+            if isinstance(child, Comment):
+                continue
+            if isinstance(child, NavigableString):
+                result.append(str(child))
+            elif isinstance(child, Tag):
+                content = nodes(child)
+                if child.name in allowed:
+                    result.append({"tag": child.name, "items": content})
+                elif child.name == "a" and re.fullmatch(r"https://dart\.fss\.or\.kr/dsaf001/main\.do\?rcpNo=\d{14}", child.get("href", "")):
+                    result.append({"tag": "a", "href": child["href"], "items": content})
+                elif child.name in {"div", "article"}:
+                    result.append({"tag": "div", "items": content})
+                else:
+                    result.extend(content)
+        return result
+
+    sections = []
+    for section in soup.select("section"):
+        heading = section.find("h2", recursive=False)
+        if heading:
+            title = heading.get_text(" ", strip=True)
+            heading.extract()
+            sections.append({"title": title, "items": nodes(section)})
+    return sections
 
 
 def numbered_groups(rows):

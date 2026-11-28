@@ -84,6 +84,10 @@ td.numeric { text-align: end; white-space: nowrap; }
 .agenda-branch summary:after { content: ""; display: block; clear: both; }
 .agenda-branch p,.agenda-branch details,.agenda-branch pre { margin: 0 0 5px 17px; }
 .agenda-branch p { max-width: 72ch; }
+.report-body { max-width: 100%; overflow-x: auto; padding: 2px 0 8px; }
+.report-body p { margin: 3px 0; }
+.report-body ul,.report-body ol { padding-inline-start: 20px; }
+.report-body h3,.report-body h4 { margin-top: 8px; }
 @media (max-width: 450px) {
   main { padding: 6px 8px; }
   .columns { gap: 2px 6px; }
@@ -366,6 +370,24 @@ function agendaBranch(item) {
   if (node.childElementCount === 1) node.append(textNode("p", "별도 세부 내역 없음", "muted"));
   return node;
 }
+const reportTags = new Set("div p ul ol li strong em small h3 h4 h5 br table thead tbody tr th td caption details summary dl dt dd a".split(" "));
+function reportNodes(items, parent) {
+  for (const item of items) {
+    if (typeof item === "string") {
+      parent.append(item);
+      continue;
+    }
+    if (!item || !reportTags.has(item.tag) || !Array.isArray(item.items)) continue;
+    const node = document.createElement(item.tag);
+    if (item.tag === "a" && /^https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=\d{14}$/.test(item.href)) {
+      node.href = item.href;
+      node.target = "_blank";
+      node.rel = "noopener noreferrer";
+    }
+    reportNodes(item.items, node);
+    parent.append(node);
+  }
+}
 function renderAgenda(view) {
   const root = el("agenda");
   const title = {notice:"주주총회 안건", results:"주주총회 표결 결과", draft:"의결권 분석 · 표결 목록", advice:"의결권 권고 초안"}[view.kind];
@@ -389,7 +411,21 @@ function renderAgenda(view) {
     root.append(details);
     renderCharter({meetings:view.meetings}, body);
   }
-  if (view.report) {
+  if (view.sections?.length) {
+    const report = textNode("details", "", "agenda-branch report");
+    report.append(textNode("summary", "분석 보고서"));
+    for (const section of view.sections) {
+      const part = textNode("details", "", "agenda-branch");
+      part.append(textNode("summary", section.title));
+      const body = textNode("div", "", "report-body");
+      part.addEventListener("toggle", () => {
+        if (part.open && !body.hasChildNodes()) reportNodes(section.items, body);
+      });
+      part.append(body);
+      report.append(part);
+    }
+    root.append(report);
+  } else if (view.report) {
     const details = document.createElement("details");
     details.className = "agenda-branch";
     details.append(textNode("summary", "분석 보고서 원문"), textNode("pre", view.report));
