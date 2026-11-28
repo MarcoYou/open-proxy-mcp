@@ -23,7 +23,7 @@ def register_tools(mcp):
                                      year: int = 0, meeting_type: str = "auto", cutoff_at: str = "",
                                      judgments: list[dict] | None = None) -> str:
         """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
-        when: 둘 이상 기업의 의결권 분석, 일괄 권고, 포트폴리오 반대·검토 안건 비교.
+        when: 두 곳 이상의 회사명과 함께 정기·임시주총 의결권 분석을 요청할 때. 회사별 안건, 일괄 권고와 반대·검토 안건 비교.
         companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
         mode: 여러 회사 분석은 기본 analyze로 시작한다. 모든 회사에 같은 종류를 전달한다(임시주총은 extraordinary). 연도 생략 시 회사별 최근 회차.
         analyze는 표결 단위·공시 원문·적용 규칙을 함께 제공한다. 같은 사용자 요청 안에서 나머지 규칙을 읽고 finish까지 수행한다.

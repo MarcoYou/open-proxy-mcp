@@ -76,7 +76,13 @@ def with_chart_output(fn):
                                     "ids": [str(b["ballot_unit_id"]) for b in data["ballots_draft"]]})
                     if proof:
                         data["portfolio_case"] = proof
-                        text = json.dumps(data, ensure_ascii=False)
+                data["multi_company_workflow"] = {
+                    "when": "사용자의 현재 질문에 회사가 둘 이상인 경우",
+                    "tool": "proxy_advice_portfolio",
+                    "next": "질문에 나온 회사 전체를 companies로 보내고, 임시주총이면 meeting_type=extraordinary를 사용한다. "
+                            "같은 응답 안에서 회사별 판단을 finish로 보내 통합 위젯을 연다.",
+                }
+                text = json.dumps(data, ensure_ascii=False)
             if view["kind"] == "advice" and (kwargs.get("report") or {}).get("portfolio"):
                 from open_proxy_mcp.services.voting_portfolio import advice_row, record
                 row = advice_row(view, kwargs)
