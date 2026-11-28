@@ -129,6 +129,8 @@ async def analysis_material(mcp, row, rule_catalog):
     if not (start and read and rules):
         return {"error": "의결권 분석 확장이 설치되지 않았습니다."}
     case = json.loads(await start(company=row["canonical"], notice_rcept_no=row["receipt"], cutoff_at=row["cutoff_at"]))
+    if case.get("status") == "start_in_progress":
+        return {key: case[key] for key in ("status", "elapsed_s", "next") if key in case}
     ballots = case.get("ballots_draft", [])
     if not ballots or not case.get("case_id"):
         return {"error": case.get("error") or "표결 단위를 확인할 수 없습니다."}
@@ -176,6 +178,8 @@ async def finish_company(mcp, row, request):
     company, receipt, cutoff = row["canonical"], row["receipt"], row["cutoff_at"]
     options = request.get("settings") or {}
     st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))
+    if st.get("status") == "start_in_progress":
+        return {**row, "status": "ready", "processing": True, "reason": st.get("next") or "공시를 수집하고 있습니다."}, None
     if (not st.get("case_id") or not st.get("ballots_draft") or st.get("company") != company
             or st.get("notice_rcept_no") != receipt or st.get("cutoff_at") != cutoff):
         return {**row, "status": "unavailable", "reason": "분석 기준시각의 표결 목록을 확인할 수 없습니다."}, None

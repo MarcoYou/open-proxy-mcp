@@ -68,7 +68,8 @@ def register_tools(mcp):
         judgments_by_company = {j.get("company"): j for j in judgments or []}
         if mode != "compare":
             for i, name in enumerate(names[offset:offset + page_size]):
-                if (mode in {"prepare", "analyze"} and rows[name]["status"] in {"ready", "review", "done"}) or rows[name].get("conflict"):
+                if (mode == "prepare" and rows[name]["status"] in {"ready", "review", "done"}
+                        or mode == "analyze" and rows[name]["status"] == "done" or rows[name].get("conflict")):
                     continue
                 if mode == "finish" and (name not in judgments_by_company or rows[name]["status"] == "done"):
                     continue
@@ -136,6 +137,13 @@ def register_tools(mcp):
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "finish", "companies": names,
                                     "instruction": "판단 검증이 남았습니다. page의 reason·ballot_problems를 확인하고 "
                                                    "현재 요청에서 판단을 보완해 다시 검증하세요."}
+        pending = [p["company"] for p in page if p.get("processing") or
+                   (p.get("analysis_material") or {}).get("status") == "start_in_progress"]
+        if pending:
+            brief["pending_filings"] = pending
+            brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": mode, "companies": names,
+                                    "instruction": "공시 수집 중입니다. 같은 회차와 인자로 20~30초 뒤 재조회하세요. "
+                                                   "이미 작성한 판단문을 유지하고 수집 중인 회사를 미완료로 둡니다."}
         if next_offset is not None:
             brief["continue_page"] = {"mode": "analyze", "offset": next_offset, "page_size": page_size,
                                       "instruction": "같은 요청 안에서 다음 회사도 분석하세요. 끝나면 전체 비교를 여세요."}
