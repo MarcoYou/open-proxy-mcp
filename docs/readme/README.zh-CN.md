@@ -4,11 +4,11 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-flow-dark-zh-CN.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-flow-light-zh-CN.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-flow-dark-zh-CN.svg">
-  <source media="(prefers-color-scheme: light)" srcset="images/opm-flow-light-zh-CN.svg">
-  <img alt="AI 根据公告原文展示财务指标、附注中的分部收入趋势，以及各项议案的投票建议" src="images/opm-flow-light-zh-CN.png">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-dark-zh-CN.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-light-zh-CN.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-cards-dark-zh-CN.svg">
+  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-cards-light-zh-CN.svg">
+  <img alt="AI 汇集公告原文，生成财务分析和投票分析。" src="images/opm-two-cards-light-zh-CN.png">
 </picture>
 </p>
 

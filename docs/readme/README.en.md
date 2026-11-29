@@ -4,11 +4,11 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-flow-dark-en.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-flow-light-en.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-flow-dark-en.svg">
-  <source media="(prefers-color-scheme: light)" srcset="images/opm-flow-light-en.svg">
-  <img alt="AI uses source filings to show financial metrics, revenue trends by segment from the notes, and a voting recommendation for each agenda item" src="images/opm-flow-light-en.png">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-dark-en.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-light-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-cards-dark-en.svg">
+  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-cards-light-en.svg">
+  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-two-cards-light-en.png">
 </picture>
 </p>
 
