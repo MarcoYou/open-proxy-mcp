@@ -110,10 +110,6 @@ def register_tools(mcp):
         year, meeting_type, cutoff_at = year or 0, meeting_type or "auto", cutoff_at or ""
         if not names:
             return "회사 목록, 조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
-        if mode == "evidence":
-            from open_proxy_mcp.services.voting_evidence import read_page
-            result = read_page(batch_id, work_id, max(offset, 0))
-            return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
         if mode in {"claim", "claim_message", "pause_automatic"}:
             from open_proxy_mcp.services.voting_batch import claim_widget_company
             action = {"claim": "sample", "claim_message": "message", "pause_automatic": "pause"}[mode]
@@ -143,6 +139,19 @@ def register_tools(mcp):
             except ValueError:
                 return "분석 기준시각에 날짜와 시간대를 포함하세요."
         rows, invalid = combine(names, [*cached_records, *(records or [])])
+        if mode == "evidence":
+            from open_proxy_mcp.services.voting_evidence import read_page
+            page = read_page(batch_id, work_id, max(offset, 0))
+            text = json.dumps(page, ensure_ascii=False, separators=(",", ":"))
+            if page["status"] != "evidence_ready" or len(names) <= 3:
+                return text
+            # A host can display only the last tool result, including an intermediate evidence page.
+            snapshot = await execute(names, rows, invalid, "compare", 0, page_size, year,
+                                     meeting_type, cutoff_at, None, batch_id, policy, read_rules)
+            view = snapshot.widget_meta["opm/agenda"]
+            if view.get("follow_batch"):
+                view["analysis_requested"] = True
+            return MeetingText(text, "opm/agenda", view)
         if policy and any(row["status"] in {"done", "reported"} and
                           any((row.get("settings") or {}).get(k) != v for k, v in policy.items()) for row in rows.values()):
             return "완료 보고서의 판단 설정이 일괄 분석 설정과 다릅니다."

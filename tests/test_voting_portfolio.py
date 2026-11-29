@@ -329,6 +329,15 @@ def test_finish_processes_submitted_issuers_independently_of_lookup_page(monkeyp
             refreshed = await server.call(batch_id=batch, mode="compare", known_progress=initial["progress_key"])
             updated = refreshed.widget_meta["opm/agenda"]
             assert updated["companies"][-1]["status"] == "done" and updated["progress_key"] != initial["progress_key"]
+            from open_proxy_mcp.services.voting_evidence import pack
+            evidence = pack(batch, {"page": [{"company": names[0], "analysis_material": {
+                "ballots_draft": [{"ballot_unit_id": "1"}], "notice_sections": "공시 원문" * 8000}}],
+                "next_action": {"mode": "finish", "batch_id": batch}})
+            page = await server.call(batch_id=batch, mode="evidence", work_id=evidence["work_id"], offset=1)
+            assert json.loads(page)["page_number"] == 2 and "companies" not in json.loads(page)
+            page_view = page.widget_meta["opm/agenda"]
+            assert page_view["follow_batch"] == batch and page_view["analysis_requested"]
+            assert page_view["companies"] == updated["companies"]
             assert last["companies"][-1]["status"] == "done"
             assert last["next_action"]["mode"] == "analyze" and last["next_action"]["offset"] == 0
             async def evidence(mcp, row, rules, rule_pages=None):
