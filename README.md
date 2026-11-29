@@ -49,7 +49,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 #### <img src="docs/readme/images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
 
 1. **+ → 사용자 지정 MCP 서버 추가**에서 이름과 서버 URL을 입력하세요. **인증 없음**을 선택하고 안내를 확인한 뒤 **플러그인으로 생성**을 누르고 설치하세요.
-2. 설치한 뒤에는 평소처럼 질문하세요. ChatGPT가 질문에 맞으면 OPM을 자동으로 사용할 수 있습니다. 직접 지정하려면 입력창에 `@`를 입력하고 **open-proxy-mcp**를 선택하세요.
+2. 설치한 뒤에는 평소처럼 질문하세요. ChatGPT는 웹 검색으로 답할 수도 있습니다. OPM의 공시 분석을 쓰고 싶다면 입력창에 `@`를 입력하고 **open-proxy-mcp**를 선택하세요.
 
 #### <img src="docs/readme/images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
 
@@ -76,9 +76,9 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 <details>
 <summary>질문 예시</summary>
 
-- [HD현대일렉트릭은 전력기기·회전기기·배전기기에서 각각 매출이 얼마나 나와?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
-- [삼성전자 DX랑 DS는 매출과 영업이익이 각각 얼마야?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
-- [주성엔지니어링은 2025년 매출 중 수출이 몇 퍼센트야?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
+- [HD현대일렉트릭 2025년 제품별 매출이 어떻게 돼?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
+- [삼성전자 2025년 DX랑 DS 부문 매출과 영업이익이 각각 얼마야?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
+- [주성엔지니어링 2025년 수출 비중 얼마야?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
 
 주성엔지니어링의 2025년 연결 매출실적표를 보면 전체 매출 310,693백만원 중 수출이 200,856백만원으로 **64.6%**입니다.
 
@@ -91,8 +91,8 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 <details>
 <summary>질문 예시</summary>
 
-- [위메이드 주식양수도 전후 지분은 어떻게 달라져?](docs/features/ownership.md)
-- [캠시스 정관은 뭐가 바뀌고 어떤 조항을 같이 표결했어?](docs/features/meeting-agenda.md)
+- [위메이드 주식양수도 계약이 끝나면 누가 최대주주가 돼? 지분은 얼마나 바뀌어?](docs/features/ownership.md)
+- [HD한국조선해양은 작년 말에 수주잔고가 얼마나 남아 있었어?](docs/features/business-details.md)
 
 > 계약을 공시한 시점에 박관호의 지분은 **39.33%**, 네오펄스㈜는 **0.92%**였습니다. 공시대로 계약을 이행하면 각각 **0%**와 **40.25%**가 됩니다. 비교 도넛에서 주주를 누르면 양쪽에서 같은 주주가 강조됩니다. [계약 공시 원문](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
 
@@ -105,9 +105,9 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 <details>
 <summary>질문 예시</summary>
 
-- [삼성전자 영업이익은 지난 3년간 어떻게 변했어?](docs/features/financials.md)
-- [네이버 PER은 과거에 비해 높은 편이야?](docs/features/price_multiple_data.md)
-- [삼성전자 1년 수익률은 코스피와 비교하면 어때?](wiki/tools/performance_analysis.md)
+- [SK하이닉스 영업이익은 지난 3년간 얼마나 늘었어?](docs/features/financials.md)
+- [삼성전자 지금 PER이 지난 3년에 비해 높은 편이야?](docs/features/price_multiple_data.md)
+- [지난 1년 삼성전자랑 SK하이닉스 중 누가 더 올랐어? 코스피랑도 비교해줘.](wiki/tools/performance_analysis.md)
 
 </details>
 
@@ -118,8 +118,8 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 <details>
 <summary>질문 예시</summary>
 
-- [SK하이닉스 최대주주 본인 지분과 특수관계인 합산 지분은 각각 얼마야?](wiki/tools/ownership_structure.md)
-- [현대차는 작년에 배당과 자사주 소각으로 얼마를 주주에게 돌려줬어?](docs/features/shareholder-return.md)
+- [삼성전자 보통주 한 주를 2025년 내내 갖고 있었다면 배당금이 얼마야?](docs/features/shareholder-return.md)
+- [현대차가 작년에 사들인 자사주는 얼마나 되고, 실제로 몇 주를 소각했어?](docs/features/shareholder-return.md)
 
 </details>
 
@@ -132,20 +132,20 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 <details>
 <summary>질문 예시</summary>
 
-- [캠시스랑 덴티움 임시주총에서 반대할 만한 안건은 뭐야?](docs/features/proxy-voting.md)
-- [이 회사들 중 반대 권고가 있는 곳만 골라서, 어떤 안건 때문인지 보여줘.](wiki/tools/proxy_advice_portfolio.md)
+- [삼성전자 올해 정기주총에 어떤 안건이 올라왔고 결과는 어땠어?](docs/features/meeting-agenda.md)
+- [삼성전자랑 SK하이닉스 올해 정기주총에서 반대를 권고할 만한 안건이 있었어? 이유도 알려줘.](docs/features/proxy-voting.md)
 
 </details>
 
 ### 6. 시장 전체에서 주목할 공시를 찾을 수 있습니다
 
-기간을 정해 경영권 분쟁 신호나 생산중단 같은 사건을 공시한 회사를 찾고, 해당 공시를 열어 내용을 확인할 수 있습니다.
+기간을 정해 공급계약, 자사주 소각, 생산중단 등을 공시한 회사를 찾을 수 있습니다. 회사별 공시 원문에서 계약금액이나 소각 주식 수도 확인할 수 있습니다.
 
 <details>
 <summary>질문 예시</summary>
 
-- [이번 주 경영권 분쟁 신호가 나온 회사는 어디야?](docs/features/control-contest.md)
-- [최근 한 달 동안 생산중단을 공시한 회사는 어디야?](docs/features/risk-events.md)
+- [이번 주 공급계약을 공시한 회사는 어디야? 계약금액이랑 같이 보여줘.](wiki/tools/screener.md)
+- [이번 달 자사주 소각을 공시한 회사들만 모아줘.](wiki/tools/screener.md)
 
 </details>
 

@@ -49,7 +49,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 #### <img src="images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
 
 1. 点击 **+ → Add custom MCP server**，填写名称和服务器 URL。选择 **No authentication**，阅读提示，点击 **Create as a plugin** 并安装。
-2. 安装后可以直接提问。ChatGPT 可以根据问题自动使用 OPM。如需明确指定，在输入框键入 `@` 并选择 **open-proxy-mcp**。
+2. 安装后可以直接提问。ChatGPT 也可能通过网页搜索作答。如需使用 OPM 分析公告，在输入框键入 `@` 并选择 **open-proxy-mcp**。
 
 #### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
 
@@ -76,9 +76,9 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 <details>
 <summary>提问示例</summary>
 
-- [HD 现代电气的电力设备、旋转电机和配电设备各贡献了多少销售额？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
-- [三星电子 DX 和 DS 两个部门的收入和营业利润分别是多少？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
-- [Jusung Engineering（主星工程）2025 年的出口占销售额多少？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
+- [HD 现代电气 2025 年各类产品的销售额是多少？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
+- [三星电子 2025 年 DX 和 DS 两个部门的营收和营业利润分别是多少？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
+- [Jusung Engineering 2025 年的出口占销售额多少？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
 
 根据 Jusung Engineering 的合并销售明细表，2025 年出口额为 200,856 百万韩元，总销售额为 310,693 百万韩元，出口占比为 **64.6%**。
 
@@ -91,8 +91,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 <details>
 <summary>提问示例</summary>
 
-- [Wemade 的股份转让协议履行前后，各股东的持股比例会怎样变化？](../features/en/ownership.md)
-- [Cammsys 的章程改了哪些条款？哪些条款合并表决？](../features/en/meeting-agenda.md)
+- [娱美德的股份转让完成后，谁会成为第一大股东？持股比例会怎么变？](../features/en/ownership.md)
+- [HD 韩国造船海洋去年年底还有多少在手订单？](../features/en/business-details.md)
 
 > 公告披露时，朴瓘镐（박관호）持股 **39.33%**，Neopulse 持股 **0.92%**。若按公告条款完成交易，两者的持股比例将分别变为 **0%** 和 **40.25%**。点选股东即可在两张环形图中同时突出显示其持股。 [公告原文](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
 
@@ -105,9 +105,9 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 <details>
 <summary>提问示例</summary>
 
-- [三星电子过去三年的营业利润有什么变化？](../features/en/financials.md)
-- [NAVER 目前的市盈率与自身历史相比算高吗？](../features/en/price_multiple_data.md)
-- [过去一年三星电子的收益率与 KOSPI 相比如何？](../../wiki/tools/performance_analysis.md)
+- [SK 海力士过去三年的营业利润有何变化？](../features/en/financials.md)
+- [三星电子现在的市盈率跟过去三年相比算高吗？](../features/en/price_multiple_data.md)
+- [过去一年三星电子和 SK 海力士谁涨得更多？跟同期 KOSPI 指数比呢？](../../wiki/tools/performance_analysis.md)
 
 </details>
 
@@ -118,8 +118,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 <details>
 <summary>提问示例</summary>
 
-- [SK 海力士第一大股东单独持股多少？加上关联方又是多少？](../../wiki/tools/ownership_structure.md)
-- [现代汽车去年通过分红和注销股份向股东回馈了多少？](../features/en/shareholder-return.md)
+- [持有一股三星电子普通股，2025 财年一共能分到多少股息？](../features/en/shareholder-return.md)
+- [现代汽车去年回购了多少股，又实际注销了多少股？](../features/en/shareholder-return.md)
 
 </details>
 
@@ -132,20 +132,20 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 <details>
 <summary>提问示例</summary>
 
-- [Cammsys 和 Dentium 的临时股东大会上，哪些议案值得投反对票？](../features/en/proxy-voting.md)
-- [这些公司中，哪些有反对投票建议？分别涉及什么议案？](../../wiki/tools/proxy_advice_portfolio.md)
+- [三星电子今年的年度股东大会有哪些议案？表决结果如何？](../features/en/meeting-agenda.md)
+- [三星电子和 SK 海力士今年的年度股东大会上，有哪些议案值得建议投反对票？为什么？](../features/en/proxy-voting.md)
 
 </details>
 
 ### 6. 在全市场查找值得关注的公告
 
-按时间范围筛选披露停产或出现控制权争夺信号的公司，点击对应公告即可阅读原文。
+按时间范围查找供货合同、股份注销或停产公告。打开原文即可核对合同金额或注销股数。
 
 <details>
 <summary>提问示例</summary>
 
-- [本周哪些公司的公告出现了控制权争夺的信号？](../features/en/control-contest.md)
-- [过去一个月有哪些公司发布了停产公告？](../features/en/risk-events.md)
+- [本周有哪些公司披露了供货合同？公告中的合同金额分别是多少？](../../wiki/tools/screener.md)
+- [本月有哪些公司发布了注销库存股的公告？](../../wiki/tools/screener.md)
 
 </details>
 

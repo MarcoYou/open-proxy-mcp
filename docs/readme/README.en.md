@@ -49,7 +49,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 #### <img src="images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
 
 1. Choose **+ → Add custom MCP server** and enter the name and server URL. Select **No authentication**, review the notice, then choose **Create as a plugin** and install it.
-2. Once installed, ask your question normally. ChatGPT can use OPM automatically when it fits your request. To choose it explicitly, type `@` and select **open-proxy-mcp**.
+2. Once installed, ask your question normally. ChatGPT may answer using web search. To use OPM’s filing analysis, type `@` and select **open-proxy-mcp**.
 
 #### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
 
@@ -76,8 +76,8 @@ For companies with several businesses, the segment notes show revenue and operat
 <details>
 <summary>Example questions</summary>
 
-- [How much revenue does HD Hyundai Electric earn from power equipment, rotating machinery and distribution equipment?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
-- [How do revenue and operating profit compare for Samsung Electronics’ DX and DS divisions?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
+- [What were HD Hyundai Electric’s 2025 sales by product?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
+- [What were 2025 revenue and operating profit in Samsung Electronics’ DX and DS divisions?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
 - [What share of Jusung Engineering’s 2025 sales came from exports?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
 
 Jusung Engineering reported KRW 200,856 million in exports on consolidated sales of KRW 310,693 million in 2025, an export share of **64.6%**.
@@ -91,8 +91,8 @@ When OpenDART has no field-level endpoint, OpenProxy reads the text and tables o
 <details>
 <summary>Example questions</summary>
 
-- [How will Wemade’s ownership change under its share transfer agreement?](../features/en/ownership.md)
-- [What changed in the Cammsys charter, and which clauses were voted on together?](../features/en/meeting-agenda.md)
+- [Who would become Wemade’s largest shareholder if the share transfer closes, and how would their stake change?](../features/en/ownership.md)
+- [How large was HD Korea Shipbuilding & Offshore Engineering’s order backlog at the end of last year?](../features/en/business-details.md)
 
 > At the time of the filing, Park Kwan-ho held **39.33%** and Neopulse held **0.92%**. If the agreement closes as disclosed, their stakes will be **0%** and **40.25%**, respectively. Select a shareholder to highlight their stake in both donuts. [Original filing](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
 
@@ -105,9 +105,9 @@ Distinguish reported earnings from preliminary figures and analyst estimates. Tr
 <details>
 <summary>Example questions</summary>
 
-- [How has Samsung Electronics’ operating profit changed over the past three years?](../features/en/financials.md)
-- [Is NAVER’s P/E high compared with its own history?](../features/en/price_multiple_data.md)
-- [How did Samsung Electronics perform against KOSPI over the past year?](../../wiki/tools/performance_analysis.md)
+- [How has SK hynix’s operating profit changed over the past three years?](../features/en/financials.md)
+- [Is Samsung Electronics’ current P/E high compared with the past three years?](../features/en/price_multiple_data.md)
+- [Which gained more over the past year, Samsung Electronics or SK hynix? How did each compare with the KOSPI?](../../wiki/tools/performance_analysis.md)
 
 </details>
 
@@ -118,8 +118,8 @@ See the largest shareholder’s own stake and the total including related partie
 <details>
 <summary>Example questions</summary>
 
-- [How much of SK hynix does its largest shareholder own, alone and together with related parties?](../../wiki/tools/ownership_structure.md)
-- [How much did Hyundai Motor return to shareholders through dividends and share cancellations last year?](../features/en/shareholder-return.md)
+- [How much in dividends did one Samsung Electronics common share earn for the 2025 fiscal year?](../features/en/shareholder-return.md)
+- [How many shares did Hyundai Motor buy back last year, and how many did it cancel?](../features/en/shareholder-return.md)
 
 </details>
 
@@ -132,20 +132,20 @@ Choose annual or extraordinary meetings and a voting approach to get a draft rec
 <details>
 <summary>Example questions</summary>
 
-- [Which items at the Cammsys and Dentium extraordinary meetings warrant an AGAINST vote?](../features/en/proxy-voting.md)
-- [Of these companies, which have an AGAINST recommendation, and for which items?](../../wiki/tools/proxy_advice_portfolio.md)
+- [What was on the agenda at Samsung Electronics’ AGM this year, and how did the votes go?](../features/en/meeting-agenda.md)
+- [Which items, if any, warranted an AGAINST recommendation at this year’s Samsung Electronics and SK hynix AGMs, and why?](../features/en/proxy-voting.md)
 
 </details>
 
 ### 6. Find filings across the market
 
-Pick a date range to find companies reporting a production shutdown or signs of a contest for control, then open the relevant filings.
+Choose a date range to find supply contracts, share cancellations or production shutdowns. Open the filings to check contract values or the number of shares cancelled.
 
 <details>
 <summary>Example questions</summary>
 
-- [Which companies disclosed signs of a contest for control this week?](../features/en/control-contest.md)
-- [Which companies reported a production shutdown in the past month?](../features/en/risk-events.md)
+- [Which companies announced supply contracts this week, and what contract values did they disclose?](../../wiki/tools/screener.md)
+- [Which companies announced share cancellations this month?](../../wiki/tools/screener.md)
 
 </details>
 
