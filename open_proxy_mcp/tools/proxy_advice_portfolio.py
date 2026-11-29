@@ -176,10 +176,12 @@ def register_tools(mcp):
                                      meeting_type, cutoff_at, None, batch_id, policy, read_rules)
             if mode == "analyze" and len(names) > 3:
                 snapshot.widget_meta["opm/agenda"]["analysis_requested"] = True
-            progress = {"batch_id": batch_id, "analysis_policy": policy, "work_id": work_id, "next_action": {"tool": "proxy_advice_portfolio", "mode": "resume",
+            progress = {"status": "working", "batch_id": batch_id, "analysis_policy": policy, "work_id": work_id, "next_action": {"tool": "proxy_advice_portfolio", "mode": "resume",
                         "batch_id": batch_id, "work_id": work_id},
-                        "instruction": "서버가 수집·검증 중입니다. 같은 질문에서 다음 호출로 결과를 받아 판단을 이어가세요.",
-                        "retry_after_seconds": delay, "companies": [summary(r) for r in rows.values()]}
+                        "instruction": "아직 공시 자료를 받기 전입니다. next_action을 그대로 호출하면 서버가 자료를 기다립니다. "
+                                       "공시 자료와 규칙을 받은 다음 판단을 제출하세요.",
+                        "retry_after_seconds": delay, "completed": sum(r["status"] in {"done", "reported"} for r in rows.values()),
+                        "total": len(rows)}
             return MeetingText(json.dumps(progress, ensure_ascii=False), "opm/agenda", snapshot.widget_meta["opm/agenda"])
         return await execute(names, rows, invalid, mode, offset, page_size, year,
                              meeting_type, cutoff_at, judgments, batch_id, policy, read_rules)

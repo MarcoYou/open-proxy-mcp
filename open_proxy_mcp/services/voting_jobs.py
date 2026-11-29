@@ -18,7 +18,8 @@ class PageJob:
 # One event loop per serving process. The caller verifies ownership of batch before lookup.
 _jobs: dict[str, PageJob] = {}
 _LIMIT = 12
-_WAIT = 6
+_WAIT = 22
+_RESUME_WAIT = 25
 
 
 async def page_result(batch, signature="", run=None, resume="", finishing=False):
@@ -56,8 +57,10 @@ async def page_result(batch, signature="", run=None, resume="", finishing=False)
                 loop.call_later(300, _jobs.pop, handle, None, context=Context())
 
             task.add_done_callback(release, context=Context())
-    if not job.task.done() and job.retry_at == 0:
-        await asyncio.wait({job.task}, timeout=_WAIT)
+    wait = _RESUME_WAIT if resume else _WAIT
+    # Short server backoffs fit inside a host request. Long quota resets still return promptly.
+    if not job.task.done() and job.retry_at - time.monotonic() < wait:
+        await asyncio.wait({job.task}, timeout=wait)
     if job.task.done():
         try:
             return handle, job.task.result(), 0

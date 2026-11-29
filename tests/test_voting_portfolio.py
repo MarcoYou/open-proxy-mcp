@@ -445,3 +445,19 @@ def test_parallel_widgets_claim_an_issuer_only_once():
         assert claim_widget_company(batch) == {"offset": 1, "company": "B"}
     finally:
         _ctx_opendart_key.reset(key)
+
+
+def test_resume_waits_through_short_backoff_without_resubmitting_work(monkeypatch):
+    from open_proxy_mcp.services import voting_jobs
+    monkeypatch.setattr(voting_jobs, "_WAIT", .001)
+    monkeypatch.setattr(voting_jobs, "_RESUME_WAIT", .25)
+    calls = []
+    async def run():
+        calls.append(1)
+        return ("서버 대기", .03) if len(calls) == 1 else ("공시와 규칙", 0)
+    async def scenario():
+        handle, result, _ = await voting_jobs.page_result("short-backoff", "sample", run)
+        assert result is None
+        _, result, _ = await voting_jobs.page_result("short-backoff", resume=handle)
+        assert result == "공시와 규칙" and len(calls) == 2
+    asyncio.run(scenario())
