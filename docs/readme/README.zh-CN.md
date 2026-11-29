@@ -71,7 +71,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 像三星电子这样业务多元的公司，可以从财务报表附注中比较各业务部门的收入和营业利润。想看各类产品的销售额或出口占比，可以查阅年报“业务内容”中的销售明细表。[销售明细指南（英文）](../features/en/business-details.md)
 
-![Claude 韩文对话中对比三星电子 DX 和 DS 部门 2025 年营收和营业利润](images/samsung-segment-chat.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat.jpg">
+  <img src="images/samsung-segment-chat.webp" alt="Claude 韩文对话中对比三星电子 DX 和 DS 部门 2025 年营收和营业利润">
+</picture>
 
 [三星电子年度报告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
 
@@ -131,7 +134,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 指定年度或临时股东大会及判断标准，即可查看逐项投票建议草案。筛选有反对建议的公司，点击红色反对数就能看到具体议案和理由。公司汇总和各项议案的依据可导出为 Excel 文件。
 
-![Claude 韩文对话展示高丽锌业 2026 年度股东大会的主要议案和表决结果](images/korea-zinc-agm-chat.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
+  <img src="images/korea-zinc-agm-chat.webp" alt="Claude 韩文对话展示高丽锌业 2026 年度股东大会的主要议案和表决结果">
+</picture>
 
 [高丽锌业股东大会决议公告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010)
 

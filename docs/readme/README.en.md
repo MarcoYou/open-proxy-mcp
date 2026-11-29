@@ -71,7 +71,10 @@ Try asking this in the chat.
 
 For companies with several businesses, the segment notes show revenue and operating profit by division. The business section of the annual report breaks down sales by product or by exports and domestic sales. [Guide to sales breakdowns](../features/en/business-details.md)
 
-![Claude chat in Korean comparing 2025 revenue and operating profit for Samsung Electronics’ DX and DS divisions](images/samsung-segment-chat.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat.jpg">
+  <img src="images/samsung-segment-chat.webp" alt="Claude chat in Korean comparing 2025 revenue and operating profit for Samsung Electronics’ DX and DS divisions">
+</picture>
 
 [Samsung Electronics annual report](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
 
@@ -131,7 +134,10 @@ See the largest shareholder’s own stake and the total including related partie
 
 Choose annual or extraordinary meetings and a voting approach to get a draft recommendation for each item. Filter for companies with an AGAINST recommendation and select the red count to read the items and reasoning. Export company totals and item-level recommendations to Excel.
 
-![Claude chat in Korean showing key proposals and voting outcomes at Korea Zinc’s 2026 AGM](images/korea-zinc-agm-chat.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
+  <img src="images/korea-zinc-agm-chat.webp" alt="Claude chat in Korean showing key proposals and voting outcomes at Korea Zinc’s 2026 AGM">
+</picture>
 
 [Korea Zinc AGM results](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010)
 

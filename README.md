@@ -71,7 +71,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 삼성전자처럼 사업이 여럿인 회사는 재무제표 주석에서 부문별 매출과 영업이익을 비교할 수 있습니다. 제품별 매출이나 수출 비중이 궁금하면 사업보고서 「사업의 내용」에 실린 매출표를 읽습니다. [매출 구분 자세히 보기](docs/features/business-details.md)
 
-![삼성전자 2025년 DX·DS 부문 매출과 영업이익을 비교한 Claude 채팅 화면](docs/readme/images/samsung-segment-chat.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/samsung-segment-chat.jpg">
+  <img src="docs/readme/images/samsung-segment-chat.webp" alt="삼성전자 2025년 DX·DS 부문 매출과 영업이익을 비교한 Claude 채팅 화면">
+</picture>
 
 [삼성전자 사업보고서](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
 
@@ -131,7 +134,10 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 
 정기·임시주총과 판단 기준을 지정하면 안건별 찬성·반대·검토 권고 초안을 받습니다. 비교표에서 반대 권고가 있는 회사만 고르거나 빨간 반대 숫자를 눌러 해당 안건과 이유를 볼 수 있습니다. 회사별 집계와 안건별 근거는 엑셀로 저장할 수 있습니다.
 
-![고려아연 2026년 정기주총의 주요 쟁점 안건과 표결 결과를 정리한 Claude 채팅 화면](docs/readme/images/korea-zinc-agm-chat.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/korea-zinc-agm-chat.jpg">
+  <img src="docs/readme/images/korea-zinc-agm-chat.webp" alt="고려아연 2026년 정기주총의 주요 쟁점 안건과 표결 결과를 정리한 Claude 채팅 화면">
+</picture>
 
 [고려아연 정기주총 결과 공시](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010)
 
