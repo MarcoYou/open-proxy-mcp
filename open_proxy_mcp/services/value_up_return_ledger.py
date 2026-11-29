@@ -250,9 +250,15 @@ def acquisition_entries(acquisitions, results, cancellations, end_month, warning
     return ledger
 
 
+_FUNDING_LOOKUP_SECONDS = 32
+
+
 async def build_funding(client, company, events, start, end):
     warnings = []
     corp = company["corp_code"]
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _FUNDING_LOOKUP_SECONDS
 
     # Latest interim for current evidence, annual statements for previous payment cohorts.
     async def collect_periodic():
@@ -287,7 +293,8 @@ async def build_funding(client, company, events, start, end):
 
     async def bounded(coro, seconds, stage, default):
         try:
-            return await asyncio.wait_for(coro, timeout=seconds)
+            remaining = min(seconds, deadline - loop.time())
+            return await asyncio.wait_for(coro, timeout=max(0, remaining))
         except (asyncio.TimeoutError, OSError, DartClientError) as exc:
             if (
                 isinstance(exc, DartClientError)
@@ -298,7 +305,7 @@ async def build_funding(client, company, events, start, end):
             return default
 
     reports, supplemental, paid, cancellations = [], [], set(), set()
-    await bounded(collect_periodic(), 9, "정기보고서", None)
+    await bounded(collect_periodic(), 18, "정기보고서", None)
     cited = {date for e in supplemental for date in e["return_disclosure_dates"]}
     for event in events:
         if (
@@ -343,13 +350,26 @@ async def build_funding(client, company, events, start, end):
                 warnings.append("컨센서스 조회 실패")
             return result or []
 
-        _, estimates, earnings = await asyncio.gather(
-            bounded(transactions(), 12, "배당·자사주 집행 자료", []),
-            bounded(forecasts(), 5, "컨센서스", []),
-            bounded(
-                annual_earnings(client, corp, reports, rules, end), 5, "연간 순이익", []
-            ),
-        )
+        earnings = []
+        jobs = [
+            asyncio.create_task(coro)
+            for coro in (
+                bounded(transactions(), 12, "배당·자사주 집행 자료", []),
+                bounded(forecasts(), 5, "컨센서스", []),
+                bounded(
+                    annual_earnings(client, corp, reports, rules, end, earnings),
+                    5,
+                    "연간 순이익",
+                    None,
+                ),
+            )
+        ]
+        try:
+            _, estimates, _ = await asyncio.gather(*jobs)
+        finally:
+            for job in jobs:
+                job.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
         estimates = [*estimates, *earnings]
     source_events = [*events, *supplemental]
     estimates.extend(

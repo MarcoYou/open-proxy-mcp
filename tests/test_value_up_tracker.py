@@ -441,3 +441,36 @@ def test_fair_disclosure_timeout_preserves_primary_targets_and_funding(monkeypat
     assert result["data"]["funding"]["policies"]
     metric = next(m for m in result["data"]["metrics"] if m["metric"] == "주주환원율")
     assert [(r["basis"], r["value"]) for r in metric["targets"]] == [("연결", "40%"), ("별도", "50%")]
+
+
+def test_funding_deadline_keeps_a_completed_report_when_the_next_report_stalls(monkeypatch):
+    from open_proxy_mcp.services import value_up_return_ledger as service
+
+    class Reports(Client):
+        async def search_filings(self, **params):
+            return {"list": [
+                {"rcept_no": "20260318000001", "rcept_dt": "20260318", "report_nm": "사업보고서 (2025.12)"},
+                {"rcept_no": "20250318000001", "rcept_dt": "20250318", "report_nm": "사업보고서 (2024.12)"},
+            ]}
+
+        async def get_document_cached(self, receipt):
+            if receipt.startswith("2025"):
+                await asyncio.Event().wait()
+            return {"text": "\n6. 배당에 관한 사항\n2025년 연간 별도 조정 FCF의 20~35%를 주주환원\n"
+                            "FY2025 별도 조정 FCF 실적: 100억원\n7. 기타"}
+
+    client = Reports()
+    monkeypatch.setattr(filing_search, "get_dart_client", lambda: client)
+    monkeypatch.setattr(service, "_FUNDING_LOOKUP_SECONDS", 0.2)
+
+    async def run():
+        try:
+            return await asyncio.wait_for(service.build_funding(client, {"corp_code": "00123456", "acc_mt": "12"},
+                                                                [], "20250101", "20261231"), 2)
+        finally:
+            await client._http.aclose()
+
+    data = asyncio.run(run())
+    assert any("정기보고서" in message for message in data["warnings"])
+    rule = next(r for r in data["policies"] if r.get("rate_high"))
+    assert (rule["target"], rule["target_high"], rule["executed"]) == (2_000_000_000, 3_500_000_000, None)

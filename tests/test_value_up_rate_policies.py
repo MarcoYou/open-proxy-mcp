@@ -151,9 +151,8 @@ def test_financial_statement_requires_the_correct_filing_currency_and_scope():
 
     reports = [{"report_nm": "사업보고서 (2024.12)"}]
     rules = formula_rules(["2024년 별도 당기순이익의 50%를 주주환원"], SOURCE)
-    rows = asyncio.run(
-        annual_earnings(Client(), "00123456", reports, rules, "20251231")
-    )
+    rows = []
+    asyncio.run(annual_earnings(Client(), "00123456", reports, rules, "20251231", rows))
     assert [(r["net_income_krw"], r["ni_ctrl_krw"], r["basis"]) for r in rows] == [
         (1000, None, "별도")
     ]

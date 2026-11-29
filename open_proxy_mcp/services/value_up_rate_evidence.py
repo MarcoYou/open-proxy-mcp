@@ -135,7 +135,7 @@ def rate_performance(rule, events):
     return list(sorted(rates.values(), key=lambda r: r["year"]))
 
 
-async def annual_earnings(client, corp, reports, rules, end):
+async def annual_earnings(client, corp, reports, rules, end, result):
     """Use only FY statements already filed as of the cutoff, with same-basis KRW net income."""
     filed = {}
     for report in reports:
@@ -149,7 +149,6 @@ async def annual_earnings(client, corp, reports, rules, end):
         for year in rule["years"]
         if year in filed
     }
-    result = []
     for year, basis in sorted(requests, reverse=True):
         raw = await client.get_fnltt_singl_acnt_all(
             corp, str(year), fs_div="OFS" if basis == "별도" else "CFS"
@@ -183,4 +182,3 @@ async def annual_earnings(client, corp, reports, rules, end):
                 source="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + rc,
             )
         )
-    return result

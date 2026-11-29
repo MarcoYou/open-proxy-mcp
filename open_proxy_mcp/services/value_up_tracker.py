@@ -274,7 +274,9 @@ async def build_tracker(client, company, start, end, warnings, calls_start):
         from .value_up_return_ledger import build_funding
 
         try:
-            funding = await asyncio.wait_for(build_funding(client, company, events, start, end), timeout=40)
+            # Each enrichment stage respects the shared deadline. Finalize completed
+            # evidence even if decoding a large filing overran one of those stages.
+            funding = await build_funding(client, company, events, start, end)
             data["funding"] = funding
             problems.extend(funding["warnings"])
         except (asyncio.TimeoutError, OSError):
