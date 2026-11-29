@@ -1494,13 +1494,13 @@ def parse_meeting_info_xml(text: str, html: str = "") -> dict:
     # 소집공고 제목부/초반 문구를 우선한다.
     type_head = re.sub(r"\s+", " ", section_text[:1200])
     heading_match = re.search(
-        r'\(\s*(?:제\s*\d+\s*기|\d{4}\s*년)\s*(정기|임시)\s*\)', type_head)
+        r'\(\s*(?:제\s*\d+\s*기|\d{4}\s*년)?\s*(정기|임시)\s*(?:주주총회)?\s*\)', type_head[:240])
     if heading_match:
         info["meeting_type"] = heading_match.group(1)
-    elif re.search(r'정기\s*주주총회|정기\)', type_head):
-        info["meeting_type"] = "정기"
-    elif re.search(r'임시\s*주주총회', type_head):
-        info["meeting_type"] = "임시"
+    else:
+        first = re.search(r'(정기|임시)\s*주주총회', type_head)
+        if first:
+            info["meeting_type"] = first.group(1)
 
     # 제목 종류 ≠ 본문 'X주주총회를 다음/아래' 소집문구면 모순 플래그 (파멥신 유형)
     info["meeting_type_conflict"] = detect_meeting_type_conflict(text)

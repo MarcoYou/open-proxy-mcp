@@ -642,3 +642,10 @@ def test_career_raw_cells_survive_the_plain_text_branch():
     assert "(現) 신한금융지주회사 회장" in raw
     # 기간 원문도 네 구간이 모두 남는다
     assert "2023.03~현재" in (smp._LAST_CAREER_RAW.get("period") or "").replace(" ", "")
+
+
+def test_kia_extraordinary_notice_precedes_generic_webcast_wording():
+    # 기아 20260605000406 — 제목과 실제 소집 문구 뒤의 중계 안내에는 정기라고 적혀 있다.
+    notice = "주주총회 소집공고 (2026년 임시주주총회) 당사는 2026년 임시주주총회를 아래와 같이 소집합니다."
+    assert parse_meeting_info_xml(notice + " 금번 정기주주총회 회의 진행을 중계합니다.")["meeting_type"] == "임시"
+    assert parse_meeting_info_xml("주주총회 소집공고 1. 일시 및 장소")["meeting_type"] is None

@@ -56,6 +56,7 @@ _MEETING_TYPE_MAP = {
 _ALLOWED_MEETING_TYPES = {"auto", "annual", "extraordinary"}
 _NOTICE_LEAD_BUFFER_DAYS = 90
 _SUMMARY_MEETING_INFO_KEYS = {
+    "meeting_type_conflict",
     "meeting_type",
     "meeting_term",
     "is_correction",

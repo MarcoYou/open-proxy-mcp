@@ -112,8 +112,12 @@ async def prepare_company(company, year, meeting_type, cutoff, receipt=""):
     if not day or not target or p.get("status") not in {"partial", "exact"}:
         return {"company": company, "status": "unavailable", "reason": "회차 또는 소집공고를 특정할 수 없습니다."}
     cutoff = cutoff or (date.fromisoformat(day[:10]) - timedelta(days=1)).isoformat() + "T17:00:00+09:00"
+    notice_info = data.get("meeting_info") or {}
+    observed = {"정기": "annual", "임시": "extraordinary"}.get(notice_info.get("meeting_type"))
+    if notice_info.get("meeting_type_conflict"):
+        observed = None
     return {"company": company, "canonical": data.get("canonical_name") or company, "status": "ready",
-            "receipt": target, "meeting": day, "meeting_type": selection.get("meeting_type"), "cutoff_at": cutoff, "groups": data.get("agendas") or []}
+            "receipt": target, "meeting": day, "meeting_type": observed, "cutoff_at": cutoff, "groups": data.get("agendas") or []}
 
 
 def combine(companies, records):
