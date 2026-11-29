@@ -3,13 +3,13 @@
 <p align="center">ChatGPT와 Claude에서 한국 상장사의 실적, 지분, 주총 안건을 물어보고 근거 공시까지 확인하세요.</p>
 
 <p align="center">
-<a href="docs/readme/images/opm-analysis-banner-light-ko.svg#gh-light-mode-only"><picture>
+<a href="docs/readme/images/opm-analysis-banner-light-ko-motion.svg#gh-light-mode-only"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-analysis-banner-light-ko.png">
-  <img alt="AI가 공시 원문을 모아 재무 분석과 의결권 분석을 보여주는 흐름" src="docs/readme/images/opm-analysis-banner-light-ko.svg">
+  <img alt="AI가 공시 원문을 모아 재무 분석과 의결권 분석을 보여주는 흐름" src="docs/readme/images/opm-analysis-banner-light-ko-motion.svg">
 </picture></a>
-<a href="docs/readme/images/opm-analysis-banner-dark-ko.svg#gh-dark-mode-only"><picture>
+<a href="docs/readme/images/opm-analysis-banner-dark-ko-motion.svg#gh-dark-mode-only"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-analysis-banner-dark-ko.png">
-  <img alt="AI가 공시 원문을 모아 재무 분석과 의결권 분석을 보여주는 흐름" src="docs/readme/images/opm-analysis-banner-dark-ko.svg">
+  <img alt="AI가 공시 원문을 모아 재무 분석과 의결권 분석을 보여주는 흐름" src="docs/readme/images/opm-analysis-banner-dark-ko-motion.svg">
 </picture></a>
 </p>
 

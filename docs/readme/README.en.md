@@ -3,13 +3,13 @@
 <p align="center">Ask ChatGPT or Claude about a Korean listed company’s earnings, ownership or shareholder meetings, and check the filings behind the answer.</p>
 
 <p align="center">
-<a href="images/opm-analysis-banner-light-en.svg#gh-light-mode-only"><picture>
+<a href="images/opm-analysis-banner-light-en-motion.svg#gh-light-mode-only"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-light-en.png">
-  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-analysis-banner-light-en.svg">
+  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-analysis-banner-light-en-motion.svg">
 </picture></a>
-<a href="images/opm-analysis-banner-dark-en.svg#gh-dark-mode-only"><picture>
+<a href="images/opm-analysis-banner-dark-en-motion.svg#gh-dark-mode-only"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-dark-en.png">
-  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-analysis-banner-dark-en.svg">
+  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-analysis-banner-dark-en-motion.svg">
 </picture></a>
 </p>
 
