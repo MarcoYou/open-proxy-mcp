@@ -583,3 +583,27 @@ def test_gateway_timeout_reading_evidence_never_yields_a_finish_instruction(monk
         assert reply["page"][0]["analysis_material"]["retryable"]
         assert reply["next_action"]["mode"] == "analyze"
         assert reply["companies"][0]["counts"] == {}
+
+
+def test_widget_waits_for_the_original_work_before_requesting_a_new_turn(monkeypatch):
+    from open_proxy_mcp.services import voting_jobs
+
+    async def scenario():
+        ready = asyncio.Event()
+
+        async def run():
+            await ready.wait()
+            return "공시와 규칙", 0
+
+        monkeypatch.setattr(voting_jobs, "_WAIT", 0)
+        handle, _, _ = await voting_jobs.page_result("quota-job", "first", run)
+        assert voting_jobs.widget_job("quota-job") == (None, True)
+        assert voting_jobs.widget_job("other") == (None, False)
+        ready.set()
+        await asyncio.sleep(0)
+        assert voting_jobs.widget_job("quota-job") == (handle, False)
+        _, packet, _ = await voting_jobs.page_result("quota-job", resume=handle)
+        assert packet == "공시와 규칙"
+        assert voting_jobs.widget_job("quota-job") == (None, False)
+
+    asyncio.run(scenario())

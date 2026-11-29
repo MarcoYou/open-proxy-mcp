@@ -109,7 +109,14 @@ def register_tools(mcp):
         if mode in {"claim", "claim_message", "pause_automatic"}:
             from open_proxy_mcp.services.voting_batch import claim_widget_company
             action = {"claim": "sample", "claim_message": "message", "pause_automatic": "pause"}[mode]
-            return json.dumps({"claim": claim_widget_company(batch_id, action)}, ensure_ascii=False)
+            from open_proxy_mcp.services.voting_jobs import widget_job
+            work, waiting = widget_job(batch_id)
+            if waiting and not work and action != "pause":
+                return json.dumps({"claim": None, "waiting": True})
+            claim = claim_widget_company(batch_id, action)
+            if work and claim and action == "message":
+                claim["work_id"] = work
+            return json.dumps({"claim": claim}, ensure_ascii=False)
         if mode == "finish":
             submitted = [item.get("company") for item in judgments or []]
             if not submitted or any(not isinstance(n, str) or n not in names for n in submitted) or len(set(submitted)) != len(submitted):

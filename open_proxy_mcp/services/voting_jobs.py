@@ -22,6 +22,14 @@ _WAIT = 22
 _RESUME_WAIT = 25
 
 
+def widget_job(batch):
+    """Let the existing collection or validation finish before waking the chat."""
+    jobs = [(handle, job) for handle, job in _jobs.items() if job.batch == batch]
+    ready = next((handle for handle, job in jobs if job.task.done() and not job.task.cancelled()
+                  and job.task.exception() is None), None)
+    return ready, any(not job.task.done() for _, job in jobs)
+
+
 async def page_result(batch, signature="", run=None, resume="", finishing=False):
     if resume:
         job = _jobs.get(resume)
