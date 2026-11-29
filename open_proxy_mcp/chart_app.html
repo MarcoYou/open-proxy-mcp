@@ -698,7 +698,7 @@ if (typeof IntersectionObserver === "function") {
 }
 function samplingCapabilityLabel() {
   return hostSampling && hostTools ? "이 연결에서는 열린 위젯이 다음 회사의 판단을 요청할 수 있습니다."
-    : hostMessage && hostTools ? "진행이 멈추면 OPM이 이 채팅에 자동 이어가기 메시지를 보냅니다."
+    : hostMessage && hostTools ? "진행이 멈추면 OPM이 이 채팅에 이어가기를 요청합니다."
     : "이 연결에서는 채팅이 다음 회사의 판단을 작성합니다.";
 }
 function watchPortfolio(view, delay=12000) {
@@ -769,7 +769,7 @@ function renderPortfolio(root, view) {
     continuation.hidden=!(ready && hostTools && (hostMessage || hostSampling) && view.follow_batch
         && requestedBatch===view.follow_batch);
     if(!continuation.hidden && !continuationLine.textContent)
-      notifyContinuation(hostSampling ? "열린 위젯에서 미완료 기업 분석을 이어갑니다." : "진행이 멈추면 OPM이 같은 채팅에 이어가기 메시지를 보냅니다.");
+      notifyContinuation(hostSampling ? "열린 위젯에서 미완료 기업 분석을 이어갑니다." : "진행이 멈추면 OPM이 이 채팅에 이어가기를 요청합니다. 채팅에서 승인을 물을 수 있습니다.");
   }
   continuationStatus();
   continuation.dataset.portfolioContinuation="";

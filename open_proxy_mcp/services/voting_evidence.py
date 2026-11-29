@@ -127,8 +127,8 @@ def read_page(batch, key, index):
     return {"status": "evidence_ready", "companies_in_packet": packet.company, "page_number": index + 1, "pages": total,
             "work_id": key, "page_topics": packet.topics if index == 0 else packet.topics[index],
             "instruction": "쪽별 주제에서 이 표결의 원문·적용 규칙을 찾아 필요한 offset을 읽으세요. "
-                           "원문과 규칙을 대조한 안건부터 submit의 judgments에 회사명·partial=true·해당 ballots를 보내세요. 나머지 표결이 채워지면 검증합니다.",
-            "submit": submit,
+                           "원문과 규칙을 대조한 안건부터 보관 양식에 담아 제출하세요. 근거가 부족한 사실은 추정하지 마세요.",
+            "submit": submit, "judgment_template": {"company": packet.company[0], "partial": True, "ballots": []},
             "evidence": json.loads(zlib.decompress(packet.pages[index])),
             "next_action": submit if first_unread is None else {"tool": "proxy_advice_portfolio", "mode": "evidence",
                                                        "batch_id": batch, "work_id": key, "offset": first_unread}}

@@ -396,7 +396,7 @@ def register_tools(mcp):
                     item["evidence"] = point
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "finish",
                                     "instruction": "보관한 판단은 다시 쓰지 마세요. 남은 표결 번호의 공시·적용 규칙을 읽고 "
-                                                   "회사 항목의 partial=true와 새 판단을 제출하세요."}
+                                                   "보관 양식에 새 판단을 제출하세요."}
         if mode == "analyze" and page and all((p.get("analysis_material") or {}).get("retryable") for p in page):
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "analyze",
                                     "instruction": "판단에 필요한 원문이나 규칙을 아직 받지 못했습니다. 같은 위치에서 자료를 다시 받으세요."}
