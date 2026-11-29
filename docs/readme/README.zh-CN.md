@@ -3,13 +3,14 @@
 <p align="center">在 ChatGPT 或 Claude 中查询韩国上市公司的业绩、持股情况和股东大会议案，并查看回答所依据的公告原文。</p>
 
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-dark-zh-CN.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-light-zh-CN.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-card-banner-dark-zh-CN.svg">
-  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-card-banner-light-zh-CN.svg">
-  <img alt="AI 汇集公告原文，生成财务分析和投票分析。" src="images/opm-two-card-banner-light-zh-CN.png">
-</picture>
+<a href="images/opm-analysis-banner-light-zh-CN.svg#gh-light-mode-only"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-light-zh-CN.png">
+  <img alt="AI 汇集公告原文，生成财务分析和投票分析。" src="images/opm-analysis-banner-light-zh-CN.svg">
+</picture></a>
+<a href="images/opm-analysis-banner-dark-zh-CN.svg#gh-dark-mode-only"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-dark-zh-CN.png">
+  <img alt="AI 汇集公告原文，生成财务分析和投票分析。" src="images/opm-analysis-banner-dark-zh-CN.svg">
+</picture></a>
 </p>
 
 <div align="center">

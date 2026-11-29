@@ -3,13 +3,14 @@
 <p align="center">Ask ChatGPT or Claude about a Korean listed company’s earnings, ownership or shareholder meetings, and check the filings behind the answer.</p>
 
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-dark-en.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-light-en.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-card-banner-dark-en.svg">
-  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-card-banner-light-en.svg">
-  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-two-card-banner-light-en.png">
-</picture>
+<a href="images/opm-analysis-banner-light-en.svg#gh-light-mode-only"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-light-en.png">
+  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-analysis-banner-light-en.svg">
+</picture></a>
+<a href="images/opm-analysis-banner-dark-en.svg#gh-dark-mode-only"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-dark-en.png">
+  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-analysis-banner-dark-en.svg">
+</picture></a>
 </p>
 
 <div align="center">
