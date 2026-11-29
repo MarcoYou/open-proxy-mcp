@@ -4,11 +4,11 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-dark-en.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-light-en.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-cards-dark-en.svg">
-  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-cards-light-en.svg">
-  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-two-cards-light-en.png">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-dark-en.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-light-en.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-card-banner-dark-en.svg">
+  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-card-banner-light-en.svg">
+  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-two-card-banner-light-en.png">
 </picture>
 </p>
 

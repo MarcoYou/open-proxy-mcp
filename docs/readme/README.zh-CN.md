@@ -4,11 +4,11 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-dark-zh-CN.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-cards-light-zh-CN.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-cards-dark-zh-CN.svg">
-  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-cards-light-zh-CN.svg">
-  <img alt="AI 汇集公告原文，生成财务分析和投票分析。" src="images/opm-two-cards-light-zh-CN.png">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-dark-zh-CN.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-two-card-banner-light-zh-CN.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-two-card-banner-dark-zh-CN.svg">
+  <source media="(prefers-color-scheme: light)" srcset="images/opm-two-card-banner-light-zh-CN.svg">
+  <img alt="AI 汇集公告原文，生成财务分析和投票分析。" src="images/opm-two-card-banner-light-zh-CN.png">
 </picture>
 </p>
 

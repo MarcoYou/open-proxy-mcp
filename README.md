@@ -4,11 +4,11 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-two-cards-dark-ko.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-two-cards-light-ko.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/images/opm-two-cards-dark-ko.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/readme/images/opm-two-cards-light-ko.svg">
-  <img alt="AI가 공시 원문을 모아 재무 분석과 의결권 분석을 보여주는 흐름" src="docs/readme/images/opm-two-cards-light-ko.png">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-two-card-banner-dark-ko.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-two-card-banner-light-ko.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/images/opm-two-card-banner-dark-ko.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/images/opm-two-card-banner-light-ko.svg">
+  <img alt="AI가 공시 원문을 모아 재무 분석과 의결권 분석을 보여주는 흐름" src="docs/readme/images/opm-two-card-banner-light-ko.png">
 </picture>
 </p>
 
