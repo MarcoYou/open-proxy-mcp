@@ -703,9 +703,10 @@ function watchPortfolio(view, delay=12000) {
     if ((document.hidden || !portfolioOnScreen) && (requestedBatch!==view.follow_batch || samplingClosed)) { watchPortfolio(view, delay); return; }
     watchRequest = {id:"portfolio-"+(++watchSequence), view, delay};
     const args={mode:"compare",batch_id:view.follow_batch,known_progress:view.progress_key};
-    if(bridgeTools) post({id:watchRequest.id,method:"tools/call",params:{name:"proxy_advice_portfolio",arguments:args}});
+    const id=watchRequest.id;
+    watchTimer=setTimeout(()=>{if(watchRequest?.id===id) watchPortfolio(view,60000);},45000);
+    if(bridgeTools) post({id,method:"tools/call",params:{name:"proxy_advice_portfolio",arguments:args}});
     else {
-      const id=watchRequest.id;
       window.openai.callTool("proxy_advice_portfolio",args).then(result=>handleProgress(id,result),
         ()=>{if(watchRequest?.id===id) watchPortfolio(view,60000);});
     }
@@ -715,14 +716,19 @@ function handleProgress(id,result) {
     if(watchRequest?.id!==id) return;
     const {view:previous,delay}=watchRequest;
     watchRequest=null;
-    const next=result?._meta?.["opm/agenda"];
+    const next=(result?._meta || result?.toolResponseMetadata)?.["opm/agenda"];
     if (previous !== renderedChart) return;
     if (next?.kind==="portfolio_unchanged") {
       if(delay>=48000) void requestHostJudgment(previous);
       watchPortfolio(previous,Math.min(delay*2,60000));
     }
     else if (next?.kind==="portfolio") updatePortfolio(next);
-    else watchPortfolio(previous,60000);
+    else {
+      // Some hosts return text without widget metadata on component tool calls.
+      // The server checks recent chat activity and claims each checkpoint once.
+      if(result && !result.isError && delay>=48000) void requestHostJudgment(previous);
+      watchPortfolio(previous,60000);
+    }
 }
 function shortMarketCap(won) {
   const trillions=won>=1e12;
