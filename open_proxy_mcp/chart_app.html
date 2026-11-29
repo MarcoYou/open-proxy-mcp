@@ -132,13 +132,22 @@ td.numeric { text-align: end; white-space: nowrap; }
 .portfolio-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .export-xlsx { display:inline-flex; gap:5px; align-items:center; min-height:32px; white-space:nowrap; }
 .export-xlsx svg { width:17px; height:17px; }
-.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(0,1fr) 36px 61px repeat(3,minmax(25px,7%)); column-gap:clamp(3px,1vw,10px); align-items:center; padding:7px 4px; }
+.portfolio-list { overflow-x:auto; }
+.portfolio-cols,.company-report { min-width:532px; }
+.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(98px,1fr) 42px 72px 29px 60px 48px repeat(3,25px); column-gap:clamp(4px,.9vw,8px); align-items:center; padding:7px 4px; }
 .portfolio-cols { font-size:12px; color:var(--muted); border-top:1px solid var(--rule); }
-.portfolio-cols > :nth-child(n+4),.issuer-count { text-align:right; }
+.portfolio-cols > :nth-child(3),.portfolio-cols > :nth-child(n+7),.issuer-cap,.issuer-count { text-align:right; }
 .company-report > summary { list-style:none; }
 .company-report > summary::-webkit-details-marker { display:none; }
 .company-report > summary:after { display:none; }
-.company-label:before { content:"▸"; margin-right:6px; color:var(--muted); }
+.company-label { display:grid; grid-template-columns:11px minmax(0,1fr); line-height:1.3; }
+.company-label > * { grid-column:2; }
+.company-label .issuer-status { margin:0; }
+.issuer-ticker { font-size:11px; font-weight:400; color:var(--muted); letter-spacing:.035em; }
+.issuer-cap,.issuer-market,.issuer-proposal { font-size:13px; font-weight:400; white-space:nowrap; }
+.company-report > summary > p { grid-column:1/-1; font-size:12px; font-weight:400; margin:0; }
+.issuer-cap:focus-visible { outline:2px solid var(--focus); }
+.company-label:before { content:"▸"; grid-column:1; grid-row:1; color:var(--muted); }
 .company-report[open] > summary .company-label:before { content:"▾"; }
 .issuer-count { font-variant-numeric:tabular-nums; }
 .company-report .portfolio-ballot { margin:0 0 0 14px; padding-inline:8px; }
@@ -578,6 +587,11 @@ function watchPortfolio(view) {
       arguments:{mode:"compare", batch_id:view.follow_batch}}});
   }, 12000);
 }
+function shortMarketCap(won) {
+  const trillions=won>=1e12;
+  return (won/(trillions ? 1e12 : 1e8)).toLocaleString("ko-KR",{maximumFractionDigits:trillions ? 1 : 0})+(trillions ? "조" : "억");
+}
+
 function renderPortfolio(root, view) {
   watchPortfolio(view);
   const roster = view.companies;
@@ -674,7 +688,7 @@ function renderPortfolio(root, view) {
     if (!found.length) listing.append(textNode("p","조건에 맞는 회사가 없습니다.","muted"));
     if(found.length) {
       const labels=textNode("div","","portfolio-cols");
-      for(const label of ["회사","주총","개최일","찬성","반대","검토"]) labels.append(textNode("span",label));
+      for(const label of ["회사","시장","시가총액","주총","개최일","주주제안","찬성","반대","검토"]) labels.append(textNode("span",label));
       listing.append(labels);
     }
     for(const r of found.slice(page*size,(page+1)*size)) {
@@ -683,6 +697,17 @@ function renderPortfolio(root, view) {
       const name=textNode("span",r.company,"issuer-name");
       const companyLabel=textNode("span","","company-label");
       companyLabel.append(name);
+      if(r.ticker) companyLabel.append(textNode("small",r.ticker,"issuer-ticker"));
+      const market=textNode("span",r.market || "—","issuer-market");
+      const cap=textNode("span",r.cap_krw ? shortMarketCap(r.cap_krw) : "—","issuer-cap");
+      if(r.cap_krw && r.cap_asof) {
+        cap.title=r.cap_asof+" 종가 기준 · 보통주 시가총액 "+r.cap_krw.toLocaleString("ko-KR")+"원";
+        cap.tabIndex=0;
+        cap.setAttribute("aria-label",cap.title);
+      }
+      const proposal=r.shareholder_proposal===true ? "있음" : r.shareholder_proposal===false ? "없음" : "미확인";
+      const proposalCell=textNode("span",proposal,"issuer-proposal");
+      proposalCell.setAttribute("aria-label","주주제안 "+proposal);
       if (!hasReport(r)) companyLabel.append(" ",textNode("span",portfolioStatus[r.status],"issuer-status"));
       const meetingKind=textNode("span",shortMeeting[kind(r)],"issuer-kind");
       meetingKind.setAttribute("aria-label",meetingLabels[kind(r)]);
@@ -690,7 +715,7 @@ function renderPortfolio(root, view) {
       const dateCell=textNode(day ? "time" : "span",day ? day[1].slice(2)+"."+day[2]+"."+day[3] : "—","issuer-date");
       if (day) dateCell.dateTime=r.meeting;
       dateCell.setAttribute("aria-label",day ? "개최일 "+r.meeting : "개최일 미확인");
-      head.append(companyLabel,meetingKind,dateCell);
+      head.append(companyLabel,market,cap,meetingKind,dateCell,proposalCell);
       const counts=voteCounts(r.groups || []);
       for(const vote of ["FOR","AGAINST","REVIEW"]) {
         const cell=textNode("span",hasReport(r) ? String(counts[vote]) : "—","issuer-count");
@@ -698,9 +723,17 @@ function renderPortfolio(root, view) {
         if(hasReport(r) && counts[vote]>0) cell.dataset.tone=votePalette[vote];
         head.append(cell);
       }
+      if(cap.title) {
+        const description=textNode("p",cap.title,"muted");
+        description.hidden=true;
+        cap.addEventListener("focus",()=>{description.hidden=false;});
+        cap.addEventListener("blur",()=>{description.hidden=true;});
+        head.append(description);
+      }
       node.append(head);
       node.addEventListener("toggle",()=>{
         if (!node.open || node.childElementCount>1) return;
+        if (cap.title) node.append(textNode("p",cap.title,"muted"));
         if (r.cutoff_at) node.append(textNode("p","분석 기준시각 · "+r.cutoff_at,"muted"));
         if (r.settings?.stance || r.settings?.firmness) {
           const stance={active:"적극",neutral:"중립",conservative:"보수",all:"전체 성향"};

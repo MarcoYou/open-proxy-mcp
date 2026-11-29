@@ -5,6 +5,7 @@ from io import BytesIO
 
 from xlsxwriter import Workbook
 
+from .portfolio_facts import PROPOSAL_LABELS
 from .voting_portfolio import ISSUE_LABELS, MEETING_TYPES, decisions, issue_category
 
 _STATUS = {"done": "분석 완료", "reported": "가져온 보고서", "ready": "분석 준비",
@@ -22,8 +23,9 @@ def portfolio_workbook(companies):
         review = book.add_format({"font_color": "#805717", "bg_color": "#FAF3E1"})
         reason = book.add_format({"text_wrap": True, "valign": "top"})
         for sheet, titles, widths in (
-            (issuers, ["회사", "분석 상태", "주총일", "찬성", "반대", "검토", "기타", "판단 기준시각", "공시 접수번호", "주총 구분", "이슈 구분"],
-             [22, 18, 15, 10, 10, 10, 10, 30, 20, 14, 18]),
+            (issuers, ["회사", "분석 상태", "주총일", "찬성", "반대", "검토", "기타", "판단 기준시각", "공시 접수번호", "주총 구분", "이슈 구분",
+                      "종목코드", "시장", "시가총액(원)", "시세 기준일", "주주제안"],
+             [22, 18, 15, 10, 10, 10, 10, 30, 20, 14, 18, 13, 12, 24, 15, 12]),
             (ballots, ["회사", "주총일", "안건 번호", "안건", "권고", "판단 근거", "제안자", "공시 접수번호", "주총 구분"],
              [22, 15, 12, 47, 12, 80, 20, 20, 14]),
         ):
@@ -31,6 +33,7 @@ def portfolio_workbook(companies):
             sheet.freeze_panes(1, 1)
             for column, width in enumerate(widths):
                 sheet.set_column(column, column, width)
+        issuers.set_column(13, 13, 24, book.add_format({"num_format": "#,##0"}))
         j = 1
         for i, row in enumerate(companies, 1):
             status = row["status"]
@@ -42,7 +45,8 @@ def portfolio_workbook(companies):
             meeting = MEETING_TYPES.get(row.get("meeting_type"), "미확인")
             issuers.write_row(i, 0, [row["company"], _STATUS.get(status, status), row.get("meeting"),
                                      *(counts if complete else [None] * 4), row.get("cutoff_at"), row.get("receipt"),
-                                     meeting, ISSUE_LABELS[issue_category(row)]])
+                                     meeting, ISSUE_LABELS[issue_category(row)], row.get("ticker"), row.get("market"),
+                                     row.get("cap_krw"), row.get("cap_asof"), PROPOSAL_LABELS[row.get("shareholder_proposal")]])
             for item in votes:
                 decision = item["decision"]
                 ballots.write_row(j, 0, [row["company"], row.get("meeting"), str(item["id"]), item.get("title")])
@@ -51,7 +55,7 @@ def portfolio_workbook(companies):
                 ballots.write(j, 5, item.get("reason"), reason)
                 ballots.write_row(j, 6, [item.get("proposer"), row.get("receipt"), meeting])
                 j += 1
-        issuers.autofilter(0, 0, len(companies), 10)
+        issuers.autofilter(0, 0, len(companies), 15)
         ballots.autofilter(0, 0, max(1, j - 1), 8)
     return {"name": f"의결권-비교-{len(companies)}개사.xlsx",
             "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

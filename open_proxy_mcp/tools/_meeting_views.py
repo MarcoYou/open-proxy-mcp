@@ -66,6 +66,11 @@ def source_report(html):
         dt, dd = pair.find("dt"), pair.find("dd")
         if dt and dd:
             metadata[dt.get_text(" ", strip=True)] = dd.get_text(" ", strip=True)
+    ticker_line = doc.select_one(".gl-ticker")
+    if ticker_line:
+        match = re.match(r"^([0-9A-Z]{6})(?:\s|$)", ticker_line.get_text(" ", strip=True))
+        if match:
+            metadata["종목코드"] = match[1]
     # No executable content or external assets in the embedded publication.
     for tag in doc.select("script, iframe, object, embed, form, button, link, base, meta[http-equiv]"):
         tag.decompose()

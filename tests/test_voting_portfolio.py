@@ -251,3 +251,29 @@ def test_portfolio_routes_short_followups_to_original_machine(monkeypatch):
         assert owner_machine(handle, "another-owner") is None
     finally:
         _ctx_opendart_key.reset(key)
+
+
+def test_shareholder_proposals_require_an_identified_proposer():
+    from open_proxy_mcp.services.portfolio_facts import shareholder_proposals
+
+    board = {"source": "이사회"}
+    unknown = {"title": "권고적 주주제안의 도입", "proposer_type": "company"}
+    assert shareholder_proposals([board, unknown]) is None
+    assert shareholder_proposals([{"source": "이사회", "children": [{}]}]) is False
+    assert shareholder_proposals([{"children": [board, {"source": "주주제안(주주연대)"}]}]) is True
+    assert shareholder_proposals([{"proposer": "주주", "decision": "FOR"}, unknown]) is True
+    assert shareholder_proposals([]) is None
+
+
+def test_market_cap_uses_previous_close_before_the_meeting_cutoff(monkeypatch):
+    from open_proxy_mcp.services import portfolio_facts as facts
+
+    def prices(sql, params):
+        assert params == (["005930", "005930"], ["20260316", "20260317"])
+        return [("005930", "20260316", "20260316", "KS", 130000000000000)]
+    monkeypatch.setattr(facts, "pg_rows", prices)
+    rows = [{"status": "ready", "ticker": "005930", "cutoff_at": date, "groups": []}
+            for date in ["2026-03-17T06:00:00+00:00", "2026-03-17T17:00:00+09:00"]]
+    facts.enrich_rows(rows)
+    assert (rows[0]["market"], rows[0]["cap_asof"], rows[0]["cap_krw"]) == ("코스피", "2026-03-16", 130000000000000)
+    assert "cap_krw" not in rows[1]

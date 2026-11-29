@@ -194,6 +194,8 @@ def register_tools(mcp):
         next_offset = offset + page_size if mode != "compare" and offset + page_size < len(names) else None
         if mode in {"prepare", "analyze"} and all(r["status"] in {"done", "reported"} for r in rows.values()):
             next_offset = None
+        from open_proxy_mcp.services.portfolio_facts import enrich_rows
+        await asyncio.to_thread(enrich_rows, list(rows.values()))
         for row in rows.values():
             row["issue_category"] = issue_category(row)
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}

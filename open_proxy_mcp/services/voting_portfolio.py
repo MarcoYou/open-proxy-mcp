@@ -78,11 +78,15 @@ def advice_row(view, arguments):
     prepared = read_record(report.get("portfolio_preparation"))
     name = view["company"]
     meeting_type = None
+    facts = {}
     if prepared and prepared.get("canonical") == name and prepared.get("receipt") == view["receipt"]:
         name = prepared["company"]
         meeting_type = prepared.get("meeting_type")
+        facts = {k: prepared[k] for k in ("ticker", "shareholder_proposal") if k in prepared}
+    if not facts.get("ticker") and verified:
+        facts["ticker"] = ((view.get("publication") or {}).get("metadata") or {}).get("종목코드")
     status = "reported" if report.get("portfolio_export") else "done"
-    return {"company": name, "canonical": view["company"], "receipt": view["receipt"], "meeting": report.get("meeting", ""),
+    return {**facts, "company": name, "canonical": view["company"], "receipt": view["receipt"], "meeting": report.get("meeting", ""),
             "meeting_type": meeting_type, "status": "review" if incomplete else status, "groups": groups, "settings": view["settings"],
             "cutoff_at": arguments.get("cutoff_at", ""), "problems": view["problems"],
             "reason": "" if verified else "전체 표결 목록과 기준시각의 대조 필요"}
@@ -97,6 +101,7 @@ async def prepare_company(company, year, meeting_type, cutoff, receipt=""):
         if p.get("status") == "no_filing":
             return {"company": company, "status": "unavailable", "reason": "최근 5년 내 임시주총 소집공고를 찾지 못했습니다."}
     data = p.get("data") or {}
+    ticker = (data.get("identifiers") or {}).get("ticker")
     notice = data.get("notice") or {}
     selection = data.get("selected_meeting") or {}
     target = notice.get("rcept_no")
@@ -121,8 +126,11 @@ async def prepare_company(company, year, meeting_type, cutoff, receipt=""):
     observed = {"정기": "annual", "임시": "extraordinary"}.get(notice_info.get("meeting_type"))
     if notice_info.get("meeting_type_conflict"):
         observed = None
-    return {"company": company, "canonical": data.get("canonical_name") or company, "status": "ready",
-            "receipt": target, "meeting": day, "meeting_type": observed, "cutoff_at": cutoff, "groups": data.get("agendas") or []}
+    from .portfolio_facts import shareholder_proposals
+    groups = data.get("agendas") or []
+    return {"ticker": ticker, "shareholder_proposal": shareholder_proposals(groups),
+            "company": company, "canonical": data.get("canonical_name") or company, "status": "ready",
+            "receipt": target, "meeting": day, "meeting_type": observed, "cutoff_at": cutoff, "groups": groups}
 
 
 def combine(companies, records):
