@@ -231,6 +231,15 @@ def _tracker_text(payload):
             values.append(f"{label} {amount:,}원" if amount is not None else f"{label} 미확인")
         years = policy["years"]
         period = (str(years[0]) if len(years) == 1 else f"{years[0]}–{years[-1]}") if years else "기간 미확인"
+        if policy.get("rate"):
+            rate = policy["rate"] + ("–" + policy["rate_high"] if policy.get("rate_high") else "") + "%"
+            values.insert(0, " ".join(filter(None, [policy.get("accounting_basis"), policy["label"],rate])))
+        if policy.get("target_high") is not None:
+            values.append(f"재원 상단 {policy['target_high']:,}원")
+            if policy.get("remaining_high") is not None:
+                values.append(f"상단까지 잔여 {policy['remaining_high']:,}원")
+        for row in policy.get("rate_history", []):
+            values.append(f"FY{row['year']} 환원율 {row['rate']:g}% ({row['position']}, {'예상' if row['estimate'] else '실적'})")
         if policy["estimate"]:
             dates = sorted({row["as_of"] for row in policy["inputs"] if row.get("estimate")})
             values.append("컨센서스 추정 · " + ", ".join(dates))
@@ -257,6 +266,9 @@ def _tracker_text(payload):
             category = item["category"]
             lines.append(f"\n**{category}**")
         lines.append(f"- {item['metric']} · {item['status']}")
+        for obs in item["targets"]:
+            if obs.get("basis") in ("연결","별도","개별"):
+                lines.append(f"  - {obs['period']} {obs['basis']} 목표 [{obs['value']}]({obs['source']})")
     if not data["events"]:
         lines.append("조회 범위에서 연결된 공시를 확인하지 못했습니다.")
     for event in data["events"]:

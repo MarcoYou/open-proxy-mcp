@@ -22,6 +22,7 @@ METRICS = {
     "연구개발비": (r"연구개발(?:비용|비|투자액)(?![가-힣]*(?:률|율))", "원"),
     "주주환원 규모": (r"주주환원(?:\s*규모|(?=\s*(?:추진|목표|[0-9])))", "원"),
     "자사주 매입·소각": (r"(?:자기주식|자사주)\s*(?:매입|취득)\s*(?:[·ㆍ/]|및)\s*소각", "금액·주식"),
+    "ROE와 자기자본비용 차이": (r"ROE\s*(?:를\s*|[-–−]\s*)?COE\s*(?:spread|스프레드)", "%"),
     "ROE": (r"ROE|자기자본\s*이익률", "%"),
     "CET1 비율": (r"CET1(?:\s*비율)?|보통주자본\s*비율", "%"),
     "총주주수익률": (r"TSR|총주주\s*수익률", "%"),
@@ -64,13 +65,13 @@ _NUMBER = r"[+−-]?\d[\d,]*(?:\.\d+)?"
 _UNIT = r"(?:%p|%|배|(?:조|억|만|천)?원|(?:만|천)?주|tCO[₂2]e|MWh|GWh|톤|건|명|회|개)"
 _VALUE = re.compile(rf"(?<![\d.]){_NUMBER}(?:\s*{_UNIT}?\s*[~∼～–]\s*{_NUMBER})?\s*{_UNIT}", re.I)
 _COMPARISON = r"(?:이상|이하|초과|미만|수준|내외)"
-_YEAR = r"(?:20\d{2}|['’]\d{2})"
+_YEAR = r"(?:20\d{2}|['‘’]\d{2})"
 _MONTH_DAY = r"(?:\s*\d{1,2}월(?:\s*\d{1,2}일)?|[-./]\d{1,2}(?:[-./]\d{1,2})?(?!\d))"
 _SUBPERIOD = rf"(?:{_MONTH_DAY}|\s*(?:제?\s*[1-4]분기|상반기|하반기))?"
-_YEAR_PART = rf"(?:사업연도|년도|년)?{_SUBPERIOD}"
+_YEAR_PART = rf"(?:년\s*사업연도|사업연도|년도|년)?{_SUBPERIOD}"
 _PERIOD = re.compile(
     rf"(?<!\d)(?:(?:FY\s*)?{_YEAR}|FY\s*\d{{2}})(?![\d,]|\s*{_UNIT}(?![가-힣A-Za-z]))\s*{_YEAR_PART}"
-    rf"(?:\s*(?:[~∼～–-]|부터)\s*(?:{_YEAR}|\d{{2}}(?=년))\s*{_YEAR_PART})?"
+    rf"(?:\s*(?:[~∼～–-]|부터)\s*(?:FY\s*)?(?:{_YEAR}|\d{{2}}(?=년))\s*{_YEAR_PART})?"
     r"(?:\s*(?:말|평균|누적))?(?:\s*(?:까지|이내))?"
     r"|(?:향후|앞으로)\s*\d+\s*(?:개년|년|개월)(?:\s*(?:이내|내|간))?"
     r"|(?:내년|올해|금년)(?:\s*(?:상반기|하반기|[1-4]분기|말))?(?:\s*까지)?|중장기|연간"
@@ -174,7 +175,18 @@ def observations(lines: list[str], source: str, page: int | None = None) -> list
     section_role = ""
     buyback_plan = ""
     return_plan = None
-    for line in lines:
+    for index, line in enumerate(lines):
+        # A dated target bullet may repeat the percentage directly under a named metric.
+        dated = re.fullmatch(r"\s*[-•]\s*(?P<period>(?:FY\s*\d{2,4}|(?:20\d{2}|['‘’]\d{2})년))"
+                             r"\s+(?P<value>\d+(?:\.\d+)?%)\s*(?:Target|목표)\s*", line, re.I)
+        if dated and index:
+            named = re.fullmatch(r"[①-⑳\s]*(.+?)\s*[:：]\s*(\d+(?:\.\d+)?%)", lines[index-1])
+            metric = _METRIC.fullmatch(named[1]) if named and named[2] == dated["value"] else None
+            if metric and METRICS[_NAMES[int(metric.lastgroup[1:])]][1] == "%":
+                rows.append(dict(metric=_NAMES[int(metric.lastgroup[1:])], role="목표", period=dated["period"],
+                                 value=dated["value"], basis="", source=source, page=page,
+                                 quote=lines[index-1]+" / "+line))
+                continue
         # Sub-items only inherit the period of their immediately enclosing return plan.
         if return_plan and re.fullmatch(rf"[-•]\s*(?:현금배당|(?:자사주|자기주식)\s*(?:매입|취득)(?:\s*(?:[·ㆍ/]|및)\s*소각)?)\s*{_VALUE.pattern}(?:\s*{_COMPARISON})?", line):
             period, heading = return_plan
@@ -188,7 +200,7 @@ def observations(lines: list[str], source: str, page: int | None = None) -> list
             if len(plan_periods) == 1:
                 return_plan = plan_periods[0], line
         # Section labels can carry the role down to subsequent bullet points.
-        heading = re.fullmatch(r"(?:[□■▶]|[0-9]+[.)])?\s*(목표 설정|이행실적|이행결과|현황 분석|향후 계획|추진 계획|실적 전망|실행계획)\s*", line)
+        heading = re.fullmatch(r"(?:[□■▶]|[0-9]+[.)])?\s*(목표\s*설정|이행실적|이행결과|현황 분석|향후 계획|추진 계획|실적 전망|실행계획)\s*", line)
         if heading:
             section_role = {"목표 설정": "목표", "이행실적": "공시 실적", "이행결과": "공시 실적",
                             "현황 분석": "원문 확인", "실적 전망": "전망"}.get(heading[1], "목표")
@@ -216,6 +228,35 @@ def observations(lines: list[str], source: str, page: int | None = None) -> list
                     future[0]["quote"] = line[:500]
                     rows.extend([past[0], future[0]])
                     continue
+        # A paired goal has two denominators. A value from one basis cannot supply the other.
+        pair = re.fullmatch(
+            r"\s*[-•]?\s*(?P<period>(?:FY\s*)?(?:20\d{2}|['‘’]\d{2})년?(?:\s*말|까지)?)\s*"
+            r"(?P<metric>(?:총)?주주\s*환원[율률]|배당성향|ROE)\s*(?:목표)?\s*[:：]?\s*"
+            r"(?P<first>연결|별도|개별)(?:\s*기준)?\s*(?P<v1>\d+(?:\.\d+)?%)\s*"
+            r"(?:[&·/,]|및|와|과)\s*(?P<second>연결|별도|개별)(?:\s*기준)?\s*(?P<v2>\d+(?:\.\d+)?%)"
+            r"\s*(?P<role>목표|실적|달성)?[.\s]*", line)
+        if pair and pair["first"] != pair["second"]:
+            role = _role(line)
+            if role == "원문 확인" and not (_TARGET.search(line) or _ACTUAL.search(line)):
+                role = section_role or role
+            for basis, value in ((pair["first"], pair["v1"]), (pair["second"], pair["v2"])):
+                rows.append(dict(metric=_NAMES[int(_METRIC.fullmatch(pair["metric"]).lastgroup[1:])],
+                                 role=role or "원문 확인", period=pair["period"], value=value, basis=basis,
+                                 source=source, page=page, quote=line[:500]))
+            continue
+        # A comparison in parentheses describes the old plan, not another target period.
+        quantified = re.sub(r"\([^()]*대비[^()]*\)\s*$", "", line).strip()
+        if re.search(r"(?:총)?주주환원|자사주", quantified) and re.search(r"추진|계획|목표", quantified):
+            terms = _periods(quantified, "목표")
+            amounts = list(re.finditer(r"(?<![\d.,])\d[\d,]*(?:\.\d+)?\s*(?:조|억|백만)원", quantified))
+            if len(terms) == len(amounts) == 1 and (
+                re.search(r"(?:기본|총)\s*주주환원\s*"+re.escape(amounts[0][0]), quantified)
+                or re.search(r"자사주.*"+re.escape(amounts[0][0])+r"\s*(?:매입|취득)[·/ㆍ]소각", quantified)
+            ):
+                rows.append(dict(metric="자사주 매입·소각" if "자사주" in quantified else "주주환원 규모",
+                                 period=terms[0],role="목표",value=amounts[0][0],basis="누적" if "누적" in quantified else "",
+                                 quote=line[:500],source=source,page=page))
+                continue
         for clause in re.split(r"[;；|•]|(?<=[%배원주])\s*,\s*(?!\d)", line):
             hits = list(_METRIC.finditer(clause))
             if not hits:

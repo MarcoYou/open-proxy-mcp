@@ -6,7 +6,7 @@ import asyncio
 import re
 from bs4 import BeautifulSoup
 
-from open_proxy_mcp.dart.client import DartClientError
+from open_proxy_mcp.dart.client import DART_BATCH_HALT_STATUSES, DartClientError
 from . import dividend, treasury_share
 from .date_utils import format_iso_date
 from .fiscal_period import fiscal_quarter_from_end, normalize_period_end
@@ -22,6 +22,12 @@ from .value_up_funding import (
 )
 from .value_up_progress import multiyear_progress
 from . import forward_estimates
+from .value_up_rate_evidence import (
+    annual_earnings,
+    disclosed_inputs,
+    rate_performance,
+    reported_fcf_rates,
+)
 
 _DART = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
 _DATE = r"(20\d{2})[년.\s-]+(\d{1,2})[월.\s-]+(\d{1,2})"
@@ -40,25 +46,40 @@ def periodic_evidence(doc, filing):
     # Limit the policy search to the issuer's dividend section.
     sections = re.split(r"\n\s*6\.\s*배당에 관한 사항", text)
     section = (
-        re.split(r"\n\s*(?:7\.|주요배당지표|(?:[가-힣]\.\s*)?배당관련 예측가능성)", sections[-1])[0]
+        re.split(
+            r"\n\s*(?:7\.|주요배당지표|(?:[가-힣]\.\s*)?배당관련 예측가능성)",
+            sections[-1],
+        )[0]
         if len(sections) > 1
         else ""
     )
     sentences = re.split(r"(?<=다)\.(?:\s*\*?\s*)|[\r\n]+", section[:22000])
     rules = formula_rules(sentences, url)
     if any(
-        re.search(r"(?:FCF|잉여현금흐름).{0,60}(?:에서|산정\s*시).{0,50}(?:차감|제외)", s, re.I)
+        re.search(
+            r"(?:FCF|잉여현금흐름).{0,60}(?:에서|산정\s*시).{0,50}(?:차감|제외)",
+            s,
+            re.I,
+        )
         and not re.search(r"환원|시행한", s)
         for s in sentences
     ):
         for rule in rules:
             if rule.get("field") == "fcf_krw":
-                rule["reason"] = "회사가 정한 현금흐름 조정 항목의 금액을 확인해야 합니다."
+                rule["reason"] = (
+                    "회사가 정한 현금흐름 조정 항목의 금액을 확인해야 합니다."
+                )
     event = dict(
         date=format_iso_date(filing["rcept_dt"]),
         id=filing["rcept_no"],
         stage="정기보고서",
         formulas=rules,
+        reported_inputs=disclosed_inputs(
+            sentences, url, format_iso_date(filing["rcept_dt"])
+        ),
+        reported_rates=reported_fcf_rates(html, url)
+        if "조정" in section and "FCF" in section.upper()
+        else [],
         allocations=allocation_statements(sentences, url),
     )
     references = re.finditer(
@@ -80,23 +101,32 @@ def periodic_evidence(doc, filing):
         days = {}
         for row in table.find_all("tr"):
             cells = row.find_all(["td", "te", "th"])
-            if cells and re.fullmatch(r"(?:이사회|주주총회)\s*결의일", cells[0].get_text(strip=True)):
+            if cells and re.fullmatch(
+                r"(?:이사회|주주총회)\s*결의일", cells[0].get_text(strip=True)
+            ):
                 for cell in cells[1:]:
                     day = cell.get_text(strip=True)
                     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
                         days[cell.get("acontext")] = day
         scale = treasury_share._nearest_table_unit(html, hit)
-        for cell in table.find_all(attrs={"acode": "ifrs-full_DividendsPaidOrdinaryShares"}):
+        for cell in table.find_all(
+            attrs={"acode": "ifrs-full_DividendsPaidOrdinaryShares"}
+        ):
             day = days.get(cell.get("acontext"))
             raw = cell.get_text(strip=True).replace(",", "")
             if day and raw.isdigit():
                 paid.add((day, int(raw) * scale, scale, url))
     cancellations = set()
     for m in re.finditer(
-        _DATE + r"일?\s*결의에\s*따른\s*자기주식\s*취득분\s*([\d,]+)주를\s*" + _DATE + r"일?\s*소각\s*완료",
+        _DATE
+        + r"일?\s*결의에\s*따른\s*자기주식\s*취득분\s*([\d,]+)주를\s*"
+        + _DATE
+        + r"일?\s*소각\s*완료",
         text,
     ):
-        cancellations.add((iso(m.groups()[:3]), int(m[4].replace(",", "")), iso(m.groups()[4:]), url))
+        cancellations.add(
+            (iso(m.groups()[:3]), int(m[4].replace(",", "")), iso(m.groups()[4:]), url)
+        )
     return event, paid, cancellations
 
 
@@ -116,7 +146,11 @@ async def _search(corp, start, end, details, words, warnings):
         raise DartClientError(error, "DART 조회 한도 도달")
     if error and error != "013":
         warnings.append("공시 목록 일부 미확인 · " + ", ".join(words))
-    return [r for r in rows if start <= r["rcept_dt"] <= end and r.get("corp_code", corp) == corp]
+    return [
+        r
+        for r in rows
+        if start <= r["rcept_dt"] <= end and r.get("corp_code", corp) == corp
+    ]
 
 
 async def _documents(client, rows, warnings):
@@ -153,9 +187,15 @@ def acquisition_entries(acquisitions, results, cancellations, end_month, warning
     ledger = []
     for dec in acquisitions:
         board = treasury_share._norm_date(dec["board_date"])
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", board) or not _RETURN.search(dec["purpose"]):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", board) or not _RETURN.search(
+            dec["purpose"]
+        ):
             continue
-        approved = dec.get("allocation") if _STAFF.search(dec["purpose"]) else dec["amount_krw"]
+        approved = (
+            dec.get("allocation")
+            if _STAFF.search(dec["purpose"])
+            else dec["amount_krw"]
+        )
         if not approved:
             warnings.append("환원 목적 취득금액 배분 미확인 · " + dec["rcept_no"])
             continue
@@ -163,13 +203,27 @@ def acquisition_entries(acquisitions, results, cancellations, end_month, warning
         urls = [_DART + dec["rcept_no"]]
         actual = 0
         matched = results.get(board)
-        if matched and sum(treasury_share._norm_date(a["board_date"]) == board for a in acquisitions) == 1:
+        if (
+            matched
+            and sum(
+                treasury_share._norm_date(a["board_date"]) == board
+                for a in acquisitions
+            )
+            == 1
+        ):
             urls.append(_DART + matched["rcept_no"])
             if _STAFF.search(dec["purpose"]):
-                warnings.append("복합 목적 실제 취득금액 중 환원분 확인 필요 · " + matched["rcept_no"])
+                warnings.append(
+                    "복합 목적 실제 취득금액 중 환원분 확인 필요 · "
+                    + matched["rcept_no"]
+                )
             else:
                 burnt = next(
-                    (c for c in sorted(cancellations) if c[:2] == (board, matched.get("cumulative_shares"))),
+                    (
+                        c
+                        for c in sorted(cancellations)
+                        if c[:2] == (board, matched.get("cumulative_shares"))
+                    ),
                     None,
                 )
                 if matched.get("actual_amount_krw") and (component == "매입" or burnt):
@@ -178,7 +232,10 @@ def acquisition_entries(acquisitions, results, cancellations, end_month, warning
                     if burnt:
                         urls.append(burnt[3])
                 elif component == "매입·소각":
-                    warnings.append("취득 결과 확인 · 소각 완료 근거 미확인 · " + matched["rcept_no"])
+                    warnings.append(
+                        "취득 결과 확인 · 소각 완료 근거 미확인 · "
+                        + matched["rcept_no"]
+                    )
         ledger.append(
             dict(
                 component=component,
@@ -196,25 +253,52 @@ def acquisition_entries(acquisitions, results, cancellations, end_month, warning
 async def build_funding(client, company, events, start, end):
     warnings = []
     corp = company["corp_code"]
+
     # Latest interim for current evidence, annual statements for previous payment cohorts.
-    reports = await _search(
-        corp, start, end, ["A001", "A002", "A003"], ("사업보고서", "분기보고서", "반기보고서"), warnings
-    )
-    selected = []
-    for row in reports:
-        if not selected or (
-            "사업보고서" in row["report_nm"]
-            and not any(r["report_nm"].split("]")[-1] == row["report_nm"].split("]")[-1] for r in selected)
-        ):
-            selected.append(row)
-    supplemental = []
-    paid = set()
-    cancellations = set()
-    for filing, doc in await _documents(client, _limit(selected, 4, warnings), warnings):
-        policy, proof, burnt = periodic_evidence(doc, filing)
-        supplemental.append(policy)
-        paid.update(proof)
-        cancellations.update(burnt)
+    async def collect_periodic():
+        reports.extend(
+            await _search(
+                corp,
+                start,
+                end,
+                ["A001", "A002", "A003"],
+                ("사업보고서", "분기보고서", "반기보고서"),
+                warnings,
+            )
+        )
+        selected = []
+        for row in reports:
+            if not selected or (
+                "사업보고서" in row["report_nm"]
+                and not any(
+                    r["report_nm"].split("]")[-1] == row["report_nm"].split("]")[-1]
+                    for r in selected
+                )
+            ):
+                selected.append(row)
+        for filing in _limit(selected, 4, warnings):
+            for item, doc in await _documents(client, [filing], warnings):
+                policy, proof, burnt = await asyncio.to_thread(
+                    periodic_evidence, doc, item
+                )
+                supplemental.append(policy)
+                paid.update(proof)
+                cancellations.update(burnt)
+
+    async def bounded(coro, seconds, stage, default):
+        try:
+            return await asyncio.wait_for(coro, timeout=seconds)
+        except (asyncio.TimeoutError, OSError, DartClientError) as exc:
+            if (
+                isinstance(exc, DartClientError)
+                and exc.status in DART_BATCH_HALT_STATUSES
+            ):
+                raise
+            warnings.append(stage + " 일부 미확인")
+            return default
+
+    reports, supplemental, paid, cancellations = [], [], set(), set()
+    await bounded(collect_periodic(), 9, "정기보고서", None)
     cited = {date for e in supplemental for date in e["return_disclosure_dates"]}
     for event in events:
         if (
@@ -226,32 +310,62 @@ async def build_funding(client, company, events, start, end):
             event["notes"] = [n for n in event["notes"] if "연결 근거 미확인" not in n]
     rules = policies([*events, *supplemental])
     terms = [y for rule in rules for y in rule["years"]]
-    ledger = []
-    estimates = []
-    if rules or reports:
-        # Fiscal years can begin in the preceding calendar year.
+
+    async def transactions():
         fiscal = company.get("acc_mt")
         if not fiscal:
-            try:
-                fiscal = (await client.get_company_info(corp)).get("acc_mt")
-            except (DartClientError, OSError):
-                fiscal = None
-        month = int(fiscal) if str(fiscal or "").isdigit() and 1 <= int(fiscal) <= 12 else None
+            fiscal = (await client.get_company_info(corp)).get("acc_mt")
+        month = (
+            int(fiscal)
+            if str(fiscal or "").isdigit() and 1 <= int(fiscal) <= 12
+            else None
+        )
         if month is None:
             warnings.append("결산월 미확인 · 결의의 사업연도 귀속 보류")
-        else:
-            first_year = min([int(start[:4]), *terms])
-            begin = f"{first_year - int(month != 12)}{month % 12 + 1:02}01"
-            if begin <= end:
-                ledger = await _ledger(client, corp, begin, end, month, paid, cancellations, warnings)
-    if (rules or reports) and company.get("stock_code"):
-        estimates = await asyncio.to_thread(forward_estimates._fetch, company["stock_code"])
-        if estimates is None:
-            warnings.append("컨센서스 조회 실패")
+            return []
+        first_year = min([int(start[:4]), *terms])
+        begin = f"{first_year - int(month != 12)}{month % 12 + 1:02}01"
+        if begin <= end:
+            await _ledger(
+                client, corp, begin, end, month, paid, cancellations, warnings, ledger
+            )
+
+    ledger, estimates = [], []
+    if rules or reports:
+
+        async def forecasts():
+            if not company.get("stock_code"):
+                return []
+            result = await asyncio.to_thread(
+                forward_estimates._fetch, company["stock_code"]
+            )
+            if result is None:
+                warnings.append("컨센서스 조회 실패")
+            return result or []
+
+        _, estimates, earnings = await asyncio.gather(
+            bounded(transactions(), 12, "배당·자사주 집행 자료", []),
+            bounded(forecasts(), 5, "컨센서스", []),
+            bounded(
+                annual_earnings(client, corp, reports, rules, end), 5, "연간 순이익", []
+            ),
+        )
+        estimates = [*estimates, *earnings]
     source_events = [*events, *supplemental]
+    estimates.extend(
+        row
+        for event in source_events
+        if event["stage"] not in ("관련성 확인 필요", "발표 예고", "형식 재공시")
+        for row in event.get("reported_inputs", [])
+    )
     reported, pairs = reported_allocations(source_events)
-    rows = [calculate(rule, estimates, ledger, end, warnings, pairs.values()) for rule in rules]
+    rows = [
+        calculate(rule, estimates, ledger, end, warnings, pairs.values())
+        for rule in rules
+    ]
     for row in rows:
+        if row.get("rate"):
+            row["rate_history"] = rate_performance(row, source_events)
         if row["years"]:
             row["progress"] = multiyear_progress(row, rows, ledger)
     return dict(
@@ -272,15 +386,24 @@ def _dividend_period(decision, month):
     label = dividend._quarter_label(decision, month)
     quarter = int(label[1]) if re.match(r"^Q[1-4]", label) else None
     # A Q4 dividend with a record date before the first quarter closes belongs to the previous FY.
-    if quarter == 4 and fiscal_quarter_from_end(record, month) == 1 and year is not None:
+    if (
+        quarter == 4
+        and fiscal_quarter_from_end(record, month) == 1
+        and year is not None
+    ):
         year -= 1
     return year, quarter
 
 
-async def _ledger(client, corp, begin, end, month, paid, cancellations, warnings):
-    filings = await _search(corp, begin, end, "I001", dividend.DIVIDEND_KEYWORDS, warnings)
-    decisions = await dividend._decision_details(_limit(filings, 40, warnings), warnings, client=client)
-    ledger = []
+async def _ledger(
+    client, corp, begin, end, month, paid, cancellations, warnings, ledger
+):
+    filings = await _search(
+        corp, begin, end, "I001", dividend.DIVIDEND_KEYWORDS, warnings
+    )
+    decisions = await dividend._decision_details(
+        _limit(filings, 40, warnings), warnings, client=client
+    )
     effective = dividend._effective_decisions(decisions, end_month=month)
     for d in effective:
         if d.get("dividend_method") in ("현물배당", "주식배당"):
@@ -295,9 +418,17 @@ async def _ledger(client, corp, begin, end, month, paid, cancellations, warnings
             for p in paid
             if p[0] in dates
             and abs(p[1] - amount) <= max(p[2], amount // 100)
-            and sum(p[0] in (other.get("board_date"), other.get("agm_date")) for other in effective) == 1
+            and sum(
+                p[0] in (other.get("board_date"), other.get("agm_date"))
+                for other in effective
+            )
+            == 1
         ]
-        proof = max(candidates, key=lambda p: p[3]) if len({p[1] for p in candidates}) == 1 else None
+        proof = (
+            max(candidates, key=lambda p: p[3])
+            if len({p[1] for p in candidates}) == 1
+            else None
+        )
         year, quarter = _dividend_period(d, month)
         ledger.append(
             dict(
@@ -335,12 +466,22 @@ async def _ledger(client, corp, begin, end, month, paid, cancellations, warnings
             if docs:
                 dec["allocation"] = _allocation(docs[0][1].get("text", ""))
     if buys:
-        filings = await _search(corp, begin, end, "E001", ("자기주식취득결과",), warnings)
+        filings = await _search(
+            corp, begin, end, "E001", ("자기주식취득결과",), warnings
+        )
         results = {}
-        for filing, doc in reversed(await _documents(client, _limit(filings, 24, warnings), warnings)):
-            res = treasury_share._parse_acquisition_result_body(doc.get("text", ""), doc.get("html", ""))
+        for filing, doc in reversed(
+            await _documents(client, _limit(filings, 24, warnings), warnings)
+        ):
+            res = treasury_share._parse_acquisition_result_body(
+                doc.get("text", ""), doc.get("html", "")
+            )
             res["rcept_no"] = filing["rcept_no"]
-            warnings.extend(treasury_share._sanity_correct_amounts({"acquisition_result": [res]}))
+            warnings.extend(
+                treasury_share._sanity_correct_amounts({"acquisition_result": [res]})
+            )
             results[treasury_share._norm_date(res.get("main_report_date", ""))] = res
-        ledger.extend(acquisition_entries(buys, results, cancellations, month, warnings))
+        ledger.extend(
+            acquisition_entries(buys, results, cancellations, month, warnings)
+        )
     return ledger

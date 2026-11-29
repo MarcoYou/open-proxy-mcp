@@ -30,3 +30,5 @@ For a multi-year policy, switch between a funding waterfall and annual progress.
 The progress chart pairs vertical bars for executed returns and total commitments. Switch the horizontal axis between fiscal years and quarters, and the vertical axis between KRW and percentage of the selected annual benchmark. Quarterly views support individual quarters and fiscal year-to-date amounts.
 
 For a multi-year policy, select the policy-to-date view to compare cumulative execution and commitments with the full-period funding benchmark. With missing funding inputs, the chart still shows cumulative amounts in KRW.
+
+For a payout range, the tracker shows both endpoints alongside fiscal-year rates reported by the issuer. The table distinguishes the actual payout rate from attainment against the lower endpoint. Conversion to KRW requires a funding input with the same accounting scope and adjustments. Simultaneous consolidated and separate targets are shown on a common scale.

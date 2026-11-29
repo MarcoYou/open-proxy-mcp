@@ -2,8 +2,8 @@
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>밸류업 이행 추적</title>
 <style>
-:root{color-scheme:light dark;--bg:#fafaf6;--ink:#202b29;--muted:#546660;--rule:#c7d2cb;--accent:#165e4d;--panel:#eaf0e9;--warn:#814807}
-@media(prefers-color-scheme:dark){:root{--bg:#17201e;--ink:#edf4ef;--muted:#b1c4bc;--rule:#45584f;--accent:#9ae4c5;--panel:#20352e;--warn:#ffc87a}}
+:root{color-scheme:light dark;--bg:#fafaf6;--ink:#202b29;--muted:#546660;--rule:#c7d2cb;--accent:#165e4d;--panel:#eaf0e9;--warn:#814807;--goal:#394c85;--goal-fill:#e9edf8;--paper:#fff;--paid:#17674e;--voted:#438269;--stripe:#b0d3c3}
+@media(prefers-color-scheme:dark){:root{--bg:#17201e;--ink:#edf4ef;--muted:#b1c4bc;--rule:#45584f;--accent:#9ae4c5;--panel:#20352e;--warn:#ffc87a;--goal:#b9c9ff;--goal-fill:#2a3450;--paper:#1c2824;--paid:#7fcbae;--voted:#92c3ab;--stripe:#385c4c}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Apple SD Gothic Neo",system-ui,sans-serif}
 main{padding:clamp(14px,4vw,30px);max-width:960px;margin:auto}header{border-top:4px solid var(--accent);padding-top:16px}h1{font-size:clamp(22px,4vw,30px);margin:0;letter-spacing:-.045em}h2{font-size:18px;margin:22px 0 8px}p{margin:4px 0 12px}.muted,small,time{color:var(--muted)}.warn{color:var(--warn)}
 label{font-weight:650}select{display:block;margin:5px 0 14px;padding:6px 10px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:5px}
@@ -17,13 +17,18 @@ th,td{vertical-align:top;border-bottom:1px solid var(--rule);padding:7px 8px}th{
 .y-scale,.columns{height:172px;position:relative;margin-top:18px}.y-scale{font-size:12px;color:var(--muted)}
 .y-tick{position:absolute;right:9px;transform:translateY(50%);white-space:nowrap}.gridline{position:absolute;left:0;right:0;border-top:1px solid var(--rule);pointer-events:none}.gridline.zero{border-color:var(--muted)}
 .columns,.periods{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr))}.column{position:relative;text-align:center}.column .mark{position:absolute;left:50%;transform:translateX(-50%);width:clamp(24px,46%,66px);min-height:2px;background:var(--accent);border-radius:3px 3px 0 0}
-.column.target .mark{border:2px dashed var(--warn);background:var(--bg)}.column .mark.band{border:2px solid var(--warn);background:repeating-linear-gradient(135deg,var(--bg) 0 4px,var(--rule) 4px 7px)}
-.point-value{position:absolute;left:0;width:100%;line-height:1.15;font-weight:700;font-size:14px;white-space:nowrap;padding-bottom:5px}.target .point-value{color:var(--warn)}
+.column.target .mark{border:2px dashed var(--goal);background:var(--goal-fill)}.column .mark.band{border:2px solid var(--goal);background:repeating-linear-gradient(135deg,var(--paper) 0 4px,var(--goal-fill) 4px 7px)}
+.point-value{position:absolute;left:0;width:100%;line-height:1.15;font-weight:700;font-size:14px;white-space:nowrap;padding-bottom:5px}.target .point-value{color:var(--goal)}
 .periods{grid-column:2;text-align:center;font-size:13px}.periods>div{padding:7px 3px}.periods strong,.periods small{display:block}.periods small{font-size:11px}
-.fund-chart{margin:10px 0;padding:16px 20px;border:1px solid var(--rule);border-radius:8px}.fund-chart figcaption{font-size:18px;font-weight:700}.fund-bars{display:flex;justify-content:space-evenly;gap:8px;margin:18px 0 8px}.fund-col{display:grid;flex:1;grid-template-rows:auto 114px auto;gap:4px;text-align:center;font-size:13px}.fund-col strong{font-variant-numeric:tabular-nums}.fund-rail{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--rule)}.fund-bar{width:52%;max-width:65px}.pool{border:2px dashed var(--muted);background:var(--panel)}.paid{background:#21735d}.voted{background:repeating-linear-gradient(135deg,#72ae98 0 5px,#42836d 5px 7px)}.left{background:var(--rule)}@media(prefers-color-scheme:dark){.paid{background:#57ab90}.voted{background:repeating-linear-gradient(135deg,#a1d8c3 0 5px,#79b69f 5px 7px)}}.refresh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.refresh button{color:var(--accent);border:1px solid var(--rule);border-radius:5px;background:var(--bg);padding:4px 8px}
+.fund-chart{margin:10px 0;padding:16px 20px;border:1px solid var(--rule);border-radius:8px}.fund-chart figcaption{font-size:18px;font-weight:700}.fund-bars{display:flex;justify-content:space-evenly;gap:8px;margin:18px 0 8px}.fund-col{display:grid;flex:1;grid-template-rows:auto 114px auto;gap:4px;text-align:center;font-size:13px}.fund-col strong{font-variant-numeric:tabular-nums}.fund-rail{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--rule)}.fund-bar{width:52%;max-width:65px}.pool{border:2px dashed var(--muted);background:var(--panel)}.paid{background:var(--paid)}.voted{background:repeating-linear-gradient(135deg,var(--voted) 0 4px,var(--stripe) 4px 7px)}.left{background:var(--muted)}.refresh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.refresh button{color:var(--accent);border:1px solid var(--rule);border-radius:5px;background:var(--bg);padding:4px 8px}
 .fund-toggle{display:inline-flex;padding:3px;border:1px solid var(--rule);border-radius:8px;gap:3px}.fund-toggle button{color:var(--ink);background:transparent;border:0;border-radius:5px;padding:5px 12px;cursor:pointer}.fund-toggle button[aria-pressed=true]{background:var(--accent);color:var(--bg)}.fund-chart h3{margin:0 0 10px;font-size:17px}.flow-scroll{overflow-x:auto;margin:14px 0 8px}.flow-plot{display:grid;grid-template-columns:repeat(var(--cols),minmax(76px,1fr));font-variant-numeric:tabular-nums;text-align:center}.flow-col{display:grid;grid-template-rows:auto 120px auto;gap:5px;font-size:13px}.flow-rail{position:relative}.flow-mark{position:absolute;left:22%;width:56%;min-height:1px}.flow-zero,.flow-guide{position:absolute;left:0;right:0;border-top:1px solid var(--rule)}.flow-guide{left:78%;right:-22%;border-top:1px dashed var(--muted);z-index:1}
 .period-coverage{font-size:12px;color:var(--muted);margin:0 0 7px}.period-view{padding:clamp(10px,3vw,20px)}.period-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:6px 12px;margin:0 0 13px}.period-controls label,.period-view>label{font-size:12px;color:var(--muted)}.period-view select{font-size:14px;margin:3px 0;padding:5px 7px;color:var(--ink);max-width:100%}.period-controls select{width:100%}
 .period-chart{margin:0 0 12px}.period-chart figcaption small{font-weight:500}.period-legend{display:flex;gap:14px;color:var(--muted);font-size:12px;margin:5px 0 12px}.period-legend span{display:inline-flex;align-items:center;gap:5px}.period-legend i{height:10px;width:10px;border-radius:2px}.period-legend .goal-key{height:0;width:13px;border-top:1px dashed var(--muted);border-radius:0}.return-plot{grid-template-columns:2.9em minmax(0,1fr);font-size:13px}.return-plot .columns,.return-plot .y-scale{height:154px;margin-top:20px}.return-plot .periods>div{padding:7px 1px}.return-plot .periods small{font-size:10px}.period-pair{display:flex;justify-content:center;align-items:stretch;gap:1px;position:relative}.period-slot{position:relative;width:44%;max-width:52px}.return-bar{display:block;width:55%;min-height:1px;position:absolute;bottom:0;left:22.5%;border-radius:2px 2px 0 0}.return-label{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;line-height:1.3;padding-bottom:3px;font-weight:650}.missing-point{position:absolute;bottom:6px;font-size:12px;color:var(--muted)}.target-line{position:absolute;left:0;right:0;border-top:1px dashed var(--muted)}.period-view p{font-size:13px}.period-view details{margin-top:12px}.period-view .table td{font-variant-numeric:tabular-nums}
+.deadline-chart,.fund-chart{background:var(--paper)}
+select{max-width:100%} select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--goal);outline-offset:2px}
+h1,h2,figcaption{word-break:keep-all}.fund-col{min-width:0}.period-legend{flex-wrap:wrap}
+.policy-rate .table{margin-top:12px}.policy-rate td:not(:first-child){font-variant-numeric:tabular-nums}
+@media(max-width:420px){.fund-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.fund-col{grid-template-rows:auto 60px auto}.fund-chart{padding:12px}.refresh{gap:6px}}
 </style>
 <main id="app" aria-live="polite"><p>공시 자료를 기다리는 중입니다.</p></main>
 <script>
@@ -97,7 +102,7 @@ function deadlineCharts(rows){
 }
 function drawChart(group, domainMax=0){
   const {metric,unit,basis,points}=group;
-  const targeted=points.some(p=>p.role==="목표"),actual=points.some(p=>p.role==="공시 실적");
+  const targeted=points.some(p=>p.role==="목표"),actual=points.some(p=>p.role!=="목표");
   const fig=el("figure",null,"deadline-chart");
   const caption=el("figcaption",metric+" "+(targeted?(actual?"목표와 실적":"목표"):"실적"));
   if(basis)caption.append(el("small"," · "+basis));
@@ -136,7 +141,7 @@ function drawChart(group, domainMax=0){
     label.setAttribute("aria-label",p.period+" "+p.role+" "+p.value+" 공시 원문");
     label.style.bottom=top+"%";
     column.append(bar,label);columns.append(column);
-    const foot=el("div");foot.append(el("strong",p.period),el("span",target?"목표":"실적"),el("small",p.date+" 공시"));
+    const foot=el("div");foot.append(el("strong",p.period),el("span",p.role==="공시 실적"?"실적":p.role),el("small",p.date+" 공시"));
     periods.append(foot);
   }
   frame.append(axis,columns,periods);scroll.append(frame);fig.append(scroll);
@@ -332,7 +337,7 @@ function yearView(policy,options,onChange){
   section.append(controls);
   const points=periodRows(policy,options);
   const caption=cycle?fy(policy.years)+(pct?" 누적 환원 달성률":" 누적 환원금액"):quarters?"FY"+options.year+" 분기별 "+(pct?"연간 기준 대비 달성률":"환원금액"):"사업연도별 "+(pct?"환원 달성률":"환원금액");
-  section.append(progressBars(points,options.unit,caption));
+  section.append(progressBars(points,options.unit,caption+(pct && policy.rate_high?" · 범위 하단 기준":"")));
   if(cycle){
     section.append(el("p","정책 종료 기준은 "+fy(policy.years)+" 전체 재원입니다. 집행 완료 막대가 100%에 닿으면 집행 기준을 채웁니다. 결의 포함 막대에는 아직 집행이 확인되지 않은 금액도 들어갑니다.","muted"));
     if(policy.target==null)section.append(el("p","최종 기준액 산정 보류 · "+(policy.reason||"전체 기간 재원을 확인할 수 없습니다."),"warn"));
@@ -375,17 +380,64 @@ function yearView(policy,options,onChange){
   return section;
 }
 
+function rateLabel(p){
+  return p.rate_high ? p.rate+"–"+p.rate_high+"%" : p.rate+"%";
+}
+function ratePolicyChart(policy){
+  const years=policy.policy_years||policy.years, actual=policy.rate_history||[];
+  const points=[{low:Number(policy.rate),high:Number(policy.rate_high||policy.rate),role:"목표",
+    value:rateLabel(policy),date:policy.date,period:fy(years),source:policy.source,quote:policy.quote}];
+  for(const row of actual){
+    points.push({low:row.rate,high:row.rate,role:row.estimate?"회사 예상":"공시 실적",date:row.date,
+      value:row.rate+"%",period:"FY"+row.year,source:row.source,quote:row.estimate?"회사 자료의 예상 표기":"회사가 밝힌 환원 실적"});
+  }
+  const fig=drawChart({metric:policy.component==="전체"?"주주환원율":"배당 비율",unit:"%",basis:[policy.accounting_basis,policy.label].filter(Boolean).join(" "),points});
+  fig.classList.add("policy-rate");
+  if(actual.length){
+    const table=el("table"),head=el("tr");
+    for(const title of ["사업연도","환원 비율","목표 하단 대비","범위 판정"])head.append(el("th",title));
+    table.append(head);
+    for(const r of actual){
+      const tr=el("tr");
+      tr.append(el("td","FY"+r.year+(r.estimate?" (예상)":"")),el("td",r.rate+"%"),el("td",r.floor_pct==null?"미확인":r.floor_pct+"%"),el("td",r.position));
+      table.append(tr);
+    }
+    const box=el("div",null,"table");box.append(table);fig.append(box);
+  }
+  return fig;
+}
+
+function pairedTargets(report){
+  const series=new Map();
+  for(const event of report.data.events){
+    if(["관련성 확인 필요","발표 예고","형식 재공시"].includes(event.stage))continue;
+    for(const r of event.observations){
+      if(r.role!=="목표" || !["연결","별도","개별"].includes(r.basis) || !r.period)continue;
+      const value=magnitude(r.value);if(value?.unit!=="%")continue;
+      const key=JSON.stringify([r.metric,r.period,event.id]);
+      if(!series.has(key))series.set(key,new Map());
+      series.get(key).set(r.basis,{...r,...value,date:event.date});
+    }
+  }
+  const pair=[...series.values()].reverse().find(m=>m.has("연결")&&(m.has("별도")||m.has("개별")));
+  if(!pair)return null;
+  const rows=[...pair.values()],first=rows[0];
+  return drawChart({metric:first.metric,unit:"%",basis:first.period,
+    points:rows.map(r=>({...r,period:r.basis+" 기준",axisLabel:r.basis+" 기준"}))});
+}
+
 function fundingView(f,selection){
   const section=el("section");section.append(el("h2","주주환원 재원과 이행"));
   const policies=f.policies||[],dist=f.distribution||{};
   if(policies.length){
     const label=el("label","정책 기간과 환원 항목"),select=el("select");
     for(const [i,p] of policies.entries()){
-      const op=el("option",fy(p.years)+" · "+p.component+" · "+(p.kind==="amount"?"공시 금액":p.label+(p.rate?" × "+p.rate+"%":"")));op.value=i;op.dataset.policy=JSON.stringify([p.kind,p.component,p.years,p.label]);select.append(op);
+      const op=el("option",fy(p.years)+" · "+p.component+" · "+(p.kind==="amount"?"공시 금액":[p.accounting_basis,p.label].filter(Boolean).join(" ")+(p.rate?" × "+rateLabel(p):"")));op.value=i;op.dataset.policy=JSON.stringify([p.kind,p.component,p.years,p.label,p.accounting_basis]);select.append(op);
     }
     const current=Number(f.as_of.slice(0,4));
     const cycle=policies.findIndex(p=>p.progress&&p.years.length>1&&p.component==="전체"&&p.years.includes(current));
-    const initial=cycle>=0?cycle:policies.findIndex(p=>p.years?.includes(current)&&p.component==="전체"&&p.target!=null);
+    const range=policies.findIndex(p=>p.rate_high && p.policy_years?.includes(current));
+    const initial=range>=0?range:cycle>=0?cycle:policies.findIndex(p=>p.years?.includes(current)&&p.component==="전체"&&p.target!=null);
     select.id="fund-policy";const previous=[...select.options].find(o=>o.dataset.policy===selection.policy);
     select.value=previous?.value??String(Math.max(0,initial));label.append(select);
     const box=el("div");section.append(label,box);
@@ -397,6 +449,7 @@ function fundingView(f,selection){
     }
     function draw(){
       box.replaceChildren();const p=policies[Number(select.value)];
+      if(p.rate_high || p.rate_history?.length)box.append(ratePolicyChart(p));
       if(p.progress){
         const toggle=el("div",null,"fund-toggle");toggle.setAttribute("role","group");toggle.setAttribute("aria-label","정책 이행 보기");
         for(const [key,name] of [["cycle",p.years.length>1?"누적 워터폴":"금액 요약"],["annual","연도·분기 이행"]]){
@@ -410,10 +463,10 @@ function fundingView(f,selection){
       section.dataset.axes=JSON.stringify(options);
       if(!p.progress || (mode==="cycle" && p.years.length===1)){
       const fig=el("figure",null,"fund-chart");
-      fig.append(el("figcaption",(p.estimate?"컨센서스 추정 재원":p.kind==="amount"?"회사 공시 목표":"산식 기준 재원")+" · "+won(p.target)+(p.threshold==="하한"?" 이상":"")));
+      fig.append(el("figcaption",(p.estimate?"컨센서스 추정 재원":p.kind==="amount"?"회사 공시 목표":"산식 기준 재원")+" · "+won(p.target)+(p.target_high!=null?" – "+won(p.target_high):p.threshold==="하한"?" 이상":"")));
       if(p.reason)fig.append(el("p",p.reason,"warn"));
       const bars=el("div",null,"fund-bars");
-      const amounts=[["재원 기준",p.target,"pool"],["집행 완료",p.executed,"paid"],["결의 확인",p.approved,"voted"],["결의 반영 후 잔여",p.remaining,"left"]];
+      const amounts=[[p.rate_high?"재원 하단":"재원 기준",p.target,"pool"],["집행 완료",p.executed,"paid"],["결의 확인",p.approved,"voted"],[p.rate_high?"하단까지 잔여":"결의 반영 후 잔여",p.remaining,"left"]];
       const max=Math.max(1,...amounts.map(a=>a[1]||0),p.target||0);
       for(const [name,n,cls] of amounts){
         const col=el("div",null,"fund-col"),rail=el("div",null,"fund-rail"),bar=el("div",null,"fund-bar "+cls);
@@ -422,14 +475,18 @@ function fundingView(f,selection){
         if(cls!=="pool" && p.target>0 && n!=null)label.append(el("small"," · "+(100*n/p.target).toLocaleString("ko-KR",{maximumFractionDigits:1})+"%"));
         col.append(el("strong",won(n)),rail,label);bars.append(col);
       }
-      fig.append(bars,el("small",p.coverage+" · 결의 확인은 집행 근거를 아직 연결하지 못한 금액입니다."));
+      if(amounts.some(([,n])=>n!=null))fig.append(bars,el("small",p.coverage+" · 결의 확인은 집행 근거를 아직 연결하지 못한 금액입니다."));
+      if(p.remaining_high!=null)fig.append(el("p","결의 반영 후 상단까지 "+won(p.remaining_high),"muted"));
       if(p.remaining_after_execution!=null)fig.append(el("p","집행액만 반영한 잔여 "+won(p.remaining_after_execution),"muted"));
       box.append(fig);
       }
       if(p.progress)box.append(el("small",p.coverage));
       const details=el("details");details.append(el("summary","산식·근거와 집행 내역"),el("p",p.quote),link(p.date+" 공시"+(p.page?" · "+p.page+"쪽":""),p.source));
       if(p.adjustment_source)details.append(link("재원 조정 조건 공시",p.adjustment_source));
-      for(const x of p.inputs)details.append(el("p","FY"+x.year+" "+p.label+" · "+won(x.value)+(x.as_of?" · "+(x.estimate?"컨센서스 추정":"보고 실적")+" · "+x.as_of+" · "+x.basis:"")));
+      for(const x of p.inputs){
+        const line=el("p","FY"+x.year+" "+p.label+" · "+won(x.value)+(x.as_of?" · "+(x.estimate?"컨센서스 추정":"보고 실적")+" · "+x.as_of+" · "+x.basis:""));
+        if(x.source)line.append(" ",link("산출 원문",x.source));details.append(line);
+      }
       for(const x of p.evidence){
         const line=el("p");line.append(el("span",(x.aggregate?fy(x.years)+" 회사 공시 실적":x.date)+" · "+x.component+" · "+(x.executed?"집행 "+won(x.executed):"결의 "+won(x.approved))+" "));
         for(const [i,url] of x.sources.entries())line.append(link(x.aggregate?" 실적 공시":i?" 확인 공시":" 결의 원문",url));details.append(line);
@@ -454,7 +511,7 @@ function fundingView(f,selection){
     content.replaceChildren();
     if(selector.selectedIndex===0){
       const items=policies.filter(p=>p.component!=="전체"&&p.target!=null);
-      if(items.length)historyTable(["대상 기간","항목","회사 제시액","근거"],items.map(p=>[fy(p.years),p.component,won(p.target)+(p.threshold==="하한"?" 이상":""),link(p.date,p.source)]));
+      if(items.length)historyTable(["대상 기간","항목","회사 제시액","근거"],items.map(p=>[fy(p.years),p.component,won(p.target)+(p.target_high!=null?" – "+won(p.target_high):p.threshold==="하한"?" 이상":""),link(p.date,p.source)]));
       if(dist.stated_splits?.length)historyTable(["기간","공시 비율 적용 배당","자사주","비중 미지정","근거"],dist.stated_splits.map(s=>[fy(s.years),won(s.dividend),won(s.buyback),won(s.unallocated),link("배분 기준",s.base.source)]));
       for(const [i,s] of (dist.statements||[]).entries()){const d=el("details");d.open=i===0&&!items.length;
         d.append(el("summary",s.quote.slice(0,72)+(s.quote.length>72?"…":"")),el("p",s.quote),link(s.date+" 공시"+(s.page?" · "+s.page+"쪽":""),s.source));content.append(d)}
@@ -492,6 +549,7 @@ function render(report){
     const line=el("div",null,"refresh");const btn=el("button","지금 갱신");btn.onclick=()=>refreshView(true);
     line.append(btn,el("small","화면을 보는 동안 10분마다 확인"));header.append(line);
   }
+  const paired=pairedTargets(report);if(paired)app.append(paired);
   if(data.funding){
     const panel=fundingView(data.funding,selection);
     const unread=data.events.flatMap(e=>(e.attachments||[]).filter(a=>a.status==="첨부 판독 필요"));
@@ -541,7 +599,12 @@ function render(report){
       const selected=metrics.find(m=>m.metric===select.value);
       info.textContent=selected?[selected.category,selected.status].filter(Boolean).join(" · "):"";pair.replaceChildren();
       const visible=charts.filter(c=>!selected||c.metric===selected.metric);
-      plots.replaceChildren(...visible.map(group=>drawChart(group)));
+      const peaks=new Map();
+      for(const group of visible){
+        const k=group.metric+group.unit;
+        peaks.set(k,Math.max(peaks.get(k)||0,...group.points.map(p=>p.high)));
+      }
+      plots.replaceChildren(...visible.map(group=>drawChart(group,peaks.get(group.metric+group.unit))));
       // Keep undated results accessible even when the plotted data is a subset.
       if(selected && (selected.targets.length||selected.results.length) && (!visible.length || visible.reduce((n,c)=>n+c.points.length,0)<selected.targets.length+selected.results.length))for(const [key,title] of [["targets","최근 공시 목표"],["results","최근 공시 실적"]]){
         const card=el("article");card.append(el("small",title));

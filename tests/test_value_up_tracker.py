@@ -407,3 +407,37 @@ def test_funding_quarters_use_fiscal_dates_and_dividend_attribution():
     buy = dict(board_date="2025-08-14",purpose="주주환원",amount_krw=100,rcept_no="20250814000001")
     row, = acquisition_entries([buy], {}, set(), 3, [])
     assert (row["year"], row["quarter"], row["approved"]) == (2026, 2, 100)
+
+
+def test_fair_disclosure_timeout_preserves_primary_targets_and_funding(monkeypatch):
+    from open_proxy_mcp.services.value_up_tracker import build_tracker
+
+    class SlowFairFilings(Client):
+        async def get_treasury_acquisition(self, *args):
+            return {"list": []}
+
+        async def search_filings(self, **params):
+            if params.get("pblntf_detail_ty") == "I002":
+                raise asyncio.TimeoutError()
+            if params.get("pblntf_detail_ty") == "I001":
+                return {"list": [{"rcept_no": PLAN, "report_nm": NAMES[PLAN], "rcept_dt": PLAN[:8]}]}
+            return {"list": []}
+
+        async def get_document_cached(self, key):
+            return {"text": "목표설정\n2030년 주주환원율 연결기준 40% & 별도기준 50%\n2030년 현금배당 목표 1조원"}
+
+    client = SlowFairFilings()
+    monkeypatch.setattr(filing_search, "get_dart_client", lambda: client)
+    company = {"corp_code": "00123456", "corp_name": "예시", "acc_mt": "12"}
+
+    async def run():
+        try:
+            return await build_tracker(client, company, "20250101", "20261231", [], 0)
+        finally:
+            await client._http.aclose()
+
+    result = asyncio.run(run())
+    assert result["status"] == "partial"
+    assert result["data"]["funding"]["policies"]
+    metric = next(m for m in result["data"]["metrics"] if m["metric"] == "주주환원율")
+    assert [(r["basis"], r["value"]) for r in metric["targets"]] == [("연결", "40%"), ("별도", "50%")]

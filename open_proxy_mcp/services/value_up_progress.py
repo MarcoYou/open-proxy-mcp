@@ -44,7 +44,9 @@ def _activity(rows, *, quarterly=False):
             if len(years) != 1 or item.get("quarter") not in (1, 2, 3, 4):
                 continue
             key = (years[0], item["quarter"])
-        group = activity.setdefault(key, dict(years=list(years), executed=0, approved=0, sources=[]))
+        group = activity.setdefault(
+            key, dict(years=list(years), executed=0, approved=0, sources=[])
+        )
         group["executed"] += item["executed"]
         group["approved"] += item["approved"]
         for url in item["sources"]:
@@ -60,6 +62,20 @@ def _annual_targets(policy, policies):
             len(row["years"]) == 1
             and row["years"][0] in policy["years"]
             and row["component"] == policy["component"]
+            and (
+                not row.get("accounting_basis")
+                or not policy.get("accounting_basis")
+                or row["accounting_basis"] == policy["accounting_basis"]
+            )
+            and (
+                row["kind"] == "amount"
+                or policy["kind"] == "amount"
+                or (
+                    row.get("field") == policy.get("field")
+                    and (row.get("accounting_basis") or "연결")
+                    == (policy.get("accounting_basis") or "연결")
+                )
+            )
             and row["target"] is not None
         ):
             targets[row["years"][0]] = row
@@ -74,7 +90,9 @@ def multiyear_progress(policy, policies, ledger=()):
     rows = matching_activity(ledger, years, policy["component"])
     transactions = _activity(rows)
     quarters = _activity(rows, quarterly=True)
-    targets = _annual_targets(policy, policies) if len(years) > 1 else {years[0]: policy}
+    targets = (
+        _annual_targets(policy, policies) if len(years) > 1 else {years[0]: policy}
+    )
     contributions = _contributions(policy)
     inputs = {i["year"]: i for i in policy["inputs"]}
     unassigned = [y for y in years if y not in targets]
