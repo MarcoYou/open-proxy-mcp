@@ -196,7 +196,7 @@ async def notice_charter_clauses(row):
                        "company": row["canonical"]}}
 
 
-async def analysis_material(mcp, row, rule_catalog):
+async def analysis_material(mcp, row, rule_catalog, rule_pages=None):
     """Resolve an issuer once and bring its evidence into the same model turn as the portfolio."""
     start = getattr(mcp, "_portfolio_proxy_advice_start", None)
     read = getattr(mcp, "_portfolio_proxy_advice_read", None)
@@ -247,7 +247,12 @@ async def analysis_material(mcp, row, rule_catalog):
     material["applicable_rules"] = []
     page = 1
     while True:
-        result = json.loads(await rules(ballots=criteria, case_id=case["case_id"], page=page))
+        key = (row["receipt"], case["case_id"], page)
+        result = rule_pages.get(key) if rule_pages is not None else None
+        if result is None:
+            result = json.loads(await rules(ballots=criteria, case_id=case["case_id"], page=page))
+            if rule_pages is not None and not result.get("error"):
+                rule_pages[key] = result
         if _gateway_unavailable(result):
             return {"error": "upstream_unavailable", "retryable": True}
         if result.get("error") == "rate_limited":

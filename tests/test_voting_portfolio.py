@@ -331,7 +331,7 @@ def test_finish_processes_submitted_issuers_independently_of_lookup_page(monkeyp
             assert updated["companies"][-1]["status"] == "done" and updated["progress_key"] != initial["progress_key"]
             assert last["companies"][-1]["status"] == "done"
             assert last["next_action"]["mode"] == "analyze" and last["next_action"]["offset"] == 0
-            async def evidence(mcp, row, rules):
+            async def evidence(mcp, row, rules, rule_pages=None):
                 return {"case_id": row["canonical"], "ballots_draft": [{"ballot_unit_id": "1"}]}
             monkeypatch.setattr(portfolio, "analysis_material", evidence)
             advanced = await submit([names[0]])
@@ -654,3 +654,29 @@ def test_long_evidence_pages_preserve_original_sources_and_rule_ids():
     assert "".join(e["text"] for e in sorted(excerpts, key=lambda e: e["start"])) == long_text
     assert [e["value"] for e in entries if e["field"][0] == "rule_catalog"] == original_rules
     assert "signed-record" not in str(entries)
+
+
+def test_quota_after_first_rule_page_resumes_at_second_without_another_lookup():
+    from open_proxy_mcp.services.voting_portfolio import analysis_material
+    calls = []
+
+    async def start(**params):
+        return json.dumps({"case_id": "original", "ballots_draft": [{"ballot_unit_id": "1"}]})
+
+    async def rules(page, **params):
+        calls.append(page)
+        if calls == [1, 2]:
+            return json.dumps({"error": "rate_limited", "retry_after_seconds": 60})
+        return json.dumps({"pages": 2, "rules": [{"id": f"r{page}", "text": "해당 규칙"}]})
+
+    server = SimpleNamespace(_portfolio_proxy_advice_start=start, _portfolio_proxy_advice_read=start,
+                             _portfolio_proxy_advice_rules=rules)
+    row = {"canonical": "가", "receipt": "20260720000069", "cutoff_at": "2026-08-12T17:00:00+09:00"}
+    saved = {}
+    first = asyncio.run(analysis_material(server, row, [], saved))
+    assert first["error"] == "rate_limited"
+    catalog = []
+    resumed = asyncio.run(analysis_material(server, row, catalog, saved))
+    assert calls == [1, 2, 2]
+    assert [r["id"] for r in catalog] == ["r1", "r2"]
+    assert len(resumed["applicable_rules"]) == 2

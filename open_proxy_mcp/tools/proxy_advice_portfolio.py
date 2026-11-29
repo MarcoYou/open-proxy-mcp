@@ -164,13 +164,14 @@ def register_tools(mcp):
                 ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
             transient_retries = 0
+            rule_pages = {}
 
             async def run():
                 nonlocal transient_retries
                 _, _, current = access(batch_id, names)
                 current_rows, bad = combine(names, [*current, *(records or [])])
                 result = await execute(names, current_rows, bad, mode, offset, page_size, year,
-                                       meeting_type, cutoff_at, judgments, batch_id, policy, read_rules)
+                                       meeting_type, cutoff_at, judgments, batch_id, policy, read_rules, rule_pages)
                 if not isinstance(result, MeetingText):
                     return result, 0
                 payload = json.loads(result)
@@ -179,7 +180,7 @@ def register_tools(mcp):
                         and all(current_rows[name]["status"] in {"done", "reported"} for name in submitted)):
                     finished_view = result.widget_meta["opm/agenda"]
                     result = await execute(names, current_rows, bad, "analyze", action["offset"], 1, year,
-                                           meeting_type, cutoff_at, None, batch_id, policy, read_rules)
+                                           meeting_type, cutoff_at, None, batch_id, policy, read_rules, rule_pages)
                     if not isinstance(result, MeetingText):
                         return result, 0
                     result.widget_meta["opm/agenda"]["reports"].update(finished_view["reports"])
@@ -232,7 +233,7 @@ def register_tools(mcp):
                              meeting_type, cutoff_at, judgments, batch_id, policy, read_rules)
 
     async def execute(names, rows, invalid, mode, offset, page_size, year,
-                      meeting_type, cutoff_at, judgments, batch_id, policy, read_rules):
+                      meeting_type, cutoff_at, judgments, batch_id, policy, read_rules, rule_pages=None):
         from open_proxy_mcp.services.voting_batch import access
         page = []
         publications = {}
@@ -293,7 +294,7 @@ def register_tools(mcp):
                     if mode == "analyze" or (mode == "prepare" and len(names) <= 3):
                         try:
                             if not prefetched:
-                                material = await analysis_material(mcp, row, rule_catalog)
+                                material = await analysis_material(mcp, row, rule_catalog, rule_pages)
                             item["analysis_material"] = material
                             if row.get("analysis_case") and material.get("case_id"):
                                 item["portfolio_record"] = record(row)
