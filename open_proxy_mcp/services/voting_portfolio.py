@@ -171,7 +171,9 @@ async def analysis_material(mcp, row, rule_catalog):
     rules = getattr(mcp, "_portfolio_proxy_advice_rules", None)
     if not (start and read and rules):
         return {"error": "의결권 분석 확장이 설치되지 않았습니다."}
-    case = json.loads(await start(company=row["canonical"], notice_rcept_no=row["receipt"], cutoff_at=row["cutoff_at"]))
+    policy = row.get("analysis_policy") or {}
+    options = {"stance": policy["stance"]} if policy.get("stance") else {}
+    case = json.loads(await start(company=row["canonical"], notice_rcept_no=row["receipt"], cutoff_at=row["cutoff_at"], **options))
     if case.get("status") == "start_in_progress":
         return {key: case[key] for key in ("status", "elapsed_s", "next") if key in case}
     if _gateway_unavailable(case):
@@ -183,6 +185,13 @@ async def analysis_material(mcp, row, rule_catalog):
         return {"error": case.get("error") or "표결 단위를 확인할 수 없습니다."}
     material = {key: value for key, value in case.items() if value and key not in {
         "next", "rules", "timings_s", "notices", "schema", "human_reviewed", "votes_submitted", "portfolio_case"}}
+    if policy:
+        material["analysis_policy"] = policy
+        for key, value in policy.items():
+            choice = (material.get("settings") or {}).get(key)
+            if isinstance(choice, dict):
+                label = next((o["name"] for o in choice.get("options", []) if o["value"] == value), value)
+                choice.update(value=value, name=label, defaulted=False)
     reads = [b.get("source", {}).get("read") or {} for b in ballots]
     headings = list(dict.fromkeys(r["find"] for r in reads
                                   if r.get("rcept_no") == row["receipt"] and isinstance(r.get("find"), str)))
@@ -216,7 +225,7 @@ async def analysis_material(mcp, row, rule_catalog):
         page += 1
     basis = _case_map(case, row)
     if basis:
-        row["analysis_case"] = basis
+        row["analysis_case"] = {**basis, "stance": options.get("stance") or "active"}
     return material
 
 
@@ -231,7 +240,9 @@ async def finish_company(mcp, row, request):
         return {**row, "status": "unavailable", "reason": "판단문과 소집공고의 접수번호가 다릅니다."}, None
     company, receipt, cutoff = row["canonical"], row["receipt"], row["cutoff_at"]
     options = request.get("settings") or {}
-    basis = row.get("analysis_case") if not options.get("stance") else None
+    basis = row.get("analysis_case")
+    if basis and (basis.get("stance") or "active") != (options.get("stance") or "active"):
+        basis = None
     reused = bool(basis)
     if not basis:
         st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))

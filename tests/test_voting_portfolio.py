@@ -325,7 +325,7 @@ def test_finish_processes_submitted_issuers_independently_of_lookup_page(monkeyp
             assert initial["follow_batch"] == batch
             unchanged = await server.call(batch_id=batch, mode="compare", known_progress=initial["progress_key"])
             assert unchanged.widget_meta["opm/agenda"] == {"kind": "portfolio_unchanged"}
-            last = await submit([names[-1]])
+            last = await submit([names[-1]], continue_analysis=False)
             refreshed = await server.call(batch_id=batch, mode="compare", known_progress=initial["progress_key"])
             updated = refreshed.widget_meta["opm/agenda"]
             assert updated["companies"][-1]["status"] == "done" and updated["progress_key"] != initial["progress_key"]
@@ -334,7 +334,7 @@ def test_finish_processes_submitted_issuers_independently_of_lookup_page(monkeyp
             async def evidence(mcp, row, rules):
                 return {"case_id": row["canonical"], "ballots_draft": [{"ballot_unit_id": "1"}]}
             monkeypatch.setattr(portfolio, "analysis_material", evidence)
-            advanced = await submit([names[0]], continue_analysis=True)
+            advanced = await submit([names[0]])
             assert advanced["companies"][0]["status"] == "done"
             assert advanced["page"][0]["analysis_material"]["case_id"] == names[1]
             assert advanced["next_action"]["mode"] == "finish" and advanced["next_action"]["continue_analysis"]
@@ -347,3 +347,101 @@ def test_finish_processes_submitted_issuers_independently_of_lookup_page(monkeyp
         finally:
             _ctx_opendart_key.reset(token)
     asyncio.run(run())
+
+
+def test_bulk_policy_and_meeting_survive_resume_and_protect_completions(monkeypatch):
+    from open_proxy_mcp.services.voting_batch import access
+    from open_proxy_mcp.tools import proxy_advice_portfolio as portfolio
+
+    server = SimpleNamespace()
+    def register(fn):
+        server.call = fn
+        return fn
+    server.tool = lambda **kw: register
+    portfolio.register_tools(server)
+    seen = []
+    policy = {"stance": "neutral", "firmness": "cautious"}
+
+    async def prepare(name, year, meeting_type, cutoff, receipt):
+        seen.append((name, year, meeting_type))
+        return {"company": name, "canonical": name, "status": "ready", "receipt": "20260720000069",
+                "meeting": "2026-08-13", "cutoff_at": "2026-08-12T17:00:00+09:00", "groups": []}
+
+    async def start(**args):
+        assert args["stance"] == "neutral"
+        return json.dumps({"company": args["company"], "notice_rcept_no": args["notice_rcept_no"],
+                           "cutoff_at": args["cutoff_at"], "case_id": args["company"],
+                           "ballots_draft": [{"ballot_unit_id": "1"}]})
+
+    async def rules(**args):
+        return "{}"
+
+    async def finish(**args):
+        assert args["settings"] == policy
+        return json.dumps({"problem_count": 0, "ballots": [{"ballot_unit_id": "1", "final_decision": "FOR"}]})
+
+    monkeypatch.setattr(portfolio, "prepare_company", prepare)
+    server._portfolio_proxy_advice_start = start
+    server._portfolio_proxy_advice_read = server._portfolio_proxy_advice_rules = rules
+    server._portfolio_proxy_advice_finish = finish
+
+    async def run():
+        names = ["가", "나", "다", "라"]
+        args = dict(companies=names, year=2026, meeting_type="extraordinary", stance="중립", firmness="신중")
+        first = json.loads(await server.call(**args))
+        batch = first["batch_id"]
+        assert first["page"][0]["analysis_material"]["analysis_policy"] == policy
+        judged = [{"company": "가", "ballots": [{"ballot_unit_id": "1", "decision": "FOR"}]}]
+        result = await server.call(batch_id=batch, judgments=judged)
+        assert result.widget_meta["opm/agenda"]["analysis_policy"] == policy
+        assert result.widget_meta["opm/agenda"]["companies"][0]["settings"] == policy
+        assert seen == [("가", 2026, "extraordinary"), ("나", 2026, "extraordinary")]
+        resume = json.loads(await server.call(**args))
+        assert resume["batch_id"] == batch and resume["page"][0]["company"] == "나"
+        assert "설정" in await server.call(batch_id=batch, judgments=judged, stance="보수적")
+        assert "조회 조건" in await server.call(batch_id=batch, year=2023)
+        different = json.loads(await server.call(**{**args, "firmness": "균형"}))
+        assert different["batch_id"] != batch and different["page"][0]["company"] == "가"
+        imported = record({"company": "다", "status": "reported", "groups": [], "settings": {"stance": "active"}})
+        assert "설정" in await server.call(batch_id=batch, mode="compare", records=[imported])
+        assert len(access(batch, [])[2]) == 2
+
+    key = _ctx_opendart_key.set("bulk-policy-fixture")
+    try:
+        asyncio.run(run())
+    finally:
+        _ctx_opendart_key.reset(key)
+
+
+def test_rule_acknowledgement_is_bound_to_batch_and_exact_version():
+    from open_proxy_mcp.services.voting_batch import access, rule_checkpoint
+    token = _ctx_opendart_key.set("rule-acknowledgement-test")
+    try:
+        first, _, _ = access("new", ["가", "나"])
+        second, _, _ = access("new", ["가", "나"])
+        seen, ticket = rule_checkpoint(first, "", ["previous-version"])
+        assert not seen
+        seen, _ = rule_checkpoint(first, ticket, ["next-version"])
+        assert seen == {"previous-version"}
+        assert not rule_checkpoint(second, ticket, ["previous-version"])[0]
+        assert not rule_checkpoint(first, "", ["previous-version"])[0]
+    finally:
+        _ctx_opendart_key.reset(token)
+
+
+def test_parallel_widgets_claim_an_issuer_only_once():
+    from open_proxy_mcp.services.voting_batch import access, claim_widget_company
+    key = _ctx_opendart_key.set("widget-claim-test")
+    try:
+        batch, _, _ = access("new", ["A", "B"])
+        assert claim_widget_company(batch) == {"offset": 0, "company": "A"}
+        assert claim_widget_company(batch) is None
+        access(batch, [], [record({"status": "done", "company": "A", "groups": []})])
+        other = _ctx_opendart_key.set("different-widget-owner")
+        try:
+            assert claim_widget_company(batch) is None
+        finally:
+            _ctx_opendart_key.reset(other)
+        assert claim_widget_company(batch) == {"offset": 1, "company": "B"}
+    finally:
+        _ctx_opendart_key.reset(key)
