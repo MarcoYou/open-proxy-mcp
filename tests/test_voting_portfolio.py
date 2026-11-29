@@ -607,3 +607,27 @@ def test_widget_waits_for_the_original_work_before_requesting_a_new_turn(monkeyp
         assert voting_jobs.widget_job("quota-job") == (None, False)
 
     asyncio.run(scenario())
+
+
+def test_quota_deadline_only_appears_while_waiting(monkeypatch):
+    from open_proxy_mcp.services import voting_jobs
+    from open_proxy_mcp.tools._meeting_views import MeetingText
+
+    async def scenario():
+        reply = MeetingText("공시 대기", "opm/agenda", {})
+        reply.quota_wait = True
+        calls = []
+
+        async def run():
+            calls.append(True)
+            return (reply, .03) if len(calls) == 1 else ("자료 준비", 0)
+
+        monkeypatch.setattr(voting_jobs, "_WAIT", .001)
+        handle, _, _ = await voting_jobs.page_result("quota-status", "sample", run)
+        assert voting_jobs.quota_retry_at("quota-status") > 0
+        assert voting_jobs.quota_retry_at("other") == 0
+        _, result, _ = await voting_jobs.page_result("quota-status", resume=handle)
+        assert result == "자료 준비"
+        assert voting_jobs.quota_retry_at("quota-status") == 0
+
+    asyncio.run(scenario())

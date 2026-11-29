@@ -19,9 +19,10 @@ def summary(row):
             "issue_category": issue_category(row), "counts": dict(counts)}
 
 
-def progress_key(rows):
-    return "".join("3" if r["status"] == "done" else "2" if r["status"] == "reported"
+def progress_key(rows, retry_at=0):
+    states = "".join("3" if r["status"] == "done" else "2" if r["status"] == "reported"
                    else "1" if r.get("receipt") else "0" for r in rows.values())
+    return f"{states}|{retry_at}" if retry_at else states
 
 
 STANCE_NAMES = {"보수적": "conservative", "보수": "conservative", "중립": "neutral", "적극": "active", "적극적": "active"}
@@ -138,7 +139,8 @@ def register_tools(mcp):
         if policy and any(row["status"] in {"done", "reported"} and
                           any((row.get("settings") or {}).get(k) != v for k, v in policy.items()) for row in rows.values()):
             return "완료 보고서의 판단 설정이 일괄 분석 설정과 다릅니다."
-        if mode == "compare" and batch_id and known_progress and known_progress == progress_key(rows):
+        from open_proxy_mcp.services.voting_jobs import quota_retry_at
+        if mode == "compare" and batch_id and known_progress and known_progress == progress_key(rows, quota_retry_at(batch_id)):
             return MeetingText("진행 상태가 같습니다.", "opm/agenda", {"kind": "portfolio_unchanged"})
         unfinished = [i for i, name in enumerate(names) if rows[name]["status"] not in {"done", "reported"}]
         if offset == -1:
@@ -176,6 +178,7 @@ def register_tools(mcp):
                         return result, 0
                     result.widget_meta["opm/agenda"]["reports"].update(finished_view["reports"])
                     payload = json.loads(result)
+                result.quota_wait = bool(payload.get("retry_after_seconds"))
                 delay = payload.get("retry_after_seconds") or (25 if payload.get("pending_filings") else 0)
                 if not delay and transient_retries < 3 and any(
                     p.get("retryable") or (p.get("analysis_material") or {}).get("retryable") for p in payload["page"]
@@ -307,7 +310,11 @@ def register_tools(mcp):
             row["issue_category"] = issue_category(row)
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
         if batch_id and any(r["status"] not in {"done", "reported"} for r in rows.values()):
-            view["progress_key"] = progress_key(rows)
+            from open_proxy_mcp.services.voting_jobs import quota_retry_at
+            retry_at = quota_retry_at(batch_id)
+            if retry_at:
+                view["quota_retry_at"] = retry_at
+            view["progress_key"] = progress_key(rows, retry_at)
             view["follow_batch"] = batch_id
             if mode == "analyze" and len(names) > 3:
                 view["analysis_requested"] = True
