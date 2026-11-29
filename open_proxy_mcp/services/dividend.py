@@ -214,13 +214,13 @@ def _in_window(date_value: str, start_ymd: str, end_ymd: str) -> bool:
     return bool(digits) and start_ymd <= digits <= end_ymd
 
 
-async def _decision_details(filings: list[dict[str, Any]], failed: list[str] | None = None) -> list[dict[str, Any]]:
+async def _decision_details(filings: list[dict[str, Any]], failed: list[str] | None = None, *, client=None) -> list[dict[str, Any]]:
     """배당 결정 공시 본문 파싱. 병렬 조회 (260607 — 순차 N건 → max 1건 시간).
 
     문서 순서를 보존하기 위해 gather 결과를 입력 순서대로 조립한다.
     본문을 읽지 못한 건은 `failed` 에 안내문을 담는다 — 판정·문구는 `_dart_read_note` 하나(첨부정정 제목의 014·404 만 「없음」).
     """
-    client = get_dart_client()
+    client = client or get_dart_client()
 
     async def _fetch(item: dict[str, Any]) -> dict[str, Any] | None:
         title = item.get("report_nm") or ""

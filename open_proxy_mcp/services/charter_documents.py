@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from bs4 import BeautifulSoup
 
 from open_proxy_mcp.dart.as_of import get_as_of, note_strict_exclusion, publication_day
-from open_proxy_mcp.dart.client import _BLOCK_PAGE_MARKERS, _check_web_response, _require_strict_receipt
+from open_proxy_mcp.dart.client import dart_halts_batch, _BLOCK_PAGE_MARKERS, _check_web_response, _require_strict_receipt
 
 BASE = 'https://dart.fss.or.kr'
 MAX_ATTACHMENTS = 50
@@ -118,13 +118,13 @@ def _family(soup: BeautifulSoup) -> list[str]:
     return sorted(members)
 
 
-def _listing(raw: bytes, rc: str, cutoff: str) -> tuple[list[dict], bool]:
+def _listing(raw: bytes, rc: str, cutoff: str, *, filing_only: bool = False) -> tuple[list[dict], bool]:
     """A corrected filing lists attachments under the receipt that filed them."""
     soup = BeautifulSoup(raw, 'html.parser')
     options = soup.select('#att option')
     # An attachment-only correction has no body, so its own receipt is absent
     # from the family it belongs to; this page was fetched for that receipt.
-    allowed = {rc, *_family(soup)}
+    allowed = {rc} if filing_only else {rc, *_family(soup)}
     entries = []
     for option in options[:MAX_ATTACHMENTS + 1]:
         params = parse_qs(option.get('value', ''), strict_parsing=False)
@@ -135,7 +135,7 @@ def _listing(raw: bytes, rc: str, cutoff: str) -> tuple[list[dict], bool]:
         if len(dcm) != 1 or not re.fullmatch(r'\d{1,20}', dcm[0]):
             continue
         title = option.get_text(' ', strip=True)
-        if '정관' not in re.sub(r'\s+', '', title) and 'articles of' not in title.lower():
+        if not filing_only and '정관' not in re.sub(r'\s+', '', title) and 'articles of' not in title.lower():
             continue
         match = re.match(r'\s*(\d{4})[.-](\d{2})[.-](\d{2})(?:\s|$)', title)
         published = publication_day(''.join(match.groups())) if match else None
@@ -147,7 +147,8 @@ def _listing(raw: bytes, rc: str, cutoff: str) -> tuple[list[dict], bool]:
                                   reason='after_cutoff' if status == 'after_as_of' else status)
         entries.append({**_identity(owner, dcm[0]), 'title': title, 'published': published,
                         'status': status, 'date_basis': 'dated DART attachment option'})
-    _mark_superseded(entries)
+    if not filing_only:
+        _mark_superseded(entries)
     return entries, len(options) > MAX_ATTACHMENTS + 1
 
 
@@ -174,7 +175,7 @@ def _mark_superseded(entries: list[dict]) -> None:
                 entry['superseded_by'] = {'rcept_no': latest['rcept_no'], 'dcm_no': latest['dcm_no']}
 
 
-async def discover_charter_attachments(client, rcept_no: str, as_of: str) -> dict:
+async def discover_charter_attachments(client, rcept_no: str, as_of: str, *, filing_only: bool = False) -> dict:
     """Inspect one receipt's public attachment list, including excluded candidates."""
     cutoff = _cutoff(rcept_no, as_of)
     result = {**_identity(rcept_no), 'attachments': [], 'complete': False,
@@ -185,16 +186,18 @@ async def discover_charter_attachments(client, rcept_no: str, as_of: str) -> dic
     _require_strict_receipt(rcept_no, 'charter_attachment')
     try:
         raw = await asyncio.wait_for(_fetch(client, '/dsaf001/main.do', {'rcpNo': rcept_no}), 25)
-        entries, truncated = _listing(raw, rcept_no, cutoff)
+        entries, truncated = _listing(raw, rcept_no, cutoff, filing_only=filing_only)
         return {**result, 'status': 'read', 'attachments': entries,
                 'truncated': truncated, 'complete': False,
                 'family_receipts': _family(BeautifulSoup(raw, 'html.parser')),
                 'list_sha256': hashlib.sha256(raw).hexdigest(),
-                'hint': '현재 첨부 목록에서 확인한 후보. 빈 목록은 정관 미공시의 증거가 아니다. '
+                'hint': '이 접수번호에 속하는 첨부 목록.' if filing_only else '현재 첨부 목록에서 확인한 후보. 빈 목록은 정관 미공시의 증거가 아니다. '
                         '정정 공시의 첨부는 그 첨부를 낸 접수번호(rcept_no)로 표시한다. '
                         '기준일(as_of) 시점에 같은 정관이 여러 판이면 공개일(published)이 가장 늦은 판만 available 이고, 옛 판은 superseded 로 목록에 남으며 '
                         'superseded_by({rcept_no, dcm_no} 객체; dividend 의 문자열과 다름)가 대체 판을 가리킨다. 기준일 뒤에 공개된 판은 after_as_of. 옛 판도 읽을 수 있다.'}
-    except Exception:
+    except Exception as exc:
+        if dart_halts_batch(exc):
+            raise
         return {**result, 'status': 'fetch_failed'}
 
 
@@ -212,7 +215,9 @@ async def _xml_attachment(client, rc: str, dcm: str) -> bytes | None:
             if len(matches) != 1 or matches[0].file_size > MAX_DOCUMENT_BYTES:
                 return None
             return archive.read(matches[0])
-    except Exception:
+    except Exception as exc:
+        if dart_halts_batch(exc):
+            raise
         return None
 
 
@@ -310,7 +315,9 @@ async def _read_visual(client, item: dict, originals: list[dict], reader: Visual
                                 for i, p in enumerate(pages)])
         return {**item, 'status': 'read', 'text': '\n\n'.join(filter(None, [item['text'], text])),
                 'needs_visual_reading': False, 'visual_reading': visual}
-    except Exception:
+    except Exception as exc:
+        if dart_halts_batch(exc):
+            raise
         visual['status'] = 'reader_failed'
         return {**item, 'visual_reading': visual}
 
@@ -369,12 +376,12 @@ async def _content_record(client, base: dict, raw: bytes, acquisition: str,
         return item
 
 
-async def _read(client, request: dict, as_of: str, reader: VisualReader | None) -> dict:
+async def _read(client, request: dict, as_of: str, reader: VisualReader | None, *, filing_only: bool = False) -> dict:
     rc, dcm = request['rcept_no'], request['dcm_no']
     cutoff = _cutoff(rc, as_of)
     base = {**_identity(rc, dcm), 'status': 'fetch_failed', 'text': '', 'published': None,
             'document_sha256': None, 'needs_visual_reading': False}
-    discovery = await discover_charter_attachments(client, rc, cutoff)
+    discovery = await discover_charter_attachments(client, rc, cutoff, filing_only=filing_only)
     if discovery['status'] != 'read':
         return {**base, 'status': discovery['status']}
     matches = [a for a in discovery['attachments'] if a['dcm_no'] == dcm]
@@ -394,7 +401,7 @@ async def _read(client, request: dict, as_of: str, reader: VisualReader | None) 
     if raw is not None:
         return await _content_record(client, base, raw, 'dart_attachment_xml', reader)
     main = await _fetch(client, '/dsaf001/main.do', {'rcpNo': rc, 'dcmNo': dcm})
-    selected_entries, _ = _listing(main, rc, cutoff)
+    selected_entries, _ = _listing(main, rc, cutoff, filing_only=filing_only)
     selected_matches = [a for a in selected_entries if a['dcm_no'] == dcm]
     if len(selected_matches) != 1:
         return {**base, 'status': 'attachment_identity_unverified'}
@@ -425,7 +432,7 @@ async def _read(client, request: dict, as_of: str, reader: VisualReader | None) 
 
 
 async def read_charter_document(client, request: dict, as_of: str, *,
-                                visual_reader: VisualReader | None = None) -> dict:
+                                visual_reader: VisualReader | None = None, filing_only: bool = False) -> dict:
     """Read a dated attachment, never an arbitrary submitted URL or selected main."""
     allowed = {'type', 'rcept_no', 'dcm_no', 'source_scope', 'focus_terms',
                'candidate_names', 'text_offset', 'text_chars', 'read_options'}
@@ -436,7 +443,18 @@ async def read_charter_document(client, request: dict, as_of: str, *,
         raise ValueError('invalid dart_attachment request')
     _cutoff(request.get('rcept_no'), as_of)
     try:
-        return await asyncio.wait_for(_read(client, request, as_of, visual_reader or _visual_reader), READ_TIMEOUT)
-    except Exception:
+        return await asyncio.wait_for(_read(client, request, as_of, visual_reader or _visual_reader, filing_only=filing_only), READ_TIMEOUT)
+    except Exception as exc:
+        if dart_halts_batch(exc):
+            raise
         return {**_identity(request['rcept_no'], request['dcm_no']), 'status': 'fetch_failed',
                 'text': '', 'published': None, 'document_sha256': None, 'needs_visual_reading': False}
+
+def has_visual_reader() -> bool:
+    return _visual_reader is not None
+
+
+async def read_original_pdf(client, raw: bytes, url: str, source_id: str, title: str) -> dict:
+    """Apply the registered reader to original bytes already bound to a filing."""
+    return await _content_record(client, {"source_id": source_id, "source_url": url, "title": title},
+                                 raw, "kind_attachment_pdf", _visual_reader, source_url=url)

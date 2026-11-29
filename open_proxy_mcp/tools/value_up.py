@@ -219,6 +219,64 @@ def _render(payload: dict[str, Any], scope: str) -> str:
     return "\n".join(lines)
 
 
+def _tracker_text(payload):
+    data = payload["data"]
+    lines = [f"# {payload['subject']} 밸류업 이행 추적", f"{data['start_date']} ~ {data['end_date']}"]
+    lines.extend(payload.get("warnings", []))
+    funding = data.get("funding", {})
+    for policy in funding.get("policies", []):
+        values = []
+        for key, label in (("target", "재원"), ("executed", "집행 확인"), ("approved", "결의 확인"), ("remaining","결의 반영 후 잔여")):
+            amount = policy[key]
+            values.append(f"{label} {amount:,}원" if amount is not None else f"{label} 미확인")
+        years = policy["years"]
+        period = (str(years[0]) if len(years) == 1 else f"{years[0]}–{years[-1]}") if years else "기간 미확인"
+        if policy["estimate"]:
+            dates = sorted({row["as_of"] for row in policy["inputs"] if row.get("estimate")})
+            values.append("컨센서스 추정 · " + ", ".join(dates))
+        lines.append(f"- {period} {policy['component']} · "+ " / ".join(values)+f" · [{policy['threshold']}]({policy['source']})")
+        if policy["reason"]:
+            lines.append(policy["reason"])
+        for annual in policy.get("progress", {}).get("annual", []):
+            for key in ("disclosed", "modeled"):
+                benchmark = annual[key]
+                if benchmark is None:
+                    continue
+                label = {"annual_amount": "회사 연간 목표", "annual_formula": "회사 연간 산식",
+                         "policy_formula": "누적 산식의 연도 환산", "equal_pace": "총재원 균등 배분",
+                         "balance_pace": "연간 목표 차감 후 균등 배분"}[benchmark["basis"]]
+                paid, committed = benchmark["executed_pct"], benchmark["committed_pct"]
+                rates = f"집행 {paid:g}% · 결의 포함 {committed:g}%" if paid is not None else "달성률 산정 보류"
+                lines.append(f"  - FY{annual['year']} · [{label}]({benchmark['source']}) "
+                             f"{benchmark['amount']:,}원 · {rates}")
+    for pair in funding.get("distribution",{}).get("historic_pairs",[]):
+        lines.append(f"- 회사 공시 과거 배분 · [{pair['quote']}]({pair['source']})")
+    category = None
+    for item in data.get("metrics", []):
+        if item.get("category") != category:
+            category = item["category"]
+            lines.append(f"\n**{category}**")
+        lines.append(f"- {item['metric']} · {item['status']}")
+    if not data["events"]:
+        lines.append("조회 범위에서 연결된 공시를 확인하지 못했습니다.")
+    for event in data["events"]:
+        lines.append(f"\n**{event['date']} · {event['stage']}** [{event['title']}]({event['url']})")
+        lines.extend(event["schedule"])
+        for row in event["observations"]:
+            page = f" · {row['page']}쪽" if row["page"] else ""
+            label = f"{row['period']} {row['metric']} {row['role']} {row['value']}".strip()
+            lines.append(f"- {label} · [{row['quote']}{page}]({row['source']})")
+        for note in event.get("qualitative", []):
+            page = f" · {note['page']}쪽" if note["page"] else ""
+            lines.append(f"- 정성 항목 · [{note['quote']}{page}]({note['source']})")
+        for row in event["corrections"]:
+            lines.append(f"- {row['item']} · 정정 전 {row['before']} → 정정 후 {row['after']}")
+        for item in event["attachments"]:
+            lines.append(f"- [{item['title']}]({item['url']}) · {item['status']}")
+        lines.extend(event["notes"])
+    return "\n".join(lines)
+
+
 def register_tools(mcp):
 
     @mcp.tool()
@@ -233,7 +291,7 @@ def register_tools(mcp):
         """desc: 기업가치제고계획(밸류업) 공시 + commitment 문장. 주주환원 **정책·미래 약속**. 자사주 소각 이행 교차참조 포함.
         when: 밸류업 계획, ROE/PBR/배당성향 목표, 자사주 소각 계획 등 미래 약속. 실제 배당은 `dividend_disclosure`, 자사주 사실은 `treasury_share`.
         rule: DART I 밸류업 키워드 → 없으면 KIND 0184 fallback. 공시 카테고리: plan/progress/meta_amendment(고배당기업 재공시). 최신이 meta_amendment면 실계획 본문을 latest_plan으로 별도. summary/commitments에 24개월 자사주 이벤트 treasury_cross_ref 포함.
-        scope: `summary` / `plan` 원문 발췌 / `commitments` 핵심 약속 + **수치 목표↔실적 대조표** + 이행 교차참조 / `timeline` 공시 이력
+        scope: `summary` / `plan` 원문 발췌 / `commitments` 핵심 약속 + **수치 목표↔실적 대조표** + 이행 교차참조 / `timeline` 공시 이력 / `tracker` 밸류업 이행 추적 앱. 공시별 목표·실적, 예고·주기 변경, 보완 공정공시와 첨부 원문. 회사 공시 재원 산식·연간 컨센서스, 배당/자사주 집행·결의·잔여, 과거 배분 이력. 이행 추적 요청에는 tracker를 사용한다.
         commitments: 「목표 대비 어디까지 왔나」는 여기서 본다. `numeric_targets` 는 회사 원문에서 뽑은
           수치 목표(`target_text` = 원문 조각)에 최신 실적을 붙인 것이다. 실적값은 이 도구가 새로
           계산하지 않고 `financial_metrics`(재무비율) · `price_multiple_data`(PER/PBR·배당수익률)가
@@ -245,6 +303,8 @@ def register_tools(mcp):
           `highlights`(원문 문장)에 그대로 있으니 표만 보고 결론내지 마라.
         ref: dividend_disclosure, treasury_share, ownership_structure, financial_metrics, price_multiple_data, company, evidence
         """
+        if scope == "summary" and format in {"app", "chart"}:
+            scope = "tracker"
         payload = await build_value_up_payload(
             company,
             scope=scope,
@@ -256,6 +316,10 @@ def register_tools(mcp):
             return as_pretty_json(payload)
         if payload.get("status") == "ambiguous":
             return _render_ambiguous(payload)
-        if payload.get("status") == "error":
+        if payload.get("status") == "error" and "events" not in payload.get("data", {}):
             return _render_error(payload)
+        if scope == "tracker":
+            from ._meeting_views import MeetingText
+
+            return MeetingText(_tracker_text(payload), "opm/value-up", payload)
         return _render(payload, scope)

@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>밸류업 이행 추적</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafaf6;--ink:#202b29;--muted:#546660;--rule:#c7d2cb;--accent:#165e4d;--panel:#eaf0e9;--warn:#814807}
+@media(prefers-color-scheme:dark){:root{--bg:#17201e;--ink:#edf4ef;--muted:#b1c4bc;--rule:#45584f;--accent:#9ae4c5;--panel:#20352e;--warn:#ffc87a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Apple SD Gothic Neo",system-ui,sans-serif}
+main{padding:clamp(14px,4vw,30px);max-width:960px;margin:auto}header{border-top:4px solid var(--accent);padding-top:16px}h1{font-size:clamp(22px,4vw,30px);margin:0;letter-spacing:-.045em}h2{font-size:18px;margin:22px 0 8px}p{margin:4px 0 12px}.muted,small,time{color:var(--muted)}.warn{color:var(--warn)}
+label{font-weight:650}select{display:block;margin:5px 0 14px;padding:6px 10px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:5px}
+a{color:var(--accent);text-underline-offset:3px}details{border-top:1px solid var(--rule);padding:10px 0}summary{cursor:pointer}summary strong{margin:0 8px}
+ul{padding-left:1.2em;margin:6px 0}li{margin:3px 0}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin:8px 0 14px}.pair article{background:var(--panel);border-radius:6px;padding:12px}.pair strong{display:block;font-size:21px;color:var(--accent)}.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+th,td{vertical-align:top;border-bottom:1px solid var(--rule);padding:7px 8px}th{background:var(--panel);white-space:nowrap}td:first-child{white-space:nowrap}button{font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.deadline-chart{margin:12px 0 18px;padding:clamp(12px,3vw,22px);border:1px solid var(--rule);border-radius:8px}
+.deadline-chart figcaption{font-size:17px;font-weight:700;margin-bottom:14px}.deadline-chart figcaption small{font-size:13px;font-weight:500}
+.chart-scroll{overflow-x:auto;padding:4px 2px 0}.plot-frame{display:grid;grid-template-columns:4.25em minmax(0,1fr);position:relative;font-variant-numeric:tabular-nums}
+.y-scale,.columns{height:172px;position:relative;margin-top:18px}.y-scale{font-size:12px;color:var(--muted)}
+.y-tick{position:absolute;right:9px;transform:translateY(50%);white-space:nowrap}.gridline{position:absolute;left:0;right:0;border-top:1px solid var(--rule);pointer-events:none}.gridline.zero{border-color:var(--muted)}
+.columns,.periods{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr))}.column{position:relative;text-align:center}.column .mark{position:absolute;left:50%;transform:translateX(-50%);width:clamp(24px,46%,66px);min-height:2px;background:var(--accent);border-radius:3px 3px 0 0}
+.column.target .mark{border:2px dashed var(--warn);background:var(--bg)}.column .mark.band{border:2px solid var(--warn);background:repeating-linear-gradient(135deg,var(--bg) 0 4px,var(--rule) 4px 7px)}
+.point-value{position:absolute;left:0;width:100%;line-height:1.15;font-weight:700;font-size:14px;white-space:nowrap;padding-bottom:5px}.target .point-value{color:var(--warn)}
+.periods{grid-column:2;text-align:center;font-size:13px}.periods>div{padding:7px 3px}.periods strong,.periods small{display:block}.periods small{font-size:11px}
+.fund-chart{margin:10px 0;padding:16px 20px;border:1px solid var(--rule);border-radius:8px}.fund-chart figcaption{font-size:18px;font-weight:700}.fund-bars{display:flex;justify-content:space-evenly;gap:8px;margin:18px 0 8px}.fund-col{display:grid;flex:1;grid-template-rows:auto 114px auto;gap:4px;text-align:center;font-size:13px}.fund-col strong{font-variant-numeric:tabular-nums}.fund-rail{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--rule)}.fund-bar{width:52%;max-width:65px}.pool{border:2px dashed var(--muted);background:var(--panel)}.paid{background:#21735d}.voted{background:repeating-linear-gradient(135deg,#72ae98 0 5px,#42836d 5px 7px)}.left{background:var(--rule)}@media(prefers-color-scheme:dark){.paid{background:#57ab90}.voted{background:repeating-linear-gradient(135deg,#a1d8c3 0 5px,#79b69f 5px 7px)}}.refresh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.refresh button{color:var(--accent);border:1px solid var(--rule);border-radius:5px;background:var(--bg);padding:4px 8px}
+.fund-toggle{display:inline-flex;padding:3px;border:1px solid var(--rule);border-radius:8px;gap:3px}.fund-toggle button{color:var(--ink);background:transparent;border:0;border-radius:5px;padding:5px 12px;cursor:pointer}.fund-toggle button[aria-pressed=true]{background:var(--accent);color:var(--bg)}.fund-chart h3{margin:0 0 10px;font-size:17px}.flow-scroll{overflow-x:auto;margin:14px 0 8px}.flow-plot{display:grid;grid-template-columns:repeat(var(--cols),minmax(76px,1fr));font-variant-numeric:tabular-nums;text-align:center}.flow-col{display:grid;grid-template-rows:auto 120px auto;gap:5px;font-size:13px}.flow-rail{position:relative}.flow-mark{position:absolute;left:22%;width:56%;min-height:1px}.flow-zero,.flow-guide{position:absolute;left:0;right:0;border-top:1px solid var(--rule)}.flow-guide{left:78%;right:-22%;border-top:1px dashed var(--muted);z-index:1}
+.period-coverage{font-size:12px;color:var(--muted);margin:0 0 7px}.period-view{padding:clamp(10px,3vw,20px)}.period-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:6px 12px;margin:0 0 13px}.period-controls label,.period-view>label{font-size:12px;color:var(--muted)}.period-view select{font-size:14px;margin:3px 0;padding:5px 7px;color:var(--ink);max-width:100%}.period-controls select{width:100%}
+.period-chart{margin:0 0 12px}.period-chart figcaption small{font-weight:500}.period-legend{display:flex;gap:14px;color:var(--muted);font-size:12px;margin:5px 0 12px}.period-legend span{display:inline-flex;align-items:center;gap:5px}.period-legend i{height:10px;width:10px;border-radius:2px}.period-legend .goal-key{height:0;width:13px;border-top:1px dashed var(--muted);border-radius:0}.return-plot{grid-template-columns:2.9em minmax(0,1fr);font-size:13px}.return-plot .columns,.return-plot .y-scale{height:154px;margin-top:20px}.return-plot .periods>div{padding:7px 1px}.return-plot .periods small{font-size:10px}.period-pair{display:flex;justify-content:center;align-items:stretch;gap:1px;position:relative}.period-slot{position:relative;width:44%;max-width:52px}.return-bar{display:block;width:55%;min-height:1px;position:absolute;bottom:0;left:22.5%;border-radius:2px 2px 0 0}.return-label{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;line-height:1.3;padding-bottom:3px;font-weight:650}.missing-point{position:absolute;bottom:6px;font-size:12px;color:var(--muted)}.target-line{position:absolute;left:0;right:0;border-top:1px dashed var(--muted)}.period-view p{font-size:13px}.period-view details{margin-top:12px}.period-view .table td{font-variant-numeric:tabular-nums}
+</style>
+<main id="app" aria-live="polite"><p>공시 자료를 기다리는 중입니다.</p></main>
+<script>
+"use strict";
+const app=document.getElementById("app");
+const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node};
+function link(label,url){
+  try{const u=new URL(url);if(u.protocol==="https:" && ["dart.fss.or.kr","kind.krx.co.kr"].includes(u.hostname) && !u.username && !u.password){
+    const a=el("a",label);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";
+    a.onclick=e=>{if(window.openai?.openExternal){e.preventDefault();window.openai.openExternal({href:a.href})}else if(bridgeLinks){e.preventDefault();post({id:++requestId,method:"ui/open-link",params:{url:a.href}})}};
+    return a;}}catch{}
+  return el("span",label);
+}
+function list(parent,items,cls){if(!items?.length)return;const ul=el("ul",null,cls);for(const text of items)ul.append(el("li",text));parent.append(ul)}
+// Preserve the precision of the filing. A year label does not imply a particular day.
+function periodLabel(period){
+  return (period||"").trim().replace(/분기\s*말/g,"분기 말").replace(/^FY\s*(\d{2})(?!\d)/i,"FY20$1").replace(/['’](\d{2})/g,"20$1").replace(/([~∼～–-])\s*(\d{2})(?=년)/g,(_,sep,y)=>sep+"20"+y);
+}
+function periodOrder(period){
+  const year=period.match(/^(?:FY\s*)?(20\d{2})/);
+  if(!year)return Infinity;
+  const month=period.match(/(?:년\s*|^\d{4}[-./])(\d{1,2})(?:월|[-./]|$)/);
+  const day=period.match(/(?:월\s*|^\d{4}[-./]\d{1,2}[-./])(\d{1,2})(?:일|까지|$)/);
+  const quarter=period.match(/([1-4])분기/);
+  const part=month?Number(month[1]):quarter?Number(quarter[1])*3:period.includes("상반기")?6:12;
+  return Number(year[1])*10000+part*100+(day?Number(day[1]):31);
+}
+const factors={"천":1e3,"만":1e4,"억":1e8,"조":1e12};
+function magnitude(value){
+  const number="[+−-]?\\d[\\d,]*(?:\\.\\d+)?";
+  const unit="%p|%|배|[조억만천]?원|[만천]?주|tCO[₂2]e|MWh|GWh|톤|건|명|회|개";
+  const pattern=new RegExp("^\\s*(?:최소|최대|약)?\\s*("+number+")\\s*("+unit+")?(?:\\s*[~∼～–]\\s*("+number+")\\s*("+unit+"))?\\s*(?:이상|이하|초과|미만|수준|내외)?\\s*$","i");
+  const match=pattern.exec(value);
+  if(!match||!(match[2]||match[4]))return null;
+  function convert(n,u){
+    const scale=factors[u[0]]||1;
+    return {n:Number(n.replaceAll(",","").replace("−","-"))*scale,unit:scale===1?u.replace("₂","2"):u.slice(1)};
+  }
+  const low=convert(match[1],match[2]||match[4]),high=match[3]?convert(match[3],match[4]):low;
+  if(low.unit!==high.unit||!Number.isFinite(low.n)||!Number.isFinite(high.n)||low.n>high.n)return null;
+  return {low:low.n,high:high.n,unit:low.unit};
+}
+function horizon(row,period){
+  const stated=row.basis||"";
+  const years=period.match(/20\d{2}/g);
+  const span=years?.length===2?Number(years[1])-Number(years[0])+1:0;
+  const parts=[stated];
+  if(/FY|사업연도/.test(period))parts.push("사업연도");
+  if(span>1)parts.push(span+"개년");
+  if(/분기/.test(period))parts.push("분기");
+  else if(/반기/.test(period))parts.push("반기");
+  if(!stated.includes("평균")&&period.includes("평균"))parts.push("평균");
+  if(!stated.includes("누적")&&period.includes("누적"))parts.push("누적");
+  return parts.filter(Boolean).join(" · ");
+}
+function deadlineCharts(rows){
+  const groups=new Map(),timedMetrics=new Set();
+  for(const row of rows){
+    if(!["목표","공시 실적"].includes(row.role))continue;
+    const period=periodLabel(row.period);
+    if(!/^(?:(?:FY\s*)?20\d{2}|(?:향후|앞으로)\s*\d|내년|올해|금년)/.test(period))continue;
+    const value=magnitude(row.value);
+    if(!value)continue;
+    if(row.role==="목표")timedMetrics.add(row.metric);
+    const basis=horizon(row,period);
+    const key=JSON.stringify([row.metric,value.unit,basis]);
+    if(!groups.has(key))groups.set(key,{metric:row.metric,unit:value.unit,basis,points:[]});
+    groups.get(key).points.push({...row,...value,period});
+  }
+  return [...groups.values()].filter(group=>timedMetrics.has(group.metric) || new Set(group.points.map(p=>p.period)).size>1);
+}
+function drawChart(group, domainMax=0){
+  const {metric,unit,basis,points}=group;
+  const targeted=points.some(p=>p.role==="목표"),actual=points.some(p=>p.role==="공시 실적");
+  const fig=el("figure",null,"deadline-chart");
+  const caption=el("figcaption",metric+" "+(targeted?(actual?"목표와 실적":"목표"):"실적"));
+  if(basis)caption.append(el("small"," · "+basis));
+  fig.append(caption);
+
+  const min=Math.min(0,...points.map(p=>p.low)),max=Math.max(0,domainMax,...points.map(p=>p.high));
+  const rough=((max-min)||1)/4,order=10**Math.floor(Math.log10(rough));
+  const step=([1,2,2.5,5,10].find(n=>n*order>=rough)||10)*order;
+  const firstTick=Math.floor(min/step),lastTick=Math.max(firstTick+1,Math.ceil(max/step));
+  const position=value=>100*(value/step-firstTick)/(lastTick-firstTick);
+  const peak=Math.max(-min,max);
+  const scale=unit==="원" && peak>=1e12?[1e12,"조원"]:unit==="원" && peak>=1e8?[1e8,"억원"]:[1,unit];
+  const fmt=new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2,maximumSignificantDigits:6});
+  caption.append(el("small"," · "+scale[1]));
+  const scroll=el("div",null,"chart-scroll"),frame=el("div",null,"plot-frame");
+  frame.style.setProperty("--count",points.length);
+  frame.style.minWidth=(52+points.length*88)+"px";
+  const axis=el("div",null,"y-scale"),columns=el("div",null,"columns"),periods=el("div",null,"periods");
+  axis.setAttribute("aria-hidden","true");
+  for(let tick=firstTick;tick<=lastTick;tick++){
+    const bottom=100*(tick-firstTick)/(lastTick-firstTick)+"%";
+    const label=el("span",fmt.format(tick*step/scale[0]),"y-tick");
+    const line=el("span",null,"gridline"+(tick===0?" zero":""));
+    label.style.bottom=bottom;line.style.bottom=bottom;axis.append(label);columns.append(line);
+  }
+  const ordered=[...points].sort((a,b)=>periodOrder(a.period)-periodOrder(b.period)||a.date.localeCompare(b.date));
+  for(const p of ordered){
+    const target=p.role==="목표",range=p.low!==p.high;
+    const column=el("div",null,"column"+(target?" target":""));
+    const bottom=position(range?p.low:Math.min(0,p.low)),top=position(range?p.high:Math.max(0,p.high));
+    const bar=el("span",null,"mark"+(range?" band":""));
+    bar.style.bottom=bottom+"%";bar.style.height=(top-bottom)+"%";bar.setAttribute("aria-hidden","true");
+    const compact=scale[0]>1 && !range && /^[+−-]?[\d,]+원$/.test(p.value);
+    const label=link(compact?new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2}).format(p.low/scale[0])+scale[1]:p.value,p.source);
+    label.className="point-value";label.title=p.value+" · "+p.quote+" · "+p.date+" 공시"+(p.page?" · "+p.page+"쪽":"");
+    label.setAttribute("aria-label",p.period+" "+p.role+" "+p.value+" 공시 원문");
+    label.style.bottom=top+"%";
+    column.append(bar,label);columns.append(column);
+    const foot=el("div");foot.append(el("strong",p.period),el("span",target?"목표":"실적"),el("small",p.date+" 공시"));
+    periods.append(foot);
+  }
+  frame.append(axis,columns,periods);scroll.append(frame);fig.append(scroll);
+  return fig;
+}
+function won(n){
+  if(n==null)return "미확인";
+  const scale=Math.abs(n)>=1e12?[1e12,"조원"]:Math.abs(n)>=1e8?[1e8,"억원"]:[1,"원"];
+  return new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2}).format(n/scale[0])+scale[1];
+}
+const fy=ys=>ys?.length?(ys.length===1?"FY"+ys[0]:ys[0]+"–"+ys.at(-1)+"년"):"기간 미확인";
+function flowChart(policy){
+  const flow=policy.progress.waterfall,onlyActivity=flow.basis==="activity_only",partial=flow.basis==="known_inputs";
+  const fig=el("figure",null,"fund-chart");
+  const title=onlyActivity?"공시로 확인한 환원액 누계":fy(policy.years)+" 환원재원 워터폴";
+  fig.append(el("figcaption",title));
+  if(partial){
+    const knownYears=flow.contribution_years.map(y=>"FY"+y).join(" · ");
+    fig.append(el("p",knownYears+" 입력으로 계산한 부분 재원입니다. "+policy.reason,"warn"));
+  }else if(policy.reason)fig.append(el("p",policy.reason,"warn"));
+  const unit=el("small","진한 초록은 집행 완료, 빗금은 집행 증빙을 기다리는 결의입니다.");
+  fig.append(unit);
+  const groups=[],direction=onlyActivity?1:-1;
+  let level=flow.opening??0;
+  if(!onlyActivity)groups.push({name:partial?"확인분 재원":"기간 재원",value:level,end:level,marks:[[0,level,"pool"]]});
+  for(const x of flow.activity){
+    const afterPaid=level+direction*x.executed,afterVote=afterPaid+direction*x.approved;
+    const parts=[[level,afterPaid,"paid"],[afterPaid,afterVote,"voted"]];
+    groups.push({name:fy(x.years),value:direction*(x.executed+x.approved),end:afterVote,marks:parts,delta:true,
+      hint:"집행 "+won(x.executed)+" · 결의 "+won(x.approved)});
+    level=afterVote;
+  }
+  if(flow.activity.length){
+    const balance=onlyActivity?level:flow.closing;
+    groups.push({name:onlyActivity?"확인액 누계":partial?"확인분 차액":balance<0?"기준 초과":"결의 반영 잔여",
+      value:balance,marks:[[0,balance,"left"]]});
+  }
+  if(!groups.length){fig.append(el("p","조회된 금액 근거가 없습니다."));return fig}
+  const values=groups.flatMap(g=>g.marks.flatMap(([a,b])=>[a,b]));
+  const min=Math.min(0,...values),max=Math.max(0,...values),span=max-min||1;
+  const pos=n=>100*(n-min)/span;
+  const scroll=el("div",null,"flow-scroll"),plot=el("div",null,"flow-plot");plot.style.setProperty("--cols",groups.length);
+  groups.forEach((g,i)=>{
+    const col=el("div",null,"flow-col"),rail=el("div",null,"flow-rail");
+    const zero=el("i",null,"flow-zero");zero.style.bottom=pos(0)+"%";rail.append(zero);
+    if(i<groups.length-1){const guide=el("i",null,"flow-guide");guide.style.bottom=pos(g.end)+"%";rail.append(guide)}
+    for(const [a,b,cls] of g.marks){
+      if(a===b)continue;
+      const mark=el("span",null,"flow-mark "+cls);
+      mark.style.bottom=pos(Math.min(a,b))+"%";mark.style.height=(100*Math.abs(b-a)/span)+"%";rail.append(mark);
+    }
+    rail.setAttribute("aria-hidden","true");
+    const value=(g.delta && g.value>0?"+":"")+won(g.value);
+    const label=el("strong",value);label.title=g.hint||value;
+    col.append(label,rail,el("span",g.name));if(g.hint)col.title=g.hint;plot.append(col);
+  });
+  scroll.append(plot);fig.append(scroll);
+  if(!flow.activity.length)fig.append(el("p","집행·결의를 확인할 자료가 없어 잔여액 계산을 보류합니다.","muted"));
+  else if(partial)fig.append(el("p","확인분 차액은 위 부분 재원에서 현재까지 확인한 환원액을 차감한 값입니다.","muted"));
+  if(flow.activity.some(g=>g.years.length>1))fig.append(el("p","회사가 여러 해의 합계로 공시한 실적은 한 막대에 표시했습니다.","muted"));
+  return fig;
+}
+const benchmarkNames={policy_total:"정책기간 전체 재원",annual_amount:"회사 연간 목표",annual_formula:"회사 연간 산식",policy_formula:"누적 산식의 연도 환산",
+  equal_pace:"총재원 균등 배분",balance_pace:"연간 목표 차감 후 균등 배분"};
+// Count closed multi-year totals once. Until their final year, use only individually attributed amounts.
+function cycleBalance(progress,endYear){
+  let executed=0,approved=0;
+  const sources=new Set(),covered=new Set();
+  function add(row){
+    executed+=row.executed;approved+=row.approved;row.sources.forEach(url=>sources.add(url));
+  }
+  for(const group of progress.waterfall.activity){
+    if(group.years.at(-1)>endYear)continue;
+    group.years.forEach(y=>covered.add(y));add(group);
+  }
+  for(const row of progress.annual){
+    if(row.year<=endYear && !covered.has(row.year) && row.executed!=null)add(row);
+  }
+  return {executed,approved,sources:[...sources]};
+}
+function periodRows(policy,options){
+  const progress=policy.progress,years=progress.annual,cycle=options.rollup==="policy";
+  const full={basis:"policy_total",amount:policy.target,estimate:policy.estimate,threshold:policy.threshold,source:policy.source};
+  const basis=y=>options.basis==="modeled"?(y.modeled||y.disclosed):(y.disclosed||y.modeled);
+  if(options.period==="year")return years.map(y=>{
+    const point={...y,label:"FY"+y.year,benchmark:cycle?full:basis(y)};
+    if(cycle && (y.executed!=null||progress.waterfall.activity.some(g=>g.years.at(-1)===y.year)))
+      Object.assign(point,cycleBalance(progress,y.year));
+    return point;
+  });
+  const year=years.find(y=>y.year===options.year);
+  const previous=cycle?cycleBalance(progress,year.year-1):{executed:0,approved:0,sources:[]};
+  let paid=previous.executed,approved=previous.approved;
+  const sources=new Set(previous.sources);
+  return (year?.quarters||[]).map(q=>{
+    const point={...q,year:year.year,label:q.quarter+"분기",benchmark:cycle?full:basis(year)};
+    if(q.executed!=null && (cycle||options.rollup==="ytd")){
+      paid+=q.executed;approved+=q.approved;
+      q.sources.forEach(url=>sources.add(url));
+      Object.assign(point,{executed:paid,approved,sources:[...sources]});
+    }
+    return point;
+  });
+}
+function progressBars(points,unit,caption){
+  const pct=unit==="percent";
+  function value(n,point,field){
+    if(n==null)return null;
+    if(!pct)return n;
+    if(point.quarter==null && point.benchmark?.basis!=="policy_total")return point.benchmark?.[field]??null;
+    return point.benchmark?.amount>0?100*n/point.benchmark.amount:null;
+  }
+  const plotted=points.map(p=>({
+    point:p,values:[value(p.executed,p,"executed_pct"),value(p.executed==null?null:p.executed+p.approved,p,"committed_pct")]
+  }));
+  const values=plotted.flatMap(p=>p.values).filter(n=>n!=null);
+  const peak=Math.max(pct?100:1,...values);
+  const factor=pct?1:peak>=1e12?1e12:peak>=1e8?1e8:1;
+  const symbol=pct?"%":factor===1e12?"조원":factor===1e8?"억원":"원";
+  const formatter=new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2});
+  const fmt=n=>n>0 && n/factor<0.01?"<0.01":formatter.format(n/factor);
+  const rough=peak/factor/4,magnitude=10**Math.floor(Math.log10(rough));
+  const step=([1,2,2.5,5,10].find(x=>x*magnitude>=rough)||10)*magnitude;
+  const ticks=Math.ceil(peak/factor/step),ceiling=ticks*step*factor;
+  const fig=el("figure",null,"period-chart");
+  const title=el("figcaption",caption);title.append(el("small"," · "+symbol));fig.append(title);
+  const legend=el("div",null,"period-legend");
+  for(const [series,css] of [["집행 완료","paid"],["결의 포함","voted"]]){
+    const item=el("span");item.append(el("i",null,css),document.createTextNode(series));legend.append(item);
+  }
+  if(pct){const item=el("span");item.append(el("i",null,"goal-key"),document.createTextNode(points.some(p=>p.benchmark?.basis==="policy_total")?"정책기간 기준 100%":"연간 기준 100%"));legend.append(item)}
+  fig.append(legend);
+  if(!values.length){
+    fig.append(el("p",pct&&points.some(p=>p.executed!=null)?"달성률을 계산할 기준액이 없습니다. 환원금액으로 전환하면 확인된 금액을 볼 수 있습니다.":"선택한 기간의 집행·결의 금액을 확인할 수 없습니다.","muted"));
+  }
+  const scroll=el("div",null,"chart-scroll"),frame=el("div",null,"plot-frame return-plot");
+  frame.style.setProperty("--count",points.length);frame.style.minWidth=(36+points.length*91)+"px";
+  const axis=el("div",null,"y-scale"),columns=el("div",null,"columns"),labels=el("div",null,"periods");
+  for(let i=0;i<=ticks;i++){
+    const bottom=100*i/ticks+"%",tick=el("span",formatter.format(i*step),"y-tick");
+    const grid=el("i",null,"gridline"+(i===0?" zero":""));
+    tick.style.bottom=grid.style.bottom=bottom;axis.append(tick);columns.append(grid);
+  }
+  if(pct){
+    const line=el("i",null,"target-line");line.style.bottom=100*100/ceiling+"%";line.title="달성 기준 100%";columns.append(line);
+  }
+  for(const {point,values:[executed,committed]} of plotted){
+    const pair=el("div",null,"period-pair");
+    if(executed==null){
+      const empty=el("small",point.executed!=null?"비율 보류":"미확인","missing-point");pair.append(empty);
+    }else{
+      for(const [n,cls,label] of [[executed,"paid","집행 완료"],[committed,"voted","결의 포함"]]){
+        const slot=el("div",null,"period-slot"),bar=el("i",null,"return-bar "+cls),height=100*n/ceiling+"%";
+        bar.style.height=height;
+        const text=el("span",fmt(n)+(pct?"%":""),"return-label");text.style.bottom=height;
+        slot.title=point.label+" · "+label+" "+(pct?fmt(n)+"%":won(n));
+        slot.setAttribute("aria-label",slot.title);slot.append(bar,text);pair.append(slot);
+      }
+    }
+    columns.append(pair);
+    const foot=el("div");foot.append(el("strong",point.label));
+    if(pct && point.quarter==null)foot.append(el("small",point.benchmark?.amount!=null?benchmarkNames[point.benchmark.basis]:"기준 미확인"));
+    labels.append(foot);
+  }
+  frame.append(axis,columns,labels);scroll.append(frame);fig.append(scroll);
+  return fig;
+}
+function yearView(policy,options,onChange){
+  const section=el("section",null,"fund-chart period-view"),annual=policy.progress.annual;
+  const quarters=options.period==="quarter",pct=options.unit==="percent";
+  if((!quarters && options.rollup==="ytd") || (annual.length===1 && options.rollup==="policy"))options.rollup="period";
+  const cycle=options.rollup==="policy";
+  const latest=[...annual].reverse().find(y=>y.quarters?.some(q=>q.executed!=null));
+  if(!annual.some(y=>y.year===options.year))options.year=(latest||annual[0]).year;
+  const controls=el("div",null,"period-controls");
+  function choice(key,label,choices){
+    const field=el("label",label),select=el("select");select.id="fund-"+key;
+    for(const [value,name] of choices){
+      const opt=el("option",name);opt.value=value;select.append(opt);
+    }
+    select.value=options[key];select.onchange=()=>onChange(key,key==="year"?Number(select.value):select.value);
+    field.append(select);controls.append(field);
+  }
+  choice("period","가로축",[["year","사업연도"],["quarter","분기"]]);
+  choice("unit","세로축",[["percent","달성률 (%)"],["money","환원금액"]]);
+  const rollups=[[ "period",quarters?"해당 분기":"해당 연도" ]];
+  if(quarters)rollups.push(["ytd","연초 누적"]);
+  if(annual.length>1)rollups.push(["policy","정책기간 누적"]);
+  if(rollups.length>1)choice("rollup","집계",rollups);
+  if(quarters){
+    choice("year","사업연도",annual.map(y=>[y.year,"FY"+y.year]));
+  }
+  section.append(controls);
+  const points=periodRows(policy,options);
+  const caption=cycle?fy(policy.years)+(pct?" 누적 환원 달성률":" 누적 환원금액"):quarters?"FY"+options.year+" 분기별 "+(pct?"연간 기준 대비 달성률":"환원금액"):"사업연도별 "+(pct?"환원 달성률":"환원금액");
+  section.append(progressBars(points,options.unit,caption));
+  if(cycle){
+    section.append(el("p","정책 종료 기준은 "+fy(policy.years)+" 전체 재원입니다. 집행 완료 막대가 100%에 닿으면 집행 기준을 채웁니다. 결의 포함 막대에는 아직 집행이 확인되지 않은 금액도 들어갑니다.","muted"));
+    if(policy.target==null)section.append(el("p","최종 기준액 산정 보류 · "+(policy.reason||"전체 기간 재원을 확인할 수 없습니다."),"warn"));
+    else section.append(el("p",(policy.estimate?"컨센서스 추정 재원 ":"정책 재원 ")+won(policy.target)+(policy.threshold==="하한"?" 하한 기준":""),"muted"));
+  }
+  if(quarters){
+    const benchmark=points[0]?.benchmark;
+    if(pct&&!cycle&&benchmark)section.append(el("p",benchmarkNames[benchmark.basis]+" · 연간 기준액 "+won(benchmark.amount),"muted"));
+    section.append(el("p","배당은 귀속 분기(결산배당은 4분기), 자사주는 최초 결의 분기로 묶었습니다. 집행 여부는 조회 기준일 현재 상태입니다.","muted"));
+    if(pct&&!cycle)section.append(el("p",options.rollup==="ytd"?"각 분기까지 확인된 누적 금액을 해당 사업연도의 기준액으로 나눴습니다.":"각 분기의 금액을 해당 사업연도의 기준액으로 나눈 기여율입니다.","muted"));
+    const y=annual.find(row=>row.year===options.year),known=y.quarters?.filter(q=>q.executed!=null)||[];
+    if(y.executed!=null && (y.separate_transactions || !known.length || ["executed","approved"].some(k=>known.reduce((sum,q)=>sum+q[k],0)!==y[k])))
+      section.append(el("p","연간 합계와 분기별 확인액의 범위가 다릅니다. 분기에는 귀속 근거가 있는 거래만 표시했습니다.","warn"));
+  }
+  if(pct && !cycle && annual.some(y=>y.disclosed&&y.modeled)){
+    const label=el("label","달성률 기준"),select=el("select");select.id="fund-basis";
+    for(const [value,name] of [["disclosed","회사 연간 목표 우선"],["modeled","누적 정책의 연도 환산 우선"]]){
+      const opt=el("option",name);opt.value=value;select.append(opt);
+    }
+    select.value=options.basis;select.onchange=()=>onChange("basis",select.value);label.append(select);section.append(label);
+  }
+  const detail=el("details");detail.append(el("summary","기간별 금액과 산출 근거"));
+  const records=el("div",null,"table"),table=el("table"),head=el("tr");
+  for(const name of ["기간","집행 완료","결의 포함",cycle?"정책기간 기준액":"연간 기준액","근거"])head.append(el("th",name));table.append(head);
+  for(const p of points){
+    const row=el("tr"),b=p.benchmark;
+    for(const v of [p.label,won(p.executed),won(p.executed==null?null:p.executed+p.approved),won(b?.amount)])row.append(el("td",v));
+    const cell=el("td");
+    if(b){
+      cell.append(link(benchmarkNames[b.basis]+(b.threshold==="하한"?" 하한":""),b.source));
+      if(b.basis==="policy_formula")cell.append(el("div",b.field_label+" "+won(b.input)+" × "+b.rate+"% · "+(b.estimate?"컨센서스":"실적")+" "+b.date));
+      else if(b.basis==="annual_formula"&&b.estimate)cell.append(el("div","컨센서스 추정"));
+    }
+    p.sources.forEach((url,i)=>{const item=el("div");item.append(link("환원 공시 "+(i+1),url));cell.append(item)});
+    if(p.separate_transactions)cell.append(el("div","개별 거래 확인액 · 워터폴은 회사 공시 기간 합계"));
+    if(!quarters && p.executed==null && policy.progress.waterfall.activity.some(g=>g.years.length>1&&g.years.includes(p.year)))cell.append(el("div","여러 해의 합산 공시"));
+    row.append(cell);table.append(row);
+  }
+  records.append(table);detail.append(records);section.append(detail);
+  return section;
+}
+
+function fundingView(f,selection){
+  const section=el("section");section.append(el("h2","주주환원 재원과 이행"));
+  const policies=f.policies||[],dist=f.distribution||{};
+  if(policies.length){
+    const label=el("label","정책 기간과 환원 항목"),select=el("select");
+    for(const [i,p] of policies.entries()){
+      const op=el("option",fy(p.years)+" · "+p.component+" · "+(p.kind==="amount"?"공시 금액":p.label+(p.rate?" × "+p.rate+"%":"")));op.value=i;op.dataset.policy=JSON.stringify([p.kind,p.component,p.years,p.label]);select.append(op);
+    }
+    const current=Number(f.as_of.slice(0,4));
+    const cycle=policies.findIndex(p=>p.progress&&p.years.length>1&&p.component==="전체"&&p.years.includes(current));
+    const initial=cycle>=0?cycle:policies.findIndex(p=>p.years?.includes(current)&&p.component==="전체"&&p.target!=null);
+    select.id="fund-policy";const previous=[...select.options].find(o=>o.dataset.policy===selection.policy);
+    select.value=previous?.value??String(Math.max(0,initial));label.append(select);
+    const box=el("div");section.append(label,box);
+    let mode=selection.mode||"cycle";
+    const options={period:"year",unit:"percent",basis:"disclosed",rollup:"period",...selection.axes};
+    section.id="fund-policy-panel";
+    function update(key,value){
+      options[key]=value;draw();document.getElementById("fund-"+key)?.focus();
+    }
+    function draw(){
+      box.replaceChildren();const p=policies[Number(select.value)];
+      if(p.progress){
+        const toggle=el("div",null,"fund-toggle");toggle.setAttribute("role","group");toggle.setAttribute("aria-label","정책 이행 보기");
+        for(const [key,name] of [["cycle",p.years.length>1?"누적 워터폴":"금액 요약"],["annual","연도·분기 이행"]]){
+          const button=el("button",name);button.type="button";button.dataset.mode=key;button.setAttribute("aria-pressed",String(mode===key));
+          button.onclick=()=>{mode=key;draw();box.querySelector('[aria-pressed="true"]')?.focus()};toggle.append(button);
+        }
+        box.append(toggle);
+        if(mode==="annual")box.append(yearView(p,options,update));
+        else if(p.years.length>1)box.append(flowChart(p));
+      }
+      section.dataset.axes=JSON.stringify(options);
+      if(!p.progress || (mode==="cycle" && p.years.length===1)){
+      const fig=el("figure",null,"fund-chart");
+      fig.append(el("figcaption",(p.estimate?"컨센서스 추정 재원":p.kind==="amount"?"회사 공시 목표":"산식 기준 재원")+" · "+won(p.target)+(p.threshold==="하한"?" 이상":"")));
+      if(p.reason)fig.append(el("p",p.reason,"warn"));
+      const bars=el("div",null,"fund-bars");
+      const amounts=[["재원 기준",p.target,"pool"],["집행 완료",p.executed,"paid"],["결의 확인",p.approved,"voted"],["결의 반영 후 잔여",p.remaining,"left"]];
+      const max=Math.max(1,...amounts.map(a=>a[1]||0),p.target||0);
+      for(const [name,n,cls] of amounts){
+        const col=el("div",null,"fund-col"),rail=el("div",null,"fund-rail"),bar=el("div",null,"fund-bar "+cls);
+        if(n!=null){bar.style.height=100*n/max+"%";if(n>0)bar.style.minHeight="2px";rail.append(bar)}
+        const label=el("span",name);
+        if(cls!=="pool" && p.target>0 && n!=null)label.append(el("small"," · "+(100*n/p.target).toLocaleString("ko-KR",{maximumFractionDigits:1})+"%"));
+        col.append(el("strong",won(n)),rail,label);bars.append(col);
+      }
+      fig.append(bars,el("small",p.coverage+" · 결의 확인은 집행 근거를 아직 연결하지 못한 금액입니다."));
+      if(p.remaining_after_execution!=null)fig.append(el("p","집행액만 반영한 잔여 "+won(p.remaining_after_execution),"muted"));
+      box.append(fig);
+      }
+      if(p.progress)box.append(el("small",p.coverage));
+      const details=el("details");details.append(el("summary","산식·근거와 집행 내역"),el("p",p.quote),link(p.date+" 공시"+(p.page?" · "+p.page+"쪽":""),p.source));
+      if(p.adjustment_source)details.append(link("재원 조정 조건 공시",p.adjustment_source));
+      for(const x of p.inputs)details.append(el("p","FY"+x.year+" "+p.label+" · "+won(x.value)+(x.as_of?" · "+(x.estimate?"컨센서스 추정":"보고 실적")+" · "+x.as_of+" · "+x.basis:"")));
+      for(const x of p.evidence){
+        const line=el("p");line.append(el("span",(x.aggregate?fy(x.years)+" 회사 공시 실적":x.date)+" · "+x.component+" · "+(x.executed?"집행 "+won(x.executed):"결의 "+won(x.approved))+" "));
+        for(const [i,url] of x.sources.entries())line.append(link(x.aggregate?" 실적 공시":i?" 확인 공시":" 결의 원문",url));details.append(line);
+      }
+      box.append(details);
+    }
+    select.onchange=draw;draw();
+  }else section.append(el("p","현재 읽은 공시에서 금액으로 비교할 정책을 확인하지 못했습니다.","muted"));
+  const distTitle=el("h2","배당과 자사주 배분");section.append(distTitle);
+  const selector=el("select");selector.setAttribute("aria-label","배분 근거 선택");
+  for(const s of ["회사 발표","과거 이력","주당배당금 컨센서스"])selector.append(el("option",s));
+  selector.id="fund-distribution";if(selection.distribution)selector.value=selection.distribution;
+  const content=el("div");section.append(selector,content);
+  function historyTable(headers,rows){
+    const wrap=el("div",null,"table"),table=el("table"),head=el("tr");
+    for(const h of headers)head.append(el("th",h));table.append(head);
+    for(const values of rows){const row=el("tr");for(const v of values){const cell=el("td");cell.append(v);row.append(cell)}table.append(row)}
+    wrap.append(table);content.append(wrap);
+  }
+  function sources(items){const span=el("span");items.forEach((u,i)=>span.append(link((i?" · ":"")+"공시 "+(i+1),u)));return span}
+  function view(){
+    content.replaceChildren();
+    if(selector.selectedIndex===0){
+      const items=policies.filter(p=>p.component!=="전체"&&p.target!=null);
+      if(items.length)historyTable(["대상 기간","항목","회사 제시액","근거"],items.map(p=>[fy(p.years),p.component,won(p.target)+(p.threshold==="하한"?" 이상":""),link(p.date,p.source)]));
+      if(dist.stated_splits?.length)historyTable(["기간","공시 비율 적용 배당","자사주","비중 미지정","근거"],dist.stated_splits.map(s=>[fy(s.years),won(s.dividend),won(s.buyback),won(s.unallocated),link("배분 기준",s.base.source)]));
+      for(const [i,s] of (dist.statements||[]).entries()){const d=el("details");d.open=i===0&&!items.length;
+        d.append(el("summary",s.quote.slice(0,72)+(s.quote.length>72?"…":"")),el("p",s.quote),link(s.date+" 공시"+(s.page?" · "+s.page+"쪽":""),s.source));content.append(d)}
+      if(!content.childElementCount)content.append(el("p","조회 자료에서 회사가 밝힌 배분액이나 배분 방침을 찾지 못했습니다."));
+    }else if(selector.selectedIndex===1){
+      if(dist.historic_pairs?.length){
+        content.append(el("h3","회사가 밝힌 과거 환원 실적"));
+        historyTable(["대상 기간","현금배당","자사주","근거"],dist.historic_pairs.map(p=>[fy(p.years),won(p.dividend),won(p.buyback),link(p.date,p.source)]));
+      }
+      if(dist.history?.length){content.append(el("h3","개별 공시에서 확인한 금액"));
+        historyTable(["사업연도","배당 집행","배당 결의","자사주 집행","자사주 결의","근거"],dist.history.map(y=>[String(y.year),won(y.dividend),won(y.approved_dividend),won(y.buyback),won(y.approved_buyback),sources(y.sources)]));}
+      if(dist.scenarios?.length){
+        content.append(el("h3","과거 배분 비중을 적용한 가정"));
+        for(const s of dist.scenarios){const line=el("p");line.append(el("span",fy(s.years)+" 재원 "+won(s.target) +(s.after_floors?" 중 회사가 정한 하한을 먼저 반영하고 남은 금액에 ":"에 ")+fy(s.base.years)+(s.base.sample?" 확인 거래 표본의 비중을 적용하면 배당 ":" 공시 실적 비중을 적용하면 배당 ")+won(s.dividend)+", 자사주 "+won(s.buyback)+"입니다. "),sources(s.base.sources||[s.base.source]));content.append(line)}
+      }
+      if(!content.childElementCount)content.append(el("p","기간과 금액을 확인할 수 있는 과거 배분 자료가 없습니다."));
+    }else{
+      if(dist.dps?.length)historyTable(["대상 기간","주당배당금","구분","자료 기준일"],dist.dps.map(r=>[r.period,won(r.dps),r.estimate?"시장 컨센서스":"보고 실적",r.date]));
+      else content.append(el("p","기준일에 확인할 수 있는 주당배당금 컨센서스가 없습니다."));
+    }
+  }
+  selector.onchange=view;view();return section;
+}
+
+function render(report){
+  const data=report?.data;if(!Array.isArray(data?.events))return false;
+  const same=app.dataset.subject===report.subject;
+  const selection=same?{policy:document.querySelector("#fund-policy option:checked")?.dataset.policy,
+    mode:document.querySelector(".fund-toggle [aria-pressed=true]")?.dataset.mode,
+    axes:JSON.parse(document.getElementById("fund-policy-panel")?.dataset.axes||"{}"),distribution:document.getElementById("fund-distribution")?.value, metric:document.getElementById("metric")?.value}:{};
+  app.dataset.subject=report.subject;
+  app.replaceChildren();const header=el("header");header.append(el("h1",report.subject+" 밸류업 이행 추적"),el("p",data.start_date+" — "+data.end_date+" · 관련 공시 "+data.events.length+"건","muted"));app.append(header);
+  refreshArgs=data.refresh;
+  if(refreshArgs && canRefresh()){
+    const line=el("div",null,"refresh");const btn=el("button","지금 갱신");btn.onclick=()=>refreshView(true);
+    line.append(btn,el("small","화면을 보는 동안 10분마다 확인"));header.append(line);
+  }
+  if(data.funding){
+    const panel=fundingView(data.funding,selection);
+    const unread=data.events.flatMap(e=>(e.attachments||[]).filter(a=>a.status==="첨부 판독 필요"));
+    if(unread.length){
+      const coverage=panel.querySelector(".fund-toggle")?.parentElement;
+      if(coverage){
+        const note=el("p","확인된 공시 기준 · 미판독 첨부의 실적은 빠질 수 있습니다.","period-coverage");
+        coverage.before(note);
+      }
+      const caveat=el("details");caveat.append(el("summary","집계 범위 · 미판독 첨부 "+unread.length+"건"),el("p","첨부에만 있는 실적은 집계에서 빠질 수 있습니다."));
+      for(const item of unread){const line=el("p");line.append(link(item.title,item.url));caveat.append(line)}
+      const box=panel.querySelector(".fund-toggle")?.parentElement;
+      if(box)box.after(caveat);else panel.append(caveat);
+    }
+    app.append(panel);
+  }
+  list(app,report.warnings,"warn");
+  const coverage=data.coverage;
+  if(coverage?.unexamined || coverage?.fair_unresolved)app.append(el("p","확인 범위 밖 "+coverage.unexamined+"건 · 관련성 미확인 공정공시 "+coverage.fair_unresolved+"건","warn"));
+  if(!data.events.length){app.append(el("p","이 기간에 연결된 공시를 확인하지 못했습니다."));return true}
+  const linkedEvents=data.events.filter(e=>e.stage!=="관련성 확인 필요");
+  const rows=linkedEvents.flatMap(e=>e.observations.map(r=>({...r,date:e.date,stage:e.stage})));
+  if(rows.length){
+    app.append(el("h2","지표별 이행 기록"));
+    const label=el("label","지표 선택");const select=el("select");label.append(select);app.append(label);
+    const charts=deadlineCharts(rows);
+    const metrics=data.metrics||[];
+    const groups=new Map();
+    select.append(el("option","전체 지표"));
+    for(const metric of metrics){
+      const category=metric.category||"공시 지표";
+      if(!groups.has(category)){
+        const group=el("optgroup");group.label=category;groups.set(category,group);select.append(group);
+      }
+      groups.get(category).append(el("option",metric.metric));
+    }
+    // Prefer a usable figure within the first disclosed category, even without a chart.
+    const firstGroup=metrics.filter(m=>m.category===metrics[0]?.category);
+    const first=firstGroup.find(m=>charts.some(c=>c.metric===m.metric))||
+      firstGroup.find(m=>m.targets.length||m.results.length)||firstGroup[0];
+    select.id="metric";if(first)select.value=first.metric;
+    if([...select.options].some(o=>o.value===selection.metric))select.value=selection.metric;
+    const info=el("p",null,"muted"),pair=el("div",null,"pair"),box=el("div",null,"table");
+    const plots=el("div");
+    app.append(info,plots,pair,box);
+    function draw(){
+      const selected=metrics.find(m=>m.metric===select.value);
+      info.textContent=selected?[selected.category,selected.status].filter(Boolean).join(" · "):"";pair.replaceChildren();
+      const visible=charts.filter(c=>!selected||c.metric===selected.metric);
+      plots.replaceChildren(...visible.map(group=>drawChart(group)));
+      // Keep undated results accessible even when the plotted data is a subset.
+      if(selected && (selected.targets.length||selected.results.length) && (!visible.length || visible.reduce((n,c)=>n+c.points.length,0)<selected.targets.length+selected.results.length))for(const [key,title] of [["targets","최근 공시 목표"],["results","최근 공시 실적"]]){
+        const card=el("article");card.append(el("small",title));
+        const series=selected[key],last=series.at(-1);
+        if(last){
+          const same=series.filter(r=>r.date===last.date);
+          for(const r of same){card.append(el("strong",r.value),el("span",(r.period||"대상 기간 미확인")+" · "),link(r.date+" 공시"+(r.page?" "+r.page+"쪽":""),r.source))}
+        }else card.append(el("p","조회 자료에서 미확인"));
+        pair.append(card);
+      }
+      const table=el("table"),head=el("thead"),hr=el("tr"),body=el("tbody");
+      for(const name of ["공시일","대상 기간","지표","구분","공시 수치","근거"])hr.append(el("th",name));head.append(hr);table.append(head,body);
+      for(const row of rows.filter(r=>select.selectedIndex===0||r.metric===select.value)){
+        const tr=el("tr");for(const v of [row.date,row.period||"미확인",row.metric,row.role,row.value||"원문 확인"])tr.append(el("td",v));
+        const cell=el("td"),detail=el("details");detail.append(el("summary",row.page?row.page+"쪽":"원문"),el("p",row.quote),link("공시 근거 열기",row.source));cell.append(detail);tr.append(cell);body.append(tr);
+      }
+      box.replaceChildren(table);
+    }
+    select.onchange=draw;draw();
+  }
+  const qualitative=linkedEvents.filter(event=>event.qualitative?.length);
+  if(qualitative.length){
+    app.append(el("h2","정성적 약속과 이행 기록"));
+    for(const event of qualitative){
+      const section=el("section");
+      section.append(el("strong",event.date+" · "+event.stage));
+      const list=el("ul");
+      for(const note of event.qualitative){
+        const item=el("li");item.append(el("span",note.quote+" "),link(note.page?note.page+"쪽 원문":"원문",note.source));list.append(item);
+      }
+      section.append(list);app.append(section);
+    }
+  }else if(!rows.length)app.append(el("p","읽은 자료에서 개별 지표 수치를 식별하지 못했습니다.","muted"));
+  app.append(el("h2","공시 이력"));
+  for(const e of data.events){
+    const d=el("details");const s=el("summary");s.append(el("time",e.date),el("strong",e.stage),el("span",e.plan_title||e.title));d.append(s,link(e.title,e.url));
+    list(d,e.schedule);for(const c of e.corrections){d.append(el("p",c.item+" · 정정 전 "+c.before+" → 정정 후 "+c.after))}
+    list(d,e.excerpts);for(const a of e.attachments){const p=el("p");p.append(link(a.title,a.url),el("small"," · "+a.status+(a.pages_read?" ("+a.pages_read+"쪽)":"")));d.append(p)}
+    list(d,e.notes,"warn");app.append(d);
+  }
+  return true;
+}
+let bridgeLinks=false,serverTools=false,requestId=1,refreshArgs=null,pending=null,lastCheck=Date.now();
+function canRefresh(){return serverTools||!!window.openai?.callTool}
+async function refreshView(manual=false){
+  if(!refreshArgs||pending||!canRefresh()||document.hidden||(!manual && Date.now()-lastCheck<600000))return;
+  const args=refreshArgs,id=++requestId;lastCheck=Date.now();
+  let timer;
+  try{
+    const response=await new Promise((resolve,reject)=>{
+      pending={id,resolve,reject};timer=setTimeout(()=>reject(Error()),100000);
+      if(window.openai?.callTool)Promise.resolve(window.openai.callTool("value_up",args)).then(resolve,reject);
+      else post({id,method:"tools/call",params:{name:"value_up",arguments:args}});
+    });
+    if(refreshArgs!==args)return;
+    const raw=response?.structuredContent?.result??response?.content?.[0]?.text??response;
+    const payload=typeof raw==="string"?JSON.parse(raw):raw;
+    if(!payload?.data?.events||payload.status==="error"||payload.subject!==app.dataset.subject||
+       (payload.status==="partial" && !payload.data.funding && document.getElementById("fund-distribution"))||!render(payload))throw Error();
+  }catch{if(refreshArgs===args){let message=document.getElementById("retry-note");if(!message){message=el("p",null,"warn");message.id="retry-note";app.prepend(message)}message.textContent="갱신에 실패해 직전 조회 결과를 표시합니다."}}
+  finally{clearTimeout(timer);pending=null}
+}
+setInterval(()=>refreshView(),60000);document.addEventListener("visibilitychange",()=>refreshView());
+const post=msg=>{if(parent!==window)parent.postMessage({jsonrpc:"2.0",...msg},"*")};
+function output(result,meta){
+  if(render(meta?.["opm/value-up"]))return;
+  const value=result?.structuredContent?.result??result?.result??result?.content?.[0]?.text??result;
+  if(typeof value==="string"){try{if(render(JSON.parse(value)))return}catch{}app.replaceChildren(el("pre",value))}
+  else if(value?.data)render(value);
+}
+window.addEventListener("message",e=>{if(e.source!==window.parent)return;const msg=e.data;
+  if(pending && msg?.id===pending.id){if(msg.error)pending.reject(Error());else pending.resolve(msg.result);return}
+  if(msg?.id===1&&msg.result){serverTools=!!msg.result.hostCapabilities?.serverTools;bridgeLinks=!!msg.result.hostCapabilities?.openLinks;post({method:"ui/notifications/initialized",params:{}})}
+  if(msg?.method==="ui/notifications/tool-result")output(msg.params,msg.params?._meta);
+});
+function globals(g){if(g)output(g.toolOutput,g.toolResponseMetadata)}
+window.addEventListener("openai:set_globals",e=>globals(e.detail?.globals));globals(window.openai);
+post({id:1,method:"ui/initialize",params:{appInfo:{name:"밸류업 이행 추적",version:"1.0.0"},appCapabilities:{},protocolVersion:"2026-01-26"}});
+if(window.ResizeObserver)new ResizeObserver(()=>post({method:"ui/notifications/size-changed",params:{height:document.documentElement.offsetHeight}})).observe(app);
+</script></html>

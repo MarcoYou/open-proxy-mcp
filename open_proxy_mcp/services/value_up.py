@@ -25,7 +25,7 @@ from open_proxy_mcp.services.contracts import (
 from open_proxy_mcp.services.date_utils import format_iso_date, format_yyyymmdd, resolve_date_window
 from open_proxy_mcp.services.filing_search import search_filings_by_report_name
 
-_SUPPORTED_SCOPES = {"summary", "plan", "commitments", "timeline"}
+_SUPPORTED_SCOPES = {"summary", "plan", "commitments", "timeline", "tracker"}
 _VALUATION_KEYWORDS = ("기업가치제고", "기업가치 제고", "밸류업")
 _COMMITMENT_KEYWORDS = ("주주환원", "자사주", "배당", "ROE", "ROIC", "PBR", "가이드", "중장기")
 
@@ -638,12 +638,25 @@ async def build_value_up_payload(
         start_date=start_date,
         end_date=end_date,
         default_end=default_end,
-        lookback_months=12,
+        lookback_months=36 if scope == "tracker" and not year else 12,
     )
     warnings: list[str] = list(window_warnings)
 
     requested_bgn = format_yyyymmdd(window_start)
     requested_end = format_yyyymmdd(window_end)
+    if scope == "tracker" and year and not start_date and not end_date:
+        requested_bgn = f"{target_year}0101"
+    if scope == "tracker":
+        from .value_up_tracker import build_tracker
+
+        report = await build_tracker(client, selected, requested_bgn, requested_end, warnings, _calls_start)
+        from open_proxy_mcp.dart.as_of import get_as_of
+        report["data"]["refresh"] = {"company": selected.get("stock_code") or company_query,
+                                     "scope": "tracker", "format": "json", "year": year or 0,
+                                     "start_date": start_date or "", "end_date": end_date or ""}
+        if get_as_of():
+            report["data"]["refresh"] = None
+        return report
     stage_started_at = time.perf_counter()
     items, search_notices, search_error = await timed_call(
         "dart_search.requested_window",
