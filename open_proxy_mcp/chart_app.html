@@ -132,9 +132,24 @@ td.numeric { text-align: end; white-space: nowrap; }
 .portfolio-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .export-xlsx { display:inline-flex; gap:5px; align-items:center; min-height:32px; white-space:nowrap; }
 .export-xlsx svg { width:17px; height:17px; }
+main:has(#agenda:not([hidden]) .portfolio-list) { max-width:900px; }
 .portfolio-list { overflow-x:auto; }
-.portfolio-cols,.company-report { min-width:560px; }
-.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(108px,1.65fr) minmax(42px,.55fr) minmax(68px,.85fr) minmax(50px,.60fr) minmax(60px,.78fr) minmax(56px,.65fr) repeat(3,minmax(26px,.36fr)); column-gap:clamp(8px,1.45vw,11px); align-items:center; padding:7px 4px; }
+.company-issue-total { margin:9px 0 2px; color:var(--ink); font-size:15px; }
+.company-issue-total strong { font-size:22px; font-variant-numeric:tabular-nums; }
+button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; background:transparent; border:0; font:inherit; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.company-report.against-only > .portfolio-ballot:not([data-vote=AGAINST]),.company-report.against-only > p,.company-report:not(.against-only) .all-ballots { display:none; }
+.company-mix .distribution { height:8px; margin:9px 0 0; }
+.issue-filters button[data-category]:not([data-category=all])::before { content:""; display:inline-block; width:7px; height:7px; margin-right:4px; border-radius:50%; background:var(--mix-color); }
+.portion[data-tone=neutral] { background:#829098; }
+.issue-filters [data-category=clear] { --mix-color:#2d8465; }
+.issue-filters [data-category=against] { --mix-color:#b03432; }
+.issue-filters [data-category=review] { --mix-color:#ac782e; }
+.issue-filters [data-category=open] { --mix-color:#829098; }
+.vote-mix { justify-self:stretch; text-align:center; color:var(--muted); }
+.vote-mix .distribution { height:6px; margin:0; }
+.portfolio-cols .mix-heading { text-align:center; white-space:nowrap; }
+.portfolio-cols,.company-report { min-width:600px; }
+.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(108px,1.65fr) minmax(42px,.55fr) minmax(68px,.85fr) minmax(50px,.60fr) minmax(60px,.78fr) minmax(56px,.65fr) repeat(3,minmax(25px,.36fr)) minmax(50px,.76fr); column-gap:clamp(5px,1.05vw,10px); align-items:center; padding:7px 4px; }
 .portfolio-cols { font-size:12px; color:var(--muted); border-top:1px solid var(--rule); }
 .portfolio-cols > :nth-child(3),.portfolio-cols > :nth-child(n+7),.issuer-cap,.issuer-count { text-align:right; }
 .portfolio-cols > :is(:nth-child(4),:nth-child(5),:nth-child(6)),.issuer-date { text-align:center; }
@@ -162,7 +177,11 @@ td.numeric { text-align: end; white-space: nowrap; }
 .issuer-ticker { font-size:11px; font-weight:400; color:var(--muted); letter-spacing:.035em; }
 .issuer-cap,.issuer-market { font-size:13px; font-weight:400; white-space:nowrap; }
 .company-report[open] > summary > p { display:none; }
-@media (max-width:585px) {
+@media (max-width:625px) {
+  .portfolio-cols,.company-report > summary { grid-template-columns:minmax(106px,1.5fr) repeat(3,30px) 52px 44px 68px 46px 60px 52px; gap:6px; }
+  :is(.portfolio-cols,.company-report > summary) > :first-child { order:-5; }
+  :is(.portfolio-cols,.company-report > summary) > :is(:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(10)) { order:-4; }
+  .company-report > summary > p { order:1; }
   .company-label,.portfolio-cols > :first-child { position:sticky; left:0; background:var(--paper); box-shadow:4px 0 4px -4px var(--rule); }
 }
 .company-report > summary > p { grid-column:1/-1; font-size:12px; font-weight:400; margin:0; }
@@ -476,13 +495,13 @@ function voteCounts(groups) {
   for (const item of flattenVotes(groups)) counts[Object.hasOwn(votePalette,item.decision) ? item.decision : "OTHER"]++;
   return counts;
 }
-function distribution(counts) {
+function distribution(counts, palette=votePalette) {
   const bar = textNode("div", "", "distribution");
   bar.setAttribute("aria-hidden","true");
   for (const [key,count] of Object.entries(counts)) {
     if (!count) continue;
     const part = textNode("span", "", "portion");
-    part.dataset.tone = votePalette[key] || "neutral";
+    part.dataset.tone = palette[key] || "neutral";
     part.style.flexGrow = String(count);
     bar.append(part);
   }
@@ -665,7 +684,9 @@ function renderPortfolio(root, view) {
     choice.dataset.category=value;
     filters.append(choice);
   }
-  panel.append(filters);
+  const companyMix=textNode("div","","company-mix");
+  const issueTotal=textNode("p","","company-issue-total");
+  panel.append(issueTotal,companyMix,filters);
   const order=document.createElement("select");
   order.setAttribute("aria-label","회사 정렬");
   for (const [value,label] of [["input","요청 순서"],["against","반대 많은 순"],["review","검토 많은 순"]]) order.add(new Option(label,value));
@@ -701,9 +722,20 @@ function renderPortfolio(root, view) {
       if (![r.company,r.canonical].filter(Boolean).some(n=>n.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))) return false;
       return meeting.value==="all" || kind(r)===meeting.value;
     });
+    const totals={against:0,review:0,clear:0,open:0};
+    for (const row of matching) totals[category(row)]++;
+    issueTotal.replaceChildren("이슈 있는 기업 ",textNode("strong",String(totals.against+totals.review)+"개사"));
+    issueTotal.title="반대 권고 또는 검토가 필요한 기업을 한 번씩 셉니다.";
+    const mix=distribution(totals,{against:"negative",review:"review",clear:"positive",open:"neutral"});
+    const mixLabel=Object.entries(totals).map(([key,n])=>categories[key]+" "+n+"개사").join(", ");
+    companyMix.replaceChildren(mix);
+    companyMix.setAttribute("role","img");
+    companyMix.setAttribute("aria-label","기업별 이슈 분포 · "+mixLabel);
+    companyMix.title=mixLabel+" · 반대와 검토가 함께 있으면 반대 권고 기업에 포함";
+    companyMix.hidden=!matching.length;
     for (const choice of filters.children) {
       const key=choice.dataset.category;
-      const n=key==="all" ? matching.length : matching.filter(r=>category(r)===key).length;
+      const n=key==="all" ? matching.length : totals[key];
       choice.textContent=categories[key]+" "+n+"개사";
       choice.setAttribute("aria-pressed",String(key===selected));
     }
@@ -719,7 +751,7 @@ function renderPortfolio(root, view) {
     if (!found.length) listing.append(textNode("p","조건에 맞는 회사가 없습니다.","muted"));
     if(found.length) {
       const labels=textNode("div","","portfolio-cols");
-      for(const label of ["회사","시장","시가총액","주총","개최일","주주제안","찬성","반대","검토"]) labels.append(textNode("span",label));
+      for(const label of ["회사","시장","시가총액","주총","개최일","주주제안","찬성","반대","검토","권고 분포"]) labels.append(textNode("span",label,label==="권고 분포" ? "mix-heading" : ""));
       listing.append(labels);
     }
     for(const r of found.slice(page*size,(page+1)*size)) {
@@ -751,11 +783,36 @@ function renderPortfolio(root, view) {
       head.append(companyLabel,market,cap,meetingKind,dateCell,proposalCell);
       const counts=voteCounts(r.groups || []);
       for(const vote of ["FOR","AGAINST","REVIEW"]) {
-        const cell=textNode("span",hasReport(r) ? String(counts[vote]) : "—","issuer-count");
+        const showAgainst=hasReport(r) && vote==="AGAINST" && counts.AGAINST>0;
+        const cell=textNode(showAgainst ? "button" : "span",hasReport(r) ? String(counts[vote]) : "—","issuer-count");
+        if (showAgainst) {
+          cell.type="button";
+          cell.title=r.company+" 반대 안건과 이유 보기";
+          cell.addEventListener("click",event=>{
+            event.preventDefault();
+            event.stopPropagation();
+            node.classList.add("against-only");
+            node.open=true;
+            for(const ballot of node.querySelectorAll(".portfolio-ballot[data-vote=AGAINST]")) ballot.open=true;
+          });
+        }
         cell.setAttribute("aria-label",voteNames[vote]+" "+(hasReport(r) ? counts[vote]+"건" : "미산출"));
+        if(showAgainst) cell.setAttribute("aria-label",r.company+" 반대 "+counts[vote]+"건 이유 보기");
         if(hasReport(r) && counts[vote]>0) cell.dataset.tone=votePalette[vote];
         head.append(cell);
       }
+      const voteMix=textNode("span","","vote-mix");
+      const values=Object.entries(counts).filter(([,n])=>n);
+      if (hasReport(r) && values.length) {
+        voteMix.append(distribution(counts));
+        voteMix.title=values.map(([key,n])=>(voteNames[key] || "기타")+" "+n+"건").join(", ");
+      } else {
+        voteMix.textContent="—";
+        voteMix.title=hasReport(r) ? "권고 안건 없음" : "검증 전";
+      }
+      voteMix.setAttribute("role","img");
+      voteMix.setAttribute("aria-label","권고 분포 · "+voteMix.title);
+      head.append(voteMix);
       if(cap.title) {
         const description=textNode("p",cap.title,"muted");
         description.hidden=true;
@@ -790,13 +847,19 @@ function renderPortfolio(root, view) {
         const actions=textNode("div","","issuer-actions");
         if(hasReport(r)){
           const openReport=button("회사 보고서 보기",()=>showReport(r,openReport));
+          if(counts.AGAINST) {
+            const allBallots=button("전체 안건 보기",()=>{node.classList.remove("against-only");head.focus();});
+            allBallots.classList.add("all-ballots");
+            actions.append(allBallots);
+          }
           actions.append(openReport);
         }
         if(r.receipt) actions.append(filingLink("소집공고 원문",r.receipt));
         if(actions.childElementCount) node.append(actions);
       });
       node.dataset.company=r.company;
-      node.open=openCompanies.has(r.company);
+      if (selected==="against") node.classList.add("against-only");
+      node.open=selected==="against" || openCompanies.has(r.company);
       listing.append(node);
     }
     if(last>0){
