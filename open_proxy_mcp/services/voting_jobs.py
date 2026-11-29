@@ -69,3 +69,40 @@ async def page_result(batch, signature="", run=None, resume="", finishing=False)
         finally:
             _jobs.pop(handle, None)
     return handle, None, max(0, int(job.retry_at - time.monotonic()))
+
+
+# Warm the next company's filing while the host is writing the current judgment.
+# One packet per portfolio. A viewer opening a completed comparison does no work.
+_prefetch = {}
+
+
+def prefetch_company(batch, company, load):
+    if batch in _prefetch or len(_prefetch) >= 3:
+        return
+    loop = asyncio.get_running_loop()
+    async def bounded():
+        async with asyncio.timeout(120):
+            return await load()
+    task = loop.create_task(bounded())
+    _prefetch[batch] = (company, task)
+    def expire():
+        if _prefetch.get(batch) == (company, task):
+            _prefetch.pop(batch, None)
+    def finished(result):
+        if not result.cancelled():
+            result.exception()
+        loop.call_later(240, expire, context=Context())
+    task.add_done_callback(finished, context=Context())
+
+
+async def take_prefetch(batch, company):
+    entry = _prefetch.get(batch)
+    if not entry or entry[0] != company:
+        return None
+    try:
+        return await asyncio.shield(entry[1])
+    except Exception:
+        return None
+    finally:
+        if entry[1].done() and _prefetch.get(batch) is entry:
+            _prefetch.pop(batch, None)

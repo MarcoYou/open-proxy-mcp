@@ -486,3 +486,18 @@ def test_component_followups_wait_for_idle_and_stop_on_no_progress_or_pause(monk
         assert batch.claim_widget_company(handle) is None
     finally:
         _ctx_opendart_key.reset(key)
+
+
+def test_prefetch_deduplicates_and_returns_only_the_expected_issuer():
+    from open_proxy_mcp.services import voting_jobs
+    async def scenario():
+        loads = []
+        async def load():
+            loads.append("A")
+            return {"receipt": "A"}
+        voting_jobs.prefetch_company("test-prefetch", "A", load)
+        voting_jobs.prefetch_company("test-prefetch", "A", load)
+        assert await voting_jobs.take_prefetch("test-prefetch", "B") is None
+        assert await voting_jobs.take_prefetch("test-prefetch", "A") == {"receipt": "A"}
+        assert await voting_jobs.take_prefetch("test-prefetch", "A") is None and loads == ["A"]
+    asyncio.run(scenario())

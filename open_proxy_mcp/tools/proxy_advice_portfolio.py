@@ -4,6 +4,7 @@ import json
 import hashlib
 from collections import Counter
 import logging
+from functools import partial
 from datetime import datetime
 
 from mcp.types import ToolAnnotations
@@ -25,6 +26,16 @@ def progress_key(rows):
 
 STANCE_NAMES = {"보수적": "conservative", "보수": "conservative", "중립": "neutral", "적극": "active", "적극적": "active"}
 FIRMNESS_NAMES = {"결론우선": "decisive", "균형": "balanced", "신중": "cautious"}
+
+
+async def warm_company(mcp, name, year, meeting_type, cutoff_at, policy):
+    prepared = await prepare_company(name, year, meeting_type, cutoff_at)
+    if prepared.get("status") != "ready":
+        return None
+    prepared["analysis_policy"] = policy
+    rules = []
+    material = await analysis_material(mcp, prepared, rules)
+    return prepared, material, rules
 
 
 def register_tools(mcp):
@@ -212,7 +223,14 @@ def register_tools(mcp):
                         return "준비된 회차와 판단문의 기준시각이 다릅니다. 해당 회차의 기준시각을 사용하세요."
                     if receipt and (not receipt.isdigit() or len(receipt) != 14):
                         raise ValueError("Invalid meeting receipt")
-                    if rows[name]["status"] == "ready" and (not receipt or receipt == rows[name].get("receipt")):
+                    prefetched = None
+                    if mode == "analyze" and batch_id and page_size == 1 and not rule_catalog:
+                        from open_proxy_mcp.services.voting_jobs import take_prefetch
+                        prefetched = await take_prefetch(batch_id, name)
+                    if prefetched:
+                        row, material, warm_rules = prefetched
+                        rule_catalog.extend(warm_rules)
+                    elif rows[name]["status"] == "ready" and (not receipt or receipt == rows[name].get("receipt")):
                         row = rows[name]
                     else:
                         row = await prepare_company(name, int(receipt[:4]) if receipt else year,
@@ -242,12 +260,19 @@ def register_tools(mcp):
                         item["analysis_arguments"]["stance"] = policy["stance"]
                     if mode == "analyze" or (mode == "prepare" and len(names) <= 3):
                         try:
-                            material = await analysis_material(mcp, row, rule_catalog)
+                            if not prefetched:
+                                material = await analysis_material(mcp, row, rule_catalog)
                             item["analysis_material"] = material
                             if row.get("analysis_case") and material.get("case_id"):
                                 item["portfolio_record"] = record(row)
                                 if batch_id:
                                     access(batch_id, names, [item["portfolio_record"]], prepared=True)
+                                if batch_id and len(names) > 3 and mode == "analyze" and page_size == 1:
+                                    from open_proxy_mcp.services.voting_jobs import prefetch_company
+                                    upcoming = next((n for n in names[offset + 1:] if rows[n]["status"] == "pending"), None)
+                                    if upcoming:
+                                        prefetch_company(batch_id, upcoming, partial(
+                                            warm_company, mcp, upcoming, year, meeting_type, cutoff_at, policy))
                         except Exception:
                             logging.getLogger(__name__).warning("Portfolio evidence packet unavailable")
                             item["analysis_material"] = {"next_tool": "proxy_advice_start", "arguments": item["analysis_arguments"]}
