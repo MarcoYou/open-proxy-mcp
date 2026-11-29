@@ -1,12 +1,12 @@
 """Small, lossless evidence pages for hosts with per-tool response limits."""
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import time
 import zlib
 
-_PAGE_CHARS = 5500
+_PAGE_CHARS = 10500
 _MAX_BYTES = 6 * 1024 * 1024
 _TTL = 1800
 
@@ -35,11 +35,27 @@ class Packet:
     action: dict
     expires: float
     size: int
+    topics: list
+    seen: set = field(default_factory=set)
 
 
 # All calls are synchronous on the serving loop. The tool checks batch ownership
 # before a packet can be read. Keep original evidence only in bounded memory.
 _packets = OrderedDict()
+
+
+def _rule_scope(pages):
+    """Keep exact rule IDs while listing ballots with the same rule set together."""
+    result = []
+    for page in pages:
+        page = dict(page)
+        grouped = {}
+        for ballot, ids in page.pop("per_ballot", {}).items():
+            grouped.setdefault(tuple(ids), []).append(ballot)
+        if grouped:
+            page["rules_by_ballot"] = [{"ballots": ballots, "rule_ids": ids} for ids, ballots in grouped.items()]
+        result.append(page)
+    return result
 
 
 def pack(batch, payload):
@@ -55,7 +71,9 @@ def pack(batch, payload):
         # Read ballot identity first, then the original case facts and source excerpts.
         if "ballots_draft" in material:
             sections.append(([item["company"], "ballots_draft"], material["ballots_draft"]))
-        sections.extend(([item["company"], k], v) for k, v in material.items() if k != "ballots_draft")
+        for k, value in material.items():
+            if k != "ballots_draft":
+                sections.append(([item["company"], k], _rule_scope(value) if k == "applicable_rules" else value))
     sections.append((["rule_catalog"], payload.get("rule_catalog", [])))
     pages, current, length = [], [], 0
     for path, value in sections:
@@ -80,10 +98,13 @@ def pack(batch, payload):
     now = time.monotonic()
     for old in [k for k, v in _packets.items() if v.expires <= now]:
         del _packets[old]
-    _packets.pop(key, None)
+    if key in _packets:
+        return read_page(batch, key, 0)
     while _packets and (len(_packets) >= 48 or sum(p.size for p in _packets.values()) + size > _MAX_BYTES):
         _packets.popitem(last=False)
-    _packets[key] = Packet(batch, company, compressed, action, now + _TTL, size)
+    topics = [list(dict.fromkeys(e["field"][1] if e["field"][0] != "rule_catalog" else "rule_catalog"
+                                 for e in page)) for page in pages]
+    _packets[key] = Packet(batch, company, compressed, action, now + _TTL, size, topics)
     return read_page(batch, key, 0)
 
 
@@ -98,11 +119,25 @@ def read_page(batch, key, index):
                 "next_action": {"mode": "evidence", "batch_id": batch, "work_id": key, "offset": 0}}
     packet.expires = time.monotonic() + _TTL
     _packets.move_to_end(key)
-    last = index == total - 1
-    return {"companies_in_packet": packet.company, "page_number": index + 1, "pages": total,
-            "instruction": ("모든 자료 쪽을 읽은 후 이 회사의 표결 판단을 제출하세요." if last else
-                            "이번 회사의 원문과 규칙입니다. 남은 쪽은 같은 work_id로 offset을 올려 읽으세요. "
-                            "여러 쪽을 함께 요청할 수 있습니다. 마지막 쪽에 판단 제출 양식이 있습니다."),
+    packet.seen.add(index)
+    first_unread = next((i for i in range(total) if i not in packet.seen), None)
+    submit = dict(packet.action)
+    if any(i not in packet.seen and "rule_catalog" in topics for i, topics in enumerate(packet.topics)):
+        submit.pop("read_rules", None)
+    return {"status": "evidence_ready", "companies_in_packet": packet.company, "page_number": index + 1, "pages": total,
+            "work_id": key, "page_topics": packet.topics if index == 0 else packet.topics[index],
+            "instruction": "쪽별 주제에서 이 표결의 원문·적용 규칙을 찾아 필요한 offset을 읽으세요. "
+                           "원문과 규칙을 대조한 안건부터 submit의 judgments에 회사명·partial=true·해당 ballots를 보내세요. 나머지 표결이 채워지면 검증합니다.",
+            "submit": submit,
             "evidence": json.loads(zlib.decompress(packet.pages[index])),
-            "next_action": packet.action if last else {"tool": "proxy_advice_portfolio", "mode": "evidence",
-                                                       "batch_id": batch, "work_id": key, "offset": index + 1}}
+            "next_action": submit if first_unread is None else {"tool": "proxy_advice_portfolio", "mode": "evidence",
+                                                       "batch_id": batch, "work_id": key, "offset": first_unread}}
+
+
+def continuation(batch, company):
+    for key, packet in reversed(_packets.items()):
+        if packet.batch == batch and company in packet.company and packet.expires > time.monotonic():
+            unseen = next((i for i in range(len(packet.pages)) if i not in packet.seen), None)
+            return {"company": company, "work_id": key, "received": len(packet.seen),
+                    "pages": len(packet.pages), "offset": unseen}
+    return None

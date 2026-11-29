@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -31,6 +32,9 @@ class Batch:
     widget_company: str = ""
     last_activity: float = field(default_factory=time.monotonic)
     prompted_count: int = -1
+    prompted_evidence: int = -1
+    prompted_ballots: int = -1
+    drafts: dict = field(default_factory=dict)
     automatic_paused: bool = False
     rule_sets: dict[str, frozenset[str]] = field(default_factory=dict)
 
@@ -129,6 +133,9 @@ def access(handle, names, additions=(), title="", selection=(), *, prepared=Fals
             batch.expires = now + _TTL
         batch.records.update(updates)
         batch.completed.update(row["company"] for row, _ in verified if row["company"] in updates and row["status"] in {"done", "reported"})
+        for name in updates:
+            if name in batch.completed:
+                batch.drafts.pop(name, None)
         if active or updates:
             batch.last_activity = now
         if creating:
@@ -156,6 +163,44 @@ def rule_checkpoint(handle, previous, received):
             batch.rule_sets[fingerprint] = combined
         return known, fingerprint
 
+def stage_ballots(handle, row, ballots, settings):
+    """Keep partial judgments for one exact case until the regular whole-company validation."""
+    key = _ctx_opendart_key.get()
+    owner = hashlib.sha256(key.encode()).digest() if key else None
+    case = row.get("analysis_case") or {}
+    expected = case.get("ballots") or {}
+    if not expected or not isinstance(ballots, list) or not ballots:
+        raise ValueError("이 회사의 공시와 표결을 먼저 받고, 작성한 표결 판단을 보내세요.")
+    if any(not isinstance(b, dict) for b in ballots):
+        raise ValueError("표결별 판단 입력을 확인하세요.")
+    ids = [str(b.get("ballot_unit_id", "")) for b in ballots]
+    if not set(ids) <= expected.keys() or len(set(ids)) != len(ids):
+        raise ValueError("같은 회차의 표결 번호만 중복 없이 보내세요.")
+    name = row["company"]
+    with _lock:
+        batch = _batches.get(handle)
+        if not batch or batch.owner != owner or name not in batch.names or batch.expires <= time.monotonic():
+            raise ValueError("이 연결에서 비교번호를 찾을 수 없습니다.")
+        if name in batch.completed:
+            raise ValueError("이 회사의 검증이 이미 끝났습니다.")
+        basis = (row["receipt"], row["cutoff_at"], case["case_id"],
+                 settings.get("stance") or "active", settings.get("firmness") or "decisive")
+        old = batch.drafts.get(name)
+        if old and old[0] != basis:
+            raise ValueError("저장된 판단 초안의 회차가 다릅니다. 새 비교번호로 분리하세요.")
+        merged = dict(old[1]) if old else {}
+        merged.update(zip(ids, ballots))
+        size = len(json.dumps(merged, ensure_ascii=False).encode())
+        previous_size = old[2] if old else 0
+        if size > 400000 or sum(v[2] for b in _batches.values() for v in b.drafts.values()) + size - previous_size > _BYTES:
+            raise ValueError("표결 초안 보관 용량을 넘었습니다. 회사 전체 판단으로 제출하세요.")
+        batch.drafts[name] = (basis, merged, size)
+        now = time.monotonic()
+        batch.last_activity = now
+        batch.expires = now + _TTL
+        return [merged[i] for i in expected if i in merged], [i for i in expected if i not in merged]
+
+
 def claim_widget_company(handle, action="sample"):
     """Serialize host-model requests from multiple widgets attached to the same roster."""
     key = _ctx_opendart_key.get()
@@ -172,10 +217,20 @@ def claim_widget_company(handle, action="sample"):
             return None
         if action == "message":
             count = len(batch.completed)
-            if count >= len(batch.names) or now - batch.last_activity < 90 or batch.prompted_count == count:
+            if count >= len(batch.names) or now - batch.last_activity < 90:
+                return None
+            from .voting_evidence import continuation
+            company = next(n for n in batch.names if n not in batch.completed)
+            point = continuation(handle, company)
+            received = point["received"] if point else 0
+            staged = len(batch.drafts[company][1]) if company in batch.drafts else 0
+            if batch.prompted_count == count and received <= batch.prompted_evidence and staged <= batch.prompted_ballots:
                 return None
             batch.prompted_count = count
-            return {"completed": count, "total": len(batch.names)}
+            batch.prompted_evidence = received
+            batch.prompted_ballots = staged
+            return {"completed": count, "total": len(batch.names), **({"evidence": point} if point else {}),
+                    **({"staged_ballots": staged} if staged else {})}
         if batch.widget_claim_until > now and batch.widget_company not in batch.completed:
             return None
         for offset, name in enumerate(batch.names):

@@ -55,6 +55,7 @@ def register_tools(mcp):
         mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
         mode=finish: 보낸 회사의 판단문을 즉시 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
             receipt(소집공고, 같은 비교번호에 준비한 회사는 생략 가능), meeting_type(선택, 임시는 extraordinary), cutoff_at(선택), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
+        judgments: 복잡한 회사는 회사 항목에 partial=true와 작성한 표결을 보내 안건별로 이어간다. 전체 표결을 채울 때만 회사 완료로 검증한다.
         judgments: 표결마다 filing_fact(공시에서 확인한 사실)와 decision_basis(결론을 뒷받침하는 적용 기준)를 보내면 서버가 판단문을 조합한다. 기존 reason도 받는다.
         stance: 전체 기업 주주 개입 성향. 보수적(conservative), 중립(neutral), 적극적(active). 첫 호출에 한 번 설정하면 비교번호에 유지된다.
         firmness: 전체 기업 판단 방식. 결론우선(decisive), 균형(balanced), 신중(cautious). 공시를 읽고 판단문을 작성하는 단계부터 적용한다.
@@ -272,6 +273,17 @@ def register_tools(mcp):
                     if policy and row["status"] == "ready":
                         row = {**row, "analysis_policy": policy}
                     if mode == "finish" and row["status"] == "ready":
+                        if batch_id and request.get("partial") is True:
+                            from open_proxy_mcp.services.voting_batch import stage_ballots
+                            try:
+                                ballots, missing = stage_ballots(batch_id, row, request.get("ballots"), request.get("settings") or {})
+                            except ValueError as error:
+                                return str(error)
+                            if missing:
+                                page.append({"company": name, "status": "ready", "staged_ballots": len(ballots),
+                                             "remaining_ballot_ids": missing, "reason": "제출한 안건 초안을 보관했습니다."})
+                                continue
+                            request = {**request, "ballots": ballots}
                         row, detail = await finish_company(mcp, row, {**request, "receipt": receipt})
                         if detail:
                             publications[name] = detail
@@ -376,6 +388,15 @@ def register_tools(mcp):
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "finish", "companies": names,
                                     "instruction": "판단 검증이 남았습니다. page의 reason·ballot_problems를 확인하고 "
                                                    "현재 요청에서 판단을 보완해 다시 검증하세요."}
+        if any(item.get("remaining_ballot_ids") for item in page):
+            from open_proxy_mcp.services.voting_evidence import continuation
+            for item in page:
+                point = continuation(batch_id, item["company"])
+                if point and item.get("remaining_ballot_ids"):
+                    item["evidence"] = point
+            brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "finish",
+                                    "instruction": "보관한 판단은 다시 쓰지 마세요. 남은 표결 번호의 공시·적용 규칙을 읽고 "
+                                                   "회사 항목의 partial=true와 새 판단을 제출하세요."}
         if mode == "analyze" and page and all((p.get("analysis_material") or {}).get("retryable") for p in page):
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "analyze",
                                     "instruction": "판단에 필요한 원문이나 규칙을 아직 받지 못했습니다. 같은 위치에서 자료를 다시 받으세요."}

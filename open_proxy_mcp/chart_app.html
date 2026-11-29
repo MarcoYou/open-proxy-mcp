@@ -649,9 +649,14 @@ async function requestHostJudgment(view) {
     if(!hostSampling) {
       const {claim}=await portfolioCall(batch,{mode:"claim_message"});
       if(!claim || !active()) return;
+      const evidence=claim.evidence;
       const text="OPM 자동 이어가기 · "+claim.completed+"/"+claim.total+"개사 검증 완료. "
         +"비교번호 "+batch+"의 기존 설정과 완료 결과를 유지하고, 첫 미완료 회사부터 의결권 판단과 검증을 이어가 주세요."
-        +(claim.work_id ? " 준비가 끝난 작업번호 "+claim.work_id+"부터 이어받으세요." : "");
+        +(claim.staged_ballots ? " 현재 회사에서 이미 제출한 안건 초안 "+claim.staged_ballots+"건을 유지하세요." : "")
+        +(evidence ? " "+evidence.company+" 자료는 "+evidence.received+"/"+evidence.pages+"쪽을 받았습니다. "
+          +(evidence.offset===null ? "이미 받은 공시와 규칙으로 표결 판단을 제출하세요."
+            : "자료를 처음부터 다시 요청하지 말고 자료번호 "+evidence.work_id+"의 offset "+evidence.offset+"부터 이어 읽으세요.")
+          : claim.work_id ? " 준비가 끝난 작업번호 "+claim.work_id+"부터 이어받으세요." : "");
       if(bridgeMessage) await bridgeRequest("ui/message",{role:"user",content:[{type:"text",text}]});
       else await window.openai.sendFollowUpMessage({prompt:text,scrollToBottom:false});
       notifyContinuation("OPM이 이 채팅에 미완료 회사의 분석을 요청했습니다.");

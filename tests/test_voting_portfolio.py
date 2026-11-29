@@ -647,7 +647,7 @@ def test_long_evidence_pages_preserve_original_sources_and_rule_ids():
     key = first["next_action"]["work_id"]
     assert first["pages"] > 2
     pages = [read_page("test-batch", key, i) for i in range(first["pages"])]
-    assert max(len(json.dumps(part, ensure_ascii=False)) for part in pages) < 7200
+    assert max(len(json.dumps(part, ensure_ascii=False)) for part in pages) < 13500
     assert pages[-1]["next_action"] == action and read_page("other", key, 0)["status"] == "evidence_expired"
     entries = [entry for page in pages for entry in page["evidence"]]
     excerpts = [e for e in entries if e["field"] == ["캠시스", "notice_sections"]]
@@ -680,3 +680,70 @@ def test_quota_after_first_rule_page_resumes_at_second_without_another_lookup():
     assert calls == [1, 2, 2]
     assert [r["id"] for r in catalog] == ["r1", "r2"]
     assert len(resumed["applicable_rules"]) == 2
+
+
+def test_partial_judgments_reach_validator_only_after_all_ballots(monkeypatch):
+    from open_proxy_mcp.services.voting_batch import access
+    from open_proxy_mcp.tools import proxy_advice_portfolio as portfolio
+
+    server = SimpleNamespace()
+    def register(fn):
+        server.call = fn
+        return fn
+    server.tool = lambda **kw: register
+    portfolio.register_tools(server)
+    validated = []
+    receipt = "20260316000001"
+    row = {"company": "가", "canonical": "가", "receipt": receipt, "status": "ready", "groups": [],
+           "meeting": "2026-03-31", "cutoff_at": "2026-03-30T17:00:00+09:00",
+           "analysis_case": {"case_id": "id", "ballots": {"1": {}, "2": {}}}}
+
+    async def finish(mcp, current, request):
+        validated.append([b["ballot_unit_id"] for b in request["ballots"]])
+        return {**current, "status": "done"}, None
+    monkeypatch.setattr(portfolio, "finish_company", finish)
+
+    async def scenario():
+        key = _ctx_opendart_key.set("staged-test")
+        try:
+            batch = access("new", ["가", "나"])[0]
+            access(batch, [], [record(row)], prepared=True)
+            async def submit(unit):
+                return json.loads(await server.call(mode="finish", batch_id=batch, continue_analysis=False,
+                    judgments=[{"company":"가","partial":True,"ballots":[{"ballot_unit_id":unit,"decision":"FOR"}]}]))
+            first = await submit("2")
+            assert first["page"][0]["remaining_ballot_ids"] == ["1"] and not validated
+            assert first["companies"][0]["status"] == "ready"
+            assert (await submit("2"))["page"][0]["staged_ballots"] == 1
+            verified = await submit("1")
+            assert validated == [["1", "2"]] and verified["companies"][0]["status"] == "done"
+            assert not (await submit("1"))["page"]
+        finally:
+            _ctx_opendart_key.reset(key)
+
+    asyncio.run(scenario())
+
+
+def test_idle_widget_resumes_unread_evidence_once_for_each_new_checkpoint(monkeypatch):
+    from open_proxy_mcp.services import voting_batch as batch, voting_evidence
+    clock = [1000.]
+    monkeypatch.setattr(batch.time, "monotonic", lambda: clock[0])
+    key = _ctx_opendart_key.set("evidence-resume")
+    try:
+        handle = batch.access("new", ["가","나"], active=True)[0]
+        first = voting_evidence.pack(handle, {"page":[{"company":"가","analysis_material":{
+            "ballots_draft":[{"ballot_unit_id":"1"}],"notice_sections":"근거 " * 15000}}],
+            "next_action":{"mode":"finish"}})
+        clock[0] += 100
+        point = batch.claim_widget_company(handle,"message")["evidence"]
+        assert point["offset"] == 1 and point["received"] == 1
+        assert batch.claim_widget_company(handle,"message") is None
+        voting_evidence.read_page(handle,first["work_id"],2)
+        batch.access(handle,[],active=True)
+        assert batch.claim_widget_company(handle,"message") is None
+        clock[0] += 100
+        again = batch.claim_widget_company(handle,"message")["evidence"]
+        assert again["offset"] == 1 and again["received"] == 2
+        assert batch.claim_widget_company(handle,"message") is None
+    finally:
+        _ctx_opendart_key.reset(key)
