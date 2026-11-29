@@ -220,9 +220,8 @@ def test_breakdown_renders_all_four_axes_with_provenance():
     # 칸막이 — 어느 축이 감사 대상인지 출력에 남아야 한다
     assert "K-IFRS 1108 영업부문 · 외부감사 대상" in out
     assert "외부감사 대상 아님" in out
-    # by_trade 는 II 매출실적표라 정의상 늘 별도 → 라벨에 못박아도 된다.
     # by_region 은 회사마다 갈리므로 **라벨이 아니라 노드**가 싣는다.
-    assert "**별도**" in out                      # by_trade 라벨
+    assert "**별도**" not in out                      # by_trade 라벨
     assert "연결 재무제표 주석 기준" in out          # by_region 노드에서 온 값
     assert "단일부문 선언" in out and "전력기기" in out and "국내" in out
     assert "자가검산: 단위 백만원" in out
@@ -303,7 +302,7 @@ def test_trade_table_is_not_rendered_twice_in_the_bundle():
     out = _r(_rb(geo={"status": "SUCCESS", "unit": "백만원",
                       "items": [{"name": "외국", "revenue": 3_147_338}]},
                  trade=trade, available=["by_region", "by_trade"]))
-    assert out.count("II 매출실적표 (별도 기준)") == 1
+    assert out.count("**II 매출실적표**") == 1
 
 
 def test_region_table_carries_its_unit_in_the_header():

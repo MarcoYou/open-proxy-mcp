@@ -56,11 +56,11 @@ def test_inline_export_label_and_malformed_cells_are_still_read():
         assert result["domestic_krw"] == 2_000_000
 
 
-def test_nested_table_keeps_existing_recursive_row_semantics():
+def test_nested_table_counts_only_its_own_rows():
     html = "<P>(단위 : 천원)</P><TABLE><TR><TD>매출액" + TABLE + "</TD></TR></TABLE>"
     result = bd._export_from_biz_table(html)
-    assert result["rows_summed"] == 2
-    assert result["export_krw"] == 2_000_000
+    assert result["rows_summed"] == 1
+    assert result["export_krw"] == 1_000_000
     assert result["domestic_krw"] == 2_000_000
 
 
@@ -127,3 +127,52 @@ def test_large_fragment_preserves_original_path(monkeypatch):
 @pytest.mark.parametrize("html", ["", "<P>매출액 수출 1,000</P>", "<TABLE><TR><TD>매출액 1,000</TD></TR></TABLE>"])
 def test_absent_export_table_stays_absent(html):
     assert bd._export_from_biz_table(html) is None
+
+
+@pytest.mark.parametrize("prefix", ["", "<!DOCTYPE html>"])
+def test_consolidated_trade_total_keeps_current_period_and_excludes_product_rows(prefix):
+    table = """
+    <p>가. 매출실적 - 아래 매출실적은 연결재무정보 기준으로 작성되었습니다.</p>
+    <p>(단위 : 백만원)</p>
+    <table><tr><th>매출유형</th><th>구분</th><th>제31기</th><th>제30기</th></tr>
+    <tr><td rowspan="2">제품</td><td>수출</td><td>199,813</td><td>305,540</td></tr>
+    <tr><td>내수</td><td>103,907</td><td>44,156</td></tr>
+    <tr><td rowspan="3">합 계</td><td>내수</td><td>109,837</td><td>59,894</td></tr>
+    <tr><td>수출</td><td>200,856</td><td>349,499</td></tr>
+    <tr><td>합계</td><td>310,693</td><td>409,393</td></tr></table>
+    """
+    result = bd._export_from_biz_table(prefix + table)
+    assert (result["export_krw"], result["domestic_krw"]) == (200856000000, 109837000000)
+    assert result["export_share_pct"] == 64.6
+    assert "연결" in result["basis"]
+
+
+def test_small_or_dashed_current_period_never_reads_previous_year():
+    table = """<table><tr><th>매출</th><th>당기</th><th>전기</th></tr>
+    <tr><td>수출</td><td>-</td><td>50,329</td></tr>
+    <tr><td>내수</td><td>23</td><td>44,156</td></tr></table>"""
+    result = bd._export_from_biz_table(table)
+    assert (result["export_krw"], result["domestic_krw"]) == (0, 23000000)
+    assert result["export_share_pct"] == 0
+
+
+def test_department_subtotal_and_unrelated_department_details_are_disjoint():
+    table = """<table><tr><th>매출</th><th>유형</th><th>구분</th><th>당기</th></tr>
+    <tr><td>장비</td><td>A</td><td>수출</td><td>9</td></tr>
+    <tr><td>장비</td><td>A</td><td>내수</td><td>1</td></tr>
+    <tr><td>장비</td><td>소계</td><td>수출</td><td>9</td></tr>
+    <tr><td>장비</td><td>소계</td><td>내수</td><td>1</td></tr>
+    <tr><td>서비스</td><td>B</td><td>수출</td><td>2</td></tr>
+    <tr><td>서비스</td><td>B</td><td>내수</td><td>8</td></tr></table>"""
+    got = bd._export_from_biz_table(table)
+    assert (got["export_krw"], got["domestic_krw"], got["export_share_pct"]) == (11000000, 9000000, 55.0)
+
+
+def test_blank_current_amount_cannot_be_replaced_by_another_period():
+    assert bd._export_from_biz_table(TABLE.replace("<TE>1,000</TE>", "<TE></TE><TE>7,000</TE>")) is None
+
+
+@pytest.mark.parametrize("prefix", ["", "<!DOCTYPE html>"])
+def test_next_company_heading_does_not_change_trade_basis(prefix):
+    table = prefix + "<p>② 현대자동차 매출현황(별도기준)</p>" + TABLE + "<p>③ 현대로템 매출실적(연결기준)</p>"
+    assert "별도 기준" in bd._export_from_biz_table(table)["basis"]

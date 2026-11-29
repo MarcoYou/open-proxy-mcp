@@ -1508,7 +1508,10 @@ async def _fetch_getdoc(client, rcept_no: str) -> dict:
 
 _EXP_UNITS = {"원": 1, "천원": 1_000, "백만원": 1_000_000, "십억원": 1_000_000_000,
               "억원": 100_000_000}
-_EXP_NUM = re.compile(r"^-?\(?\d{1,3}(?:,\d{3})+\)?$")
+_EXP_NUM = re.compile(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)")
+_TRADE_LABELS = {"수출": "수출", "국내": "내수", "내수": "내수"}
+_TOTAL_LABELS = {"소계", "합계", "총계", "총합계"}
+_TRADE_NOTE_PREFIXES = ("※", "주)", "(주)", "상기", "위 표")
 _EXP_NOISE = re.compile(r"특허|디자인|실용신안|상\s*표\s*권|소\s*재\s*지|연구")
 
 
@@ -1528,74 +1531,104 @@ def _export_candidate_rows_bs4(biz_html: str):
         soup = BeautifulSoup(biz_html, "lxml")
     except Exception:
         return
+    from open_proxy_mcp.services.segment_candidates import _table_to_grid
     for table in soup.find_all("table"):
-        if _is_export_table(table.get_text(" ", strip=True)):
-            unit = str(table.find_previous(string=re.compile(r"단위")) or "")
-            rows = [[c.get_text(" ", strip=True) for c in r.find_all(["td", "th", "te", "tu"])]
-                    for r in table.find_all("tr")]
-            yield unit, rows
+        if table.find("table") or not _is_export_table(table.get_text(" ", strip=True)):
+            continue
+        unit = str(table.find_previous(string=re.compile(r"단위")) or "")
+        captions = [t.get_text(" ", strip=True) for t in table.find_previous_siblings(limit=3) if t.name == "p"]
+        captions.extend(note for t in table.find_next_siblings(limit=2) if t.name == "p"
+                        and (note := t.get_text(" ", strip=True)).startswith(_TRADE_NOTE_PREFIXES))
+        yield unit, _table_to_grid(table), captions
 
 
 def _export_candidate_rows(biz_html: str):
+    from itertools import islice
+    from open_proxy_mcp.services.segment_candidates import _rows_to_grid, _TreeCell
     root = parse_fragment(biz_html)
     if root is None:
         yield from _export_candidate_rows_bs4(biz_html)
         return
     for table in root.iter("table"):
-        if _is_export_table(_export_node_text(table)):
-            units = _EXPORT_PREVIOUS_UNIT(table)
-            unit = str(units[-1]) if units else ""
-            rows = [[_export_node_text(c) for c in r.iterdescendants("td", "th", "te", "tu")]
-                    for r in table.iterdescendants("tr")]
-            yield unit, rows
+        if next(table.iterdescendants("table"), None) is not None or not _is_export_table(_export_node_text(table)):
+            continue
+        units = _EXPORT_PREVIOUS_UNIT(table)
+        unit = str(units[-1]) if units else ""
+        captions = [_export_node_text(t) for t in islice(table.itersiblings(preceding=True), 3) if t.tag == "p"]
+        captions.extend(note for t in islice(table.itersiblings(), 2) if t.tag == "p"
+                        and (note := _export_node_text(t)).startswith(_TRADE_NOTE_PREFIXES))
+        grid = _rows_to_grid([_TreeCell(cell) for cell in row.iterchildren("td", "th", "te", "tu")]
+                             for row in table.iterdescendants("tr"))
+        yield unit, grid, captions
+
+
+def _trade_amount(cell: str) -> int | None:
+    value = cell.strip()
+    if value in {"-", "–", "—"}:
+        return 0
+    negative = value.startswith("-") or (value.startswith("(") and value.endswith(")"))
+    digits = value[1:-1] if value.startswith("(") and value.endswith(")") else value.removeprefix("-")
+    if not _EXP_NUM.fullmatch(digits):
+        return None
+    return (-1 if negative else 1) * int(digits.replace(",", ""))
+
+
+def _trade_amounts(rows):
+    """공시 합계 → 해당 범위 소계 → 나머지 품목 순서로, 겹치지 않는 행만 센다."""
+    details = []
+    totals = {}
+    for row in rows:
+        labels = [re.sub(r"\s+", "", cell) for cell in row]
+        for i, label in enumerate(labels[:-1]):
+            if label not in _TRADE_LABELS or labels[i + 1] == label:
+                continue
+            direction = _TRADE_LABELS[label]
+            # 바로 옆 당기 칸이 비거나 해석되지 않아도 뒤의 전기 금액을 가져오지 않는다.
+            value = _trade_amount(row[i + 1])
+            prefix = tuple(x for x in labels[:i] if x)
+            scope = next((prefix[:j] for j, part in enumerate(prefix) if part in _TOTAL_LABELS), None)
+            if scope is None:
+                details.append((prefix, direction, value))
+            else:
+                pair = totals.setdefault(scope, {})
+                # 같은 범위의 소계가 반복되어 어느 금액이 맞는지 판별할 수 없다.
+                pair[direction] = value if direction not in pair else None
+            break
+
+    # 상위 합계가 있으면 하위 합계와 품목은 모두 제외한다.
+    scopes = {key for key in totals if not any(key[:n] in totals for n in range(len(key)))}
+    if any(totals[key].keys() != {"수출", "내수"} for key in scopes):
+        return None
+    selected = [(side, value) for key in scopes for side, value in totals[key].items()]
+    selected.extend((side, value) for key, side, value in details
+                    if not any(key[:n] in scopes for n in range(len(key) + 1)))
+    if {side for side, _ in selected} != {"수출", "내수"} or any(value is None for _, value in selected):
+        return None
+    exports = [value for side, value in selected if side == "수출"]
+    domestic = sum(value for side, value in selected if side == "내수")
+    return sum(exports), domestic, len(exports)
 
 
 def _export_from_biz_table(biz_html: str) -> dict | None:
-    """II 매출실적표의 수출/내수 — {부문 × 품목}마다 반복되는 행을 전부 합산.
-
-    III 지역별과 **다른 지표**다(별도 기준 수출 vs 연결 기준 외국 수익). 그래도 함께
-    싣는 이유는 상호보완이기 때문이다 — 실측 75건 중 III 부문 주석이 없는 34건의
-    **31건이 II 에 수출 표기**를 갖는다. 두 값을 더하거나 비교하면 안 된다
-    (현대차 1.4x·대한제분 0.5x 로 방향이 양쪽으로 갈린다).
-
-    현대차는 수출 행이 품목마다 반복된다(승용 10.8조 + RV 26.9조 + …) — 첫 행만
-    읽으면 매출을 크게 과소평가한다.
-    """
+    """II 매출실적표에 공시된 당기 수출·내수와 표 주변에 명시된 회계 기준."""
     if not biz_html:
         return None
-    for unit_text, table_rows in _export_candidate_rows(biz_html):
+    for unit_text, rows, captions in _export_candidate_rows(biz_html):
+        amounts = _trade_amounts(rows)
+        if amounts is None:
+            continue
+        exports, domestic, count = amounts
+        total = exports + domestic
         um = re.search(r"단위\s*[:：]?\s*([가-힣]*원)", unit_text)
         unit = _EXP_UNITS.get(um.group(1), 1_000_000) if um else 1_000_000
-        exp = dom = 0
-        rows = 0
-        for cells in table_rows:
-            for i, cl in enumerate(cells):
-                k = re.sub(r"\s+", "", cl or "")
-                if k not in ("수출", "국내", "내수"):
-                    continue
-                nums = [c for c in cells[i + 1:] if _EXP_NUM.match(c.replace(" ", ""))]
-                if not nums:
-                    continue
-                v = int(nums[0].replace(" ", "").strip("()").replace(",", ""))
-                if k == "수출":
-                    exp += v
-                    rows += 1
-                else:
-                    dom += v
-                break
-        if rows:
-            tot = exp + dom
-            return {"export_krw": exp * unit, "domestic_krw": dom * unit,
-                    "export_share_pct": round(exp / tot * 100, 1) if tot else None,
-                    "rows_summed": rows,
-                    "basis": "II. 사업의 내용 4. 매출 및 수주상황 — 매출실적표(별도 기준 수출)",
-                    # 자료의 성격을 알려주는 것이지 나무라는 게 아니다 — 금지문("~하지 마세요")은
-                    # 읽는 사람을 불안하게 만들고, 실제로 흔한 일(기준이 다른 두 수치가 안 맞는 것)을
-                    # 사고처럼 보이게 한다. 무엇이 다른지만 담담히 밝힌다.
-                    "caveat": "별도 기준 수출입니다. 환율·회계기준·회사별 산정기준에 따라 "
-                              "손익계산서 수치나 연결 기준 지역별 수익과 정확히 같지 않을 수 "
-                              "있습니다.",
-                    }
+        bases = set(re.findall(r"(연결|별도|개별)(?:재무정보|재무제표)?기준",
+                               re.sub(r"\s+", "", " ".join(captions))))
+        basis = f"({bases.pop()} 기준)" if len(bases) == 1 else ""
+        return {"export_krw": exports * unit, "domestic_krw": domestic * unit,
+                "export_share_pct": round(exports / total * 100, 1) if total else None,
+                "rows_summed": count, "basis": f"II. 사업의 내용 4. 매출 및 수주상황 — 매출실적표{basis}",
+                "caveat": "수출·내수는 회사가 매출실적표에서 구분한 금액입니다. "
+                          "재무제표 주석의 지역별 매출과 집계 기준이 다를 수 있습니다."}
     return None
 
 
@@ -1717,7 +1750,7 @@ _REVENUE_AXIS_SOURCE = {
     #   · 귀속기준(고객 소재지)을 실제로 공시한 건 5.8%뿐이고 57건은 「본사 소재지 국가」(법인 소재지)
     # 실제 기준은 축 노드의 `basis`(XBRL 코드로 판별)와 `basis_caption`(원문 캡션)이 싣는다.
     "by_region": "III. 재무제표 주석 · K-IFRS 1108 ¶33 전사 차원 (매출만)",
-    "by_trade": "II. 사업의 내용 4 매출실적표 · **별도** 기준 · 수출/내수 (매출만)",
+    "by_trade": "II. 사업의 내용 4 매출실적표 · 수출/내수 (매출만)",
 }
 # 이익이 있는 축은 by_segment 하나뿐이다 — K-IFRS 1108 이 이익을 영업부문(¶23)에만 요구하고
 # 지역(¶33)엔 수익·비유동자산만 요구하기 때문이다. 지역별 이익이 필요하면 부문명이 지역·현지법인인
@@ -1727,8 +1760,8 @@ _REVENUE_AXIS_PROFIT = {"by_segment"}
 # 읽는 사람이 뭘 잘못한 것처럼 느끼게 한다. 자료의 성격을 알려주는 것이지 나무라는 게 아니다. 나머지(감사여부·검산·어느 축에 값이 있나)는
 # 축별 `source` 라벨과 `available`/`self_check` 줄이 이미 말하므로 여기서 반복하지 않는다.
 _REVENUE_BREAKDOWN_GUIDANCE = (
-    "네 축은 같은 매출을 다르게 자른 것이라 합하지 않습니다. 특히 by_region 은 연결, "
-    "by_trade 는 별도 기준이라 한쪽이 크기도 작기도 합니다(실측: 현대차 1.4배·대한제분 0.5배). "
+    "네 축은 같은 매출을 다르게 자른 것이라 합하지 않습니다. "
+    "지역별 매출과 수출·내수는 공시 표의 집계 기준을 확인하세요. "
     "제품별·부문별 매출 구분은 K-IFRS 기준과 다를 수 있습니다.")
 
 # 기본 반환 세트. 네 축은 revenue_breakdown 안으로 들어가므로 여기 없다 —
