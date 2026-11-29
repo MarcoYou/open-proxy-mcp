@@ -632,3 +632,25 @@ def test_quota_deadline_only_appears_while_waiting(monkeypatch):
         assert voting_jobs.quota_retry_at("quota-status") == 0
 
     asyncio.run(scenario())
+
+
+def test_long_evidence_pages_preserve_original_sources_and_rule_ids():
+    from open_proxy_mcp.services.voting_evidence import pack, read_page
+
+    long_text = "주주총회 소집공고에서 확인한 문장입니다. " * 1400
+    action = {"mode": "finish", "batch_id": "test-batch", "read_rules": "seen"}
+    row = {"company": "캠시스", "receipt": "20260720000069", "portfolio_record": "signed-record",
+           "analysis_material": {"ballots_draft": [{"ballot_unit_id": "2", "title": "정관 변경"}],
+                                 "notice_sections": long_text}}
+    original_rules = [{"id": f"rule-{i}", "text": "각 규칙의 원문 " * 30} for i in range(30)]
+    first = pack("test-batch", {"page": [row], "next_action": action, "rule_catalog": original_rules})
+    key = first["next_action"]["work_id"]
+    assert first["pages"] > 2
+    pages = [read_page("test-batch", key, i) for i in range(first["pages"])]
+    assert max(len(json.dumps(part, ensure_ascii=False)) for part in pages) < 7200
+    assert pages[-1]["next_action"] == action and read_page("other", key, 0)["status"] == "evidence_expired"
+    entries = [entry for page in pages for entry in page["evidence"]]
+    excerpts = [e for e in entries if e["field"] == ["캠시스", "notice_sections"]]
+    assert "".join(e["text"] for e in sorted(excerpts, key=lambda e: e["start"])) == long_text
+    assert [e["value"] for e in entries if e["field"][0] == "rule_catalog"] == original_rules
+    assert "signed-record" not in str(entries)

@@ -660,11 +660,11 @@ async function requestHostJudgment(view) {
     const {claim}=await portfolioCall(batch,{mode:"claim"});
     if(!claim || !active() || attemptedSampling.has(batch+"|"+claim.company)) return;
     attemptedSampling.add(batch+"|"+claim.company);
-    let packet=await portfolioCall(batch,{mode:"analyze",offset:claim.offset,page_size:1});
+    let packet=await portfolioCall(batch,{mode:"analyze",offset:claim.offset,page_size:1,full_evidence:true});
     while(packet.work_id && active()){
       await new Promise(resolve=>setTimeout(resolve,Math.max(2000,(packet.retry_after_seconds || 0)*1000)));
       if(!active()) return;
-      packet=await portfolioCall(batch,{mode:"resume",work_id:packet.work_id});
+      packet=await portfolioCall(batch,{mode:"resume",work_id:packet.work_id,full_evidence:true});
     }
     const item=packet.page?.find(row=>row.company===claim.company);
     const evidence=item?.analysis_material;

@@ -46,7 +46,7 @@ def register_tools(mcp):
                                      year: int | None = None, meeting_type: str | None = None, cutoff_at: str | None = None,
                                      judgments: list[dict] | None = None, batch_id: str = "", portfolio_name: str = "", work_id: str = "",
                                      known_progress: str = "", continue_analysis: bool = True,
-                                     stance: str = "", firmness: str = "", read_rules: str = "") -> str:
+                                     stance: str = "", firmness: str = "", read_rules: str = "", full_evidence: bool = False) -> str:
         """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
         when: 두 곳 이상의 회사명과 함께 정기·임시주총 의결권 분석을 요청할 때. 회사별 안건, 일괄 권고와 반대·검토 안건 비교.
         companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
@@ -62,6 +62,8 @@ def register_tools(mcp):
         read_rules: 현재 대화에서 전문을 이미 읽은 규칙 묶음 번호. 다음 호출에 next_action의 번호를 넘기면 같은 판본의 원문 중복을 줄인다. 새 대화나 분담 작업에서는 생략한다.
         work_id: 긴 조회는 먼저 전체 회사 위젯과 작업번호를 돌려준다. 같은 사용자 요청에서 mode=resume, batch_id, work_id로 자료를 받아 판단한다.
         offset: 생략하면 완료되지 않은 첫 회사부터 이어간다. 한도 대기 후에는 같은 batch_id와 조회 조건을 유지한다.
+        mode=evidence: 대량 분석 자료는 작은 쪽으로 나눠 보낸다. next_action의 batch_id·work_id·offset으로 나머지 쪽을 읽는다. 공시를 다시 조회하지 않는다.
+        full_evidence: 별도 클라이언트에서 회사별 서명 기록과 전체 자료를 한 응답으로 받아야 할 때만 true. 채팅에서는 기본 쪽 나눔을 쓴다.
         records: 준비 단계 및 회사별 최종 권고 응답의 portfolio_record 목록. 동일 연결에서 발급한 기록만 사용한다.
         workflow: 한 회사의 전체 표결 판단을 작성할 때마다 같은 batch_id와 그 회사의 judgments만 보내 즉시 검증한다.
             미완료 회사는 추가 사용자 입력 없이 이어간다. 호스트가 자체 병렬 작업을 지원하면 같은 비교번호의 서로 다른 offset에서 분담할 수 있다. 최종 회사까지 기다려 모으지 않는다. 여러 회사 판단이 이미 있으면 한 번에 보내도 된다.
@@ -79,7 +81,7 @@ def register_tools(mcp):
             mode = "finish"
         if page_size is None:
             page_size = 1 if mode == "analyze" and (batch_id or len(names) > 3) else 3
-        if mode not in {"analyze", "prepare", "finish", "compare", "resume", "claim", "claim_message", "pause_automatic"} or offset < -1 or not 1 <= page_size <= 30:
+        if mode not in {"analyze", "prepare", "finish", "compare", "resume", "claim", "claim_message", "pause_automatic", "evidence"} or offset < -1 or not 1 <= page_size <= 30:
             return "조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
         if portfolio_name and not batch_id and not names:
             batch_id = "named"
@@ -100,13 +102,17 @@ def register_tools(mcp):
             try:
                 batch_id, names, cached_records, policy, selection = access(
                     batch_id, names, records or [], portfolio_name, selection, policy=policy, include_context=True,
-                    active=mode in {"analyze", "finish", "resume", "prepare"})
+                    active=mode in {"analyze", "finish", "resume", "prepare", "evidence"})
             except ValueError as error:
                 return str(error)
         year, meeting_type, cutoff_at = selection
         year, meeting_type, cutoff_at = year or 0, meeting_type or "auto", cutoff_at or ""
         if not names:
             return "회사 목록, 조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
+        if mode == "evidence":
+            from open_proxy_mcp.services.voting_evidence import read_page
+            result = read_page(batch_id, work_id, max(offset, 0))
+            return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
         if mode in {"claim", "claim_message", "pause_automatic"}:
             from open_proxy_mcp.services.voting_batch import claim_widget_company
             action = {"claim": "sample", "claim_message": "message", "pause_automatic": "pause"}[mode]
@@ -193,6 +199,16 @@ def register_tools(mcp):
             except ValueError as error:
                 return str(error)
             if result is not None:
+                if not full_evidence and isinstance(result, MeetingText) and len(result.encode()) > 20000:
+                    from open_proxy_mcp.services.voting_evidence import pack
+                    part = pack(batch_id, json.loads(result))
+                    if part:
+                        part["analysis_policy"] = policy
+                        part["completed"] = sum(r["status"] in {"done", "reported"}
+                                                for r in result.widget_meta["opm/agenda"]["companies"])
+                        part["total"] = len(names)
+                        return MeetingText(json.dumps(part, ensure_ascii=False, separators=(",", ":")),
+                                           "opm/agenda", result.widget_meta["opm/agenda"])
                 return result
             _, _, current = access(batch_id, names)
             rows, invalid = combine(names, [*current, *(records or [])])
