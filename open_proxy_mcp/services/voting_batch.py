@@ -19,6 +19,7 @@ class Batch:
     owner: bytes
     names: tuple[str, ...]
     expires: float
+    selection: tuple = ()
     title: str = ""
     records: dict[str, str] = field(default_factory=dict)
 
@@ -26,7 +27,7 @@ class Batch:
 _batches: dict[str, Batch] = {}
 
 
-def access(handle, names, additions=(), title=""):
+def access(handle, names, additions=(), title="", selection=()):
     """Atomically merge verified completions and return a consistent copy of the roster."""
     key = _ctx_opendart_key.get()
     if not key:
@@ -55,10 +56,12 @@ def access(handle, names, additions=(), title=""):
             if not names or len(_batches) >= _BATCHES:
                 raise ValueError("비교 목록을 저장할 수 없습니다. 회사 목록과 페이지별 완료 기록으로 계속할 수 있습니다.")
             handle = secrets.token_urlsafe(16)
-            _batches[handle] = Batch(owner, tuple(names), now + _TTL, title=title)
+            _batches[handle] = Batch(owner, tuple(names), now + _TTL, selection=selection, title=title)
         batch = _batches.get(handle)
         if not batch or batch.owner != owner:
             raise ValueError("이 연결에서 비교번호를 찾을 수 없습니다. 페이지별 완료 기록으로 복원하세요.")
+        if selection and batch.selection and selection != batch.selection:
+            raise ValueError("비교번호의 조회 조건이 다릅니다. 같은 연도·주총 종류·기준시각을 사용하세요.")
         if names and tuple(names) != batch.names:
             raise ValueError("비교번호의 회사 목록이 다릅니다. 원래 순서를 사용하거나 회사 목록을 생략하세요.")
         updates = {}
@@ -78,5 +81,7 @@ def access(handle, names, additions=(), title=""):
         increase = sum(len(token) - len(batch.records.get(name, "")) for name, token in updates.items())
         if size + increase > _BYTES:
             raise ValueError("임시 비교 용량이 찼습니다. 페이지별 완료 기록으로 비교하세요.")
+        if updates:
+            batch.expires = now + _TTL
         batch.records.update(updates)
         return handle, list(batch.names), list(batch.records.values())

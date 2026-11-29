@@ -45,6 +45,19 @@ def decisions(items):
         yield from decisions(item.get("children", []))
 
 
+MEETING_TYPES = {"annual": "정기주총", "extraordinary": "임시주총"}
+ISSUE_LABELS = {"against": "반대 권고 있음", "review": "검토 필요", "clear": "이슈 없음", "open": "분석 미완료"}
+
+
+def issue_category(row):
+    if row["status"] not in {"done", "reported"}:
+        return "open"
+    choices = {item["decision"] for item in decisions(row.get("groups") or [])}
+    if "AGAINST" in choices:
+        return "against"
+    return "clear" if choices == {"FOR"} else "review"
+
+
 def advice_row(view, arguments):
     report = arguments.get("report") or {}
     if not report.get("portfolio") or not view.get("company") or not view.get("receipt"):
@@ -59,11 +72,13 @@ def advice_row(view, arguments):
     incomplete = not verified or view["problems"] or any(row.get("unchecked") for row in votes)
     prepared = read_record(report.get("portfolio_preparation"))
     name = view["company"]
+    meeting_type = None
     if prepared and prepared.get("canonical") == name and prepared.get("receipt") == view["receipt"]:
         name = prepared["company"]
+        meeting_type = prepared.get("meeting_type")
     status = "reported" if report.get("portfolio_export") else "done"
     return {"company": name, "canonical": view["company"], "receipt": view["receipt"], "meeting": report.get("meeting", ""),
-            "status": "review" if incomplete else status, "groups": groups, "settings": view["settings"],
+            "meeting_type": meeting_type, "status": "review" if incomplete else status, "groups": groups, "settings": view["settings"],
             "cutoff_at": arguments.get("cutoff_at", ""), "problems": view["problems"],
             "reason": "" if verified else "전체 표결 목록과 기준시각의 대조 필요"}
 
@@ -98,7 +113,7 @@ async def prepare_company(company, year, meeting_type, cutoff, receipt=""):
         return {"company": company, "status": "unavailable", "reason": "회차 또는 소집공고를 특정할 수 없습니다."}
     cutoff = cutoff or (date.fromisoformat(day[:10]) - timedelta(days=1)).isoformat() + "T17:00:00+09:00"
     return {"company": company, "canonical": data.get("canonical_name") or company, "status": "ready",
-            "receipt": target, "meeting": day, "cutoff_at": cutoff, "groups": data.get("agendas") or []}
+            "receipt": target, "meeting": day, "meeting_type": selection.get("meeting_type"), "cutoff_at": cutoff, "groups": data.get("agendas") or []}
 
 
 def combine(companies, records):
@@ -132,6 +147,8 @@ async def analysis_material(mcp, row, rule_catalog):
     case = json.loads(await start(company=row["canonical"], notice_rcept_no=row["receipt"], cutoff_at=row["cutoff_at"]))
     if case.get("status") == "start_in_progress":
         return {key: case[key] for key in ("status", "elapsed_s", "next") if key in case}
+    if case.get("error") == "rate_limited":
+        return {k: case[k] for k in ("error", "retry_after_seconds") if k in case}
     ballots = case.get("ballots_draft", [])
     if not ballots or not case.get("case_id"):
         return {"error": case.get("error") or "표결 단위를 확인할 수 없습니다."}
@@ -179,6 +196,8 @@ async def finish_company(mcp, row, request):
     company, receipt, cutoff = row["canonical"], row["receipt"], row["cutoff_at"]
     options = request.get("settings") or {}
     st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))
+    if st.get("error") == "rate_limited":
+        return {**row, "reason": "분석 호출 한도 대기", "retry_after_seconds": st.get("retry_after_seconds", 3600)}, None
     if st.get("status") == "start_in_progress":
         return {**row, "status": "ready", "processing": True, "reason": st.get("next") or "공시를 수집하고 있습니다."}, None
     if (not st.get("case_id") or not st.get("ballots_draft") or st.get("company") != company

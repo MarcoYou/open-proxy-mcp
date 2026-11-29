@@ -8,18 +8,19 @@ from datetime import datetime
 from mcp.types import ToolAnnotations
 
 from ._meeting_views import MeetingText
-from open_proxy_mcp.services.voting_portfolio import analysis_material, combine, decisions, finish_company, prepare_company, record
+from open_proxy_mcp.services.voting_portfolio import analysis_material, combine, decisions, finish_company, issue_category, prepare_company, record
 
 
 def summary(row):
     counts = Counter(item["decision"] for item in decisions(row.get("groups", [])))
-    return {"company": row["company"], "status": row["status"], "counts": dict(counts)}
+    return {"company": row["company"], "status": row["status"], "meeting": row.get("meeting"), "meeting_type": row.get("meeting_type"),
+            "issue_category": issue_category(row), "counts": dict(counts)}
 
 
 def register_tools(mcp):
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True))
     async def proxy_advice_portfolio(companies: list[str] | None = None, records: list[str] | None = None,
-                                     mode: str = "analyze", offset: int = 0, page_size: int = 3,
+                                     mode: str = "analyze", offset: int = -1, page_size: int = 3,
                                      year: int = 0, meeting_type: str = "auto", cutoff_at: str = "",
                                      judgments: list[dict] | None = None, batch_id: str = "", portfolio_name: str = "") -> str:
         """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
@@ -30,6 +31,7 @@ def register_tools(mcp):
         mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
         mode=finish: 회사별 판단문을 한꺼번에 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
             receipt(소집공고), meeting_type(선택, 임시는 extraordinary), cutoff_at(선택), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
+        offset: 생략하면 완료되지 않은 첫 회사부터 이어간다. 한도 대기 후에는 같은 batch_id와 조회 조건을 유지한다.
         records: 준비 단계 및 회사별 최종 권고 응답의 portfolio_record 목록. 동일 연결에서 발급한 기록만 사용한다.
         workflow: 공시와 규칙을 읽고 각 회사 판단을 작성한다. 마지막 호출은 전체 회사 목록과 회사별 judgments를
             mode=finish로 함께 보낸다. 이미 공시와 판단이 있으면 준비 기록 없이 실행할 수 있다. 한 쪽에 담긴 회사는
@@ -43,20 +45,22 @@ def register_tools(mcp):
         """
         from open_proxy_mcp.services.voting_batch import access
         names = list(dict.fromkeys(n.strip() for n in companies or [] if n.strip()))
-        if mode not in {"analyze", "prepare", "finish", "compare"} or offset < 0 or not 1 <= page_size <= 30:
+        if mode not in {"analyze", "prepare", "finish", "compare"} or offset < -1 or not 1 <= page_size <= 30:
             return "조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
         if portfolio_name and not batch_id and not names:
             batch_id = "named"
         if portfolio_name and not batch_id and mode == "compare":
             batch_id = "named"
-        if not batch_id and mode == "analyze" and offset == 0 and len(names) > page_size and not records:
+        if not batch_id and mode == "analyze" and offset <= 0 and len(names) > page_size and not records:
             from open_proxy_mcp.dart.client import _ctx_opendart_key
             if _ctx_opendart_key.get():
                 batch_id = "new"
         cached_records = []
+        selection = (year, meeting_type, cutoff_at)
         if batch_id:
             try:
-                batch_id, names, cached_records = access(batch_id, names, records or [], portfolio_name)
+                batch_id, names, cached_records = access(batch_id, names, records or [], portfolio_name,
+                                                         selection if mode != "compare" else ())
             except ValueError as error:
                 return str(error)
         if not names:
@@ -68,6 +72,9 @@ def register_tools(mcp):
             except ValueError:
                 return "분석 기준시각에 날짜와 시간대를 포함하세요."
         rows, invalid = combine(names, [*cached_records, *(records or [])])
+        unfinished = [i for i, name in enumerate(names) if rows[name]["status"] not in {"done", "reported"}]
+        if offset == -1:
+            offset = unfinished[0] if unfinished else len(names)
         page = []
         publications = {}
         rule_catalog = []
@@ -77,7 +84,7 @@ def register_tools(mcp):
                 if (mode == "prepare" and rows[name]["status"] in {"ready", "review", "done", "reported"}
                         or mode == "analyze" and rows[name]["status"] in {"done", "reported"} or rows[name].get("conflict")):
                     continue
-                if mode == "finish" and (name not in judgments_by_company or rows[name]["status"] == "done"):
+                if mode == "finish" and (name not in judgments_by_company or rows[name]["status"] in {"done", "reported"}):
                     continue
                 if i:
                     await asyncio.sleep(.4)
@@ -102,6 +109,11 @@ def register_tools(mcp):
                 rows[name] = row
                 item = {k: v for k, v in row.items() if k != "groups"}
                 item["portfolio_record"] = record(row)
+                if batch_id and mode == "finish" and row["status"] == "done":
+                    try:
+                        access(batch_id, names, [item["portfolio_record"]])
+                    except ValueError as error:
+                        return str(error)
                 if row["status"] == "ready":
                     item["analysis_arguments"] = {"company": row["canonical"], "notice_rcept_no": row["receipt"],
                                                   "cutoff_at": row["cutoff_at"]}
@@ -116,9 +128,11 @@ def register_tools(mcp):
                                                "unchecked": b.get("unchecked")} for b in decisions(row.get("groups", []))
                                               if b.get("problems") or b.get("unchecked")]
                 page.append(item)
+                if item.get("retry_after_seconds") or (item.get("analysis_material") or {}).get("error") == "rate_limited":
+                    break
         if batch_id and mode == "finish":
             try:
-                _, _, cached_records = access(batch_id, names, [p["portfolio_record"] for p in page if p.get("portfolio_record")])
+                _, _, cached_records = access(batch_id, names)
             except ValueError as error:
                 return str(error)
             completed, _ = combine(names, cached_records)
@@ -126,6 +140,8 @@ def register_tools(mcp):
         next_offset = offset + page_size if mode != "compare" and offset + page_size < len(names) else None
         if mode in {"prepare", "analyze"} and all(r["status"] in {"done", "reported"} for r in rows.values()):
             next_offset = None
+        for row in rows.values():
+            row["issue_category"] = issue_category(row)
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
         from open_proxy_mcp.services.voting_workbook import portfolio_workbook
         view["workbook"] = portfolio_workbook(view["companies"])
@@ -154,14 +170,28 @@ def register_tools(mcp):
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": mode, "companies": names,
                                     "instruction": "공시 수집 중입니다. 같은 회차와 인자로 20~30초 뒤 재조회하세요. "
                                                    "이미 작성한 판단문을 유지하고 수집 중인 회사를 미완료로 둡니다."}
-        if next_offset is not None:
+        waits = [p.get("retry_after_seconds") or (p.get("analysis_material") or {}).get("retry_after_seconds") for p in page]
+        waits = [n for n in waits if isinstance(n, (int, float))]
+        if waits:
+            brief["retry_after_seconds"] = max(1, max(waits))
+            brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": mode, "companies": names,
+                                    "instruction": "한도가 풀리는 시각부터 미완료 회사만 이어가세요."}
+        if mode == "finish" and batch_id and "next_action" not in brief:
+            remaining = [i for i, name in enumerate(names) if rows[name]["status"] not in {"done", "reported"}]
+            next_offset = remaining[0] if remaining else None
+            brief["next_offset"] = next_offset
+        if waits:
+            brief["next_offset"] = None
+        elif next_offset is not None:
             brief["continue_page"] = {"mode": "analyze", "offset": next_offset, "page_size": page_size,
                                       "instruction": "같은 요청 안에서 다음 회사도 분석하세요. 끝나면 전체 비교를 여세요."}
+        if "continue_page" in brief:
+            brief["continue_page"].update(year=year, meeting_type=meeting_type, cutoff_at=cutoff_at)
+            if batch_id:
+                brief["continue_page"]["batch_id"] = batch_id
         if "next_action" in brief:
-            brief["next_action"].update(offset=offset, page_size=page_size)
+            brief["next_action"].update(offset=offset, page_size=page_size, year=year, meeting_type=meeting_type, cutoff_at=cutoff_at)
             if batch_id:
                 brief["next_action"]["batch_id"] = batch_id
-                if "continue_page" in brief:
-                    brief["continue_page"]["batch_id"] = batch_id
             brief = {"next_action": brief.pop("next_action"), **brief}
         return MeetingText(json.dumps(brief, ensure_ascii=False, separators=(",", ":")), "opm/agenda", view)

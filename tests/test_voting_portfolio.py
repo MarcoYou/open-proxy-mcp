@@ -159,3 +159,56 @@ def test_workbook_excludes_unresolved_counts_and_keeps_literal_cell_text():
         assert len(ballots.findall(".//s:row", ns)) == 2
         assert ballots.find(".//s:f", ns) is None
         assert "=1+1" in book.read("xl/sharedStrings.xml").decode()
+
+
+def test_cancellation_preserves_each_verified_company(monkeypatch):
+    import pytest
+    from open_proxy_mcp.services.voting_batch import access
+    from open_proxy_mcp.tools import proxy_advice_portfolio as tool
+
+    class Server:
+        def tool(self, **options):
+            def register(fn):
+                self.call = fn
+                return fn
+            return register
+
+    server = Server()
+    tool.register_tools(server)
+    calls = []
+
+    async def prepare(name, *args):
+        calls.append(name)
+        if name == "나":
+            raise asyncio.CancelledError
+        return {"company": name, "canonical": name, "receipt": "20260720000069",
+                "meeting_type": "extraordinary", "status": "ready", "groups": []}
+
+    async def finish(mcp, row, request):
+        return {**row, "status": "done", "groups": [{"id": "1", "decision": "AGAINST"}]}, None
+
+    monkeypatch.setattr(tool, "prepare_company", prepare)
+    monkeypatch.setattr(tool, "finish_company", finish)
+    key = _ctx_opendart_key.set("cancel-test")
+    try:
+        handle, names, _ = access("new", ["가", "나"])
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(server.call(mode="finish", batch_id=handle, judgments=[{"company": n} for n in names]))
+        result = json.loads(asyncio.run(server.call(mode="compare", batch_id=handle)))
+        assert [(r["status"], r["issue_category"]) for r in result["companies"]] == [("done", "against"), ("pending", "open")]
+        assert result["companies"][0]["meeting_type"] == "extraordinary"
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(server.call(batch_id=handle, page_size=1))
+        assert calls == ["가", "나", "나"]
+    finally:
+        _ctx_opendart_key.reset(key)
+
+
+def test_issue_categories_use_companies_and_exclude_unresolved_votes():
+    from open_proxy_mcp.services.voting_portfolio import issue_category
+    for status, votes, expected in [
+        ("done", ["FOR", "AGAINST", "REVIEW"], "against"), ("reported", ["FOR"], "clear"),
+        ("done", ["FOR", "REVIEW"], "review"), ("done", ["ABSTAIN"], "review"),
+        ("done", [], "review"), ("ready", ["AGAINST"], "open")
+    ]:
+        assert issue_category({"status": status, "groups": [{"decision": v} for v in votes]}) == expected
