@@ -29,6 +29,9 @@ class Batch:
     completed: set[str] = field(default_factory=set)
     widget_claim_until: float = 0
     widget_company: str = ""
+    last_activity: float = field(default_factory=time.monotonic)
+    prompted_count: int = -1
+    automatic_paused: bool = False
     rule_sets: dict[str, frozenset[str]] = field(default_factory=dict)
 
 
@@ -46,7 +49,7 @@ def owner_machine(handle, key):
     return match[1] if hmac.compare_digest(expected, tag) else None
 
 
-def access(handle, names, additions=(), title="", selection=(), *, prepared=False, policy=None, include_context=False):
+def access(handle, names, additions=(), title="", selection=(), *, prepared=False, policy=None, include_context=False, active=False):
     """Atomically merge verified completions and return a consistent copy of the roster."""
     key = _ctx_opendart_key.get()
     if not key:
@@ -126,6 +129,8 @@ def access(handle, names, additions=(), title="", selection=(), *, prepared=Fals
             batch.expires = now + _TTL
         batch.records.update(updates)
         batch.completed.update(row["company"] for row, _ in verified if row["company"] in updates and row["status"] in {"done", "reported"})
+        if active or updates:
+            batch.last_activity = now
         if creating:
             _batches[handle] = batch
         result = handle, list(batch.names), list(batch.records.values())
@@ -151,7 +156,7 @@ def rule_checkpoint(handle, previous, received):
             batch.rule_sets[fingerprint] = combined
         return known, fingerprint
 
-def claim_widget_company(handle):
+def claim_widget_company(handle, action="sample"):
     """Serialize host-model requests from multiple widgets attached to the same roster."""
     key = _ctx_opendart_key.get()
     owner = hashlib.sha256(key.encode()).digest() if key else None
@@ -160,6 +165,17 @@ def claim_widget_company(handle):
         batch = _batches.get(handle)
         if not batch or batch.owner != owner or batch.expires <= now:
             return None
+        if action == "pause":
+            batch.automatic_paused = True
+            return {"paused": True}
+        if batch.automatic_paused:
+            return None
+        if action == "message":
+            count = len(batch.completed)
+            if count >= len(batch.names) or now - batch.last_activity < 90 or batch.prompted_count == count:
+                return None
+            batch.prompted_count = count
+            return {"completed": count, "total": len(batch.names)}
         if batch.widget_claim_until > now and batch.widget_company not in batch.completed:
             return None
         for offset, name in enumerate(batch.names):

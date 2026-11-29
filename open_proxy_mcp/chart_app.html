@@ -615,9 +615,13 @@ function workbookButton(file) {
   return control;
 }
 let watchTimer, watchRequest, hostTools = false, watchSequence = 0, updatePortfolio;
-let hostSampling = false, requestedBatch = "", samplingBusy = false, samplingClosed = false;
+let bridgeMessage = false, bridgeTools = false, hostMessage = false, hostSampling = false, requestedBatch = "", samplingBusy = false, samplingClosed = false;
 const bridgeReplies = new Map();
 const attemptedSampling = new Set();
+let continuationLine, pauseContinuation;
+function notifyContinuation(text) {
+  if (continuationLine) continuationLine.textContent=text;
+}
 function bridgeRequest(method,params) {
   return new Promise((resolve,reject)=>{
     const id="analysis-"+(++watchSequence);
@@ -631,15 +635,27 @@ function bridgeRequest(method,params) {
   });
 }
 async function portfolioCall(batch,args) {
-  const result=await bridgeRequest("tools/call",{name:"proxy_advice_portfolio",arguments:{...args,batch_id:batch}});
+  const parameters={...args,batch_id:batch};
+  const result=bridgeTools ? await bridgeRequest("tools/call",{name:"proxy_advice_portfolio",arguments:parameters})
+    : await window.openai.callTool("proxy_advice_portfolio",parameters);
   return JSON.parse(result.structuredContent?.result || result.content.find(block=>block.type==="text").text);
 }
 async function requestHostJudgment(view) {
   const batch=view.follow_batch;
   const active=()=>!samplingClosed && batch===requestedBatch && renderedChart?.follow_batch===batch;
-  if(!hostSampling || samplingBusy || !active()) return;
+  if((!hostSampling && !hostMessage) || samplingBusy || !active()) return;
   samplingBusy=true;
   try {
+    if(!hostSampling) {
+      const {claim}=await portfolioCall(batch,{mode:"claim_message"});
+      if(!claim || !active()) return;
+      const text="OPM 자동 이어가기 · "+claim.completed+"/"+claim.total+"개사 검증 완료. "
+        +"비교번호 "+batch+"의 기존 설정과 완료 결과를 유지하고, 첫 미완료 회사부터 의결권 판단과 검증을 이어가 주세요.";
+      if(bridgeMessage) await bridgeRequest("ui/message",{role:"user",content:[{type:"text",text}]});
+      else await window.openai.sendFollowUpMessage({prompt:text,scrollToBottom:false});
+      notifyContinuation("OPM이 이 채팅에 미완료 회사의 분석을 요청했습니다.");
+      return;
+    }
     const {claim}=await portfolioCall(batch,{mode:"claim"});
     if(!claim || !active() || attemptedSampling.has(batch+"|"+claim.company)) return;
     attemptedSampling.add(batch+"|"+claim.company);
@@ -667,7 +683,7 @@ async function requestHostJudgment(view) {
     await portfolioCall(batch,{mode:"finish",continue_analysis:false,
       judgments:[{company:claim.company,receipt:item.receipt,ballots:draft.ballots}]});
   } catch {
-    // The chat remains the author when the host declines sampling or validation needs more evidence.
+    if(!hostSampling) notifyContinuation("이 채팅에서 자동 이어가기 요청을 전달하지 못했습니다.");
   } finally { samplingBusy=false; }
 }
 let portfolioOnScreen = true;
@@ -676,6 +692,7 @@ if (typeof IntersectionObserver === "function") {
 }
 function samplingCapabilityLabel() {
   return hostSampling && hostTools ? "이 연결에서는 열린 위젯이 다음 회사의 판단을 요청할 수 있습니다."
+    : hostMessage && hostTools ? "진행이 멈추면 OPM이 이 채팅에 자동 이어가기 메시지를 보냅니다."
     : "이 연결에서는 채팅이 다음 회사의 판단을 작성합니다.";
 }
 function watchPortfolio(view, delay=12000) {
@@ -683,11 +700,29 @@ function watchPortfolio(view, delay=12000) {
   watchRequest = null;
   if (!view.follow_batch || !hostTools) return;
   watchTimer = setTimeout(() => {
-    if (document.hidden || !portfolioOnScreen) { watchPortfolio(view, delay); return; }
+    if ((document.hidden || !portfolioOnScreen) && (requestedBatch!==view.follow_batch || samplingClosed)) { watchPortfolio(view, delay); return; }
     watchRequest = {id:"portfolio-"+(++watchSequence), view, delay};
-    post({id:watchRequest.id, method:"tools/call", params:{name:"proxy_advice_portfolio",
-      arguments:{mode:"compare", batch_id:view.follow_batch, known_progress:view.progress_key}}});
+    const args={mode:"compare",batch_id:view.follow_batch,known_progress:view.progress_key};
+    if(bridgeTools) post({id:watchRequest.id,method:"tools/call",params:{name:"proxy_advice_portfolio",arguments:args}});
+    else {
+      const id=watchRequest.id;
+      window.openai.callTool("proxy_advice_portfolio",args).then(result=>handleProgress(id,result),
+        ()=>{if(watchRequest?.id===id) watchPortfolio(view,60000);});
+    }
   }, delay);
+}
+function handleProgress(id,result) {
+    if(watchRequest?.id!==id) return;
+    const {view:previous,delay}=watchRequest;
+    watchRequest=null;
+    const next=result?._meta?.["opm/agenda"];
+    if (previous !== renderedChart) return;
+    if (next?.kind==="portfolio_unchanged") {
+      if(delay>=48000) void requestHostJudgment(previous);
+      watchPortfolio(previous,Math.min(delay*2,60000));
+    }
+    else if (next?.kind==="portfolio") updatePortfolio(next);
+    else watchPortfolio(previous,60000);
 }
 function shortMarketCap(won) {
   const trillions=won>=1e12;
@@ -703,6 +738,30 @@ function renderPortfolio(root, view) {
   const heading=textNode("div","","portfolio-heading");
   const progressLine=textNode("p","","meeting-info portfolio-progress"), sourceLine=textNode("p","","meeting-info");
   panel.append(heading,progressLine,sourceLine);
+  const continuation=textNode("div","","issuer-actions");
+  continuation.hidden=true;
+  continuationLine=textNode("small","","meeting-info");
+  pauseContinuation=button("자동 이어가기 끄기",async()=>{
+    samplingClosed=true;
+    try {
+      await portfolioCall(view.follow_batch,{mode:"pause_automatic"});
+      notifyContinuation("자동 이어가기를 껐습니다.");
+      pauseContinuation.hidden=true;
+    } catch {
+      notifyContinuation("이 위젯의 자동 이어가기를 껐습니다. 다른 위젯의 상태는 확인하지 못했습니다.");
+    }
+  });
+  continuation.append(continuationLine,pauseContinuation);
+  panel.append(continuation);
+  function continuationStatus() {
+    continuation.hidden=!(ready && hostTools && (hostMessage || hostSampling) && view.follow_batch
+        && requestedBatch===view.follow_batch);
+    if(!continuation.hidden && !continuationLine.textContent)
+      notifyContinuation(hostSampling ? "열린 위젯에서 미완료 기업 분석을 이어갑니다." : "진행이 멈추면 OPM이 같은 채팅에 이어가기 메시지를 보냅니다.");
+  }
+  continuationStatus();
+  continuation.dataset.portfolioContinuation="";
+  continuation.addEventListener("opm-ready",continuationStatus);
   const policy = view.analysis_policy || {};
   const stance = {active:"적극적", neutral:"중립", conservative:"보수적"}[policy.stance];
   const firmness = {decisive:"결론 우선", balanced:"균형", cautious:"신중"}[policy.firmness];
@@ -941,6 +1000,7 @@ function renderPortfolio(root, view) {
     const expanded=new Set(Array.from(listing.querySelectorAll("details.company-report[open]"), row=>row.dataset.company));
     view={...next,reports:{...view.reports,...next.reports}};
     roster=view.companies;
+    continuationStatus();
     updateHeader();
     update(expanded);
     renderedChart=view;
@@ -1107,33 +1167,27 @@ window.addEventListener("message", event => {
   if (bridgeReplies.has(msg.id)) {
     bridgeReplies.get(msg.id)(msg); bridgeReplies.delete(msg.id); return;
   }
-  if (watchRequest && msg.id===watchRequest.id) {
-    const {view:previous,delay}=watchRequest;
-    watchRequest=null;
-    const next=msg.result?._meta?.["opm/agenda"];
-    if (previous !== renderedChart) return;
-    if (next?.kind==="portfolio_unchanged") {
-      if(delay>=48000) void requestHostJudgment(previous);
-      watchPortfolio(previous,Math.min(delay*2,60000));
-    }
-    else if (next?.kind==="portfolio") updatePortfolio(next);
-    return;
-  }
+  if (watchRequest && msg.id===watchRequest.id) { handleProgress(msg.id,msg.result); return; }
   if(downloadRequests.has(msg.id)) {
     downloadRequests.get(msg.id)(Boolean(msg.error || msg.result?.isError));
     return;
   }
   if (msg.id === 1 && msg.result && !ready) {
-    hostTools = Boolean(msg.result.hostCapabilities?.serverTools);
+    bridgeTools=Boolean(msg.result.hostCapabilities?.serverTools);
+    hostTools=bridgeTools || typeof window.openai?.callTool==="function";
+    bridgeMessage=Boolean(msg.result.hostCapabilities?.message?.text);
+    hostMessage=bridgeMessage || typeof window.openai?.sendFollowUpMessage==="function";
     hostSampling = Boolean(msg.result.hostCapabilities?.sampling);
     hostDownloads = Boolean(msg.result.hostCapabilities?.downloadFile);
     ready = true;
+    document.querySelector("[data-portfolio-continuation]")?.dispatchEvent(new Event("opm-ready"));
     const progress=document.querySelector(".portfolio-progress");
     if(progress && renderedChart?.follow_batch) progress.title=samplingCapabilityLabel();
     post({method:"ui/notifications/initialized",params:{}});
     resize();
     if (renderedChart?.follow_batch) watchPortfolio(renderedChart);
-  } else if (msg.method === "ui/notifications/tool-result") render(msg.params);
+  } else if (msg.method === "ui/notifications/tool-cancelled") {samplingClosed=true; clearTimeout(watchTimer);}
+  else if (msg.method === "ui/notifications/tool-result") render(msg.params);
   else if (msg.method === "ui/resource-teardown") { samplingClosed=true; clearTimeout(watchTimer); watchRequest=null; post({id:msg.id,result:{}}); }
 });
 new ResizeObserver(resize).observe(document.querySelector("main"));

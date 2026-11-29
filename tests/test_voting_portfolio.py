@@ -461,3 +461,28 @@ def test_resume_waits_through_short_backoff_without_resubmitting_work(monkeypatc
         _, result, _ = await voting_jobs.page_result("short-backoff", resume=handle)
         assert result == "공시와 규칙" and len(calls) == 2
     asyncio.run(scenario())
+
+
+def test_component_followups_wait_for_idle_and_stop_on_no_progress_or_pause(monkeypatch):
+    from open_proxy_mcp.services import voting_batch as batch
+    now = [10.]
+    monkeypatch.setattr(batch.time, "monotonic", lambda: now[0])
+    key = _ctx_opendart_key.set("followup-test")
+    try:
+        handle, _, _ = batch.access("new", ["가", "나", "다"], active=True)
+        assert batch.claim_widget_company(handle, "message") is None
+        now[0] += 100
+        assert batch.claim_widget_company(handle, "message") == {"completed": 0, "total": 3}
+        now[0] += 100
+        assert batch.claim_widget_company(handle, "message") is None
+        batch.access(handle, [], [record({"company": "가", "status": "done", "groups": []})])
+        assert batch.claim_widget_company(handle, "message") is None
+        now[0] += 100
+        assert batch.claim_widget_company(handle, "message") == {"completed": 1, "total": 3}
+        assert batch.claim_widget_company(handle, "pause") == {"paused": True}
+        batch.access(handle, [], [record({"company": "나", "status": "done", "groups": []})])
+        now[0] += 100
+        assert batch.claim_widget_company(handle, "message") is None
+        assert batch.claim_widget_company(handle) is None
+    finally:
+        _ctx_opendart_key.reset(key)

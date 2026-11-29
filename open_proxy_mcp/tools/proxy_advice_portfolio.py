@@ -66,7 +66,7 @@ def register_tools(mcp):
             mode = "finish"
         if page_size is None:
             page_size = 1 if mode == "analyze" and (batch_id or len(names) > 3) else 3
-        if mode not in {"analyze", "prepare", "finish", "compare", "resume", "claim"} or offset < -1 or not 1 <= page_size <= 30:
+        if mode not in {"analyze", "prepare", "finish", "compare", "resume", "claim", "claim_message", "pause_automatic"} or offset < -1 or not 1 <= page_size <= 30:
             return "조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
         if portfolio_name and not batch_id and not names:
             batch_id = "named"
@@ -86,16 +86,18 @@ def register_tools(mcp):
         if batch_id:
             try:
                 batch_id, names, cached_records, policy, selection = access(
-                    batch_id, names, records or [], portfolio_name, selection, policy=policy, include_context=True)
+                    batch_id, names, records or [], portfolio_name, selection, policy=policy, include_context=True,
+                    active=mode in {"analyze", "finish", "resume", "prepare"})
             except ValueError as error:
                 return str(error)
         year, meeting_type, cutoff_at = selection
         year, meeting_type, cutoff_at = year or 0, meeting_type or "auto", cutoff_at or ""
         if not names:
             return "회사 목록, 조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
-        if mode == "claim":
+        if mode in {"claim", "claim_message", "pause_automatic"}:
             from open_proxy_mcp.services.voting_batch import claim_widget_company
-            return json.dumps({"claim": claim_widget_company(batch_id)}, ensure_ascii=False)
+            action = {"claim": "sample", "claim_message": "message", "pause_automatic": "pause"}[mode]
+            return json.dumps({"claim": claim_widget_company(batch_id, action)}, ensure_ascii=False)
         if mode == "finish":
             submitted = [item.get("company") for item in judgments or []]
             if not submitted or any(not isinstance(n, str) or n not in names for n in submitted) or len(set(submitted)) != len(submitted):
@@ -174,7 +176,7 @@ def register_tools(mcp):
             rows, invalid = combine(names, [*current, *(records or [])])
             snapshot = await execute(names, rows, invalid, "compare", 0, page_size, year,
                                      meeting_type, cutoff_at, None, batch_id, policy, read_rules)
-            if mode == "analyze" and len(names) > 3:
+            if mode in {"analyze", "resume", "finish"} and len(names) > 3:
                 snapshot.widget_meta["opm/agenda"]["analysis_requested"] = True
             progress = {"status": "working", "batch_id": batch_id, "analysis_policy": policy, "work_id": work_id, "next_action": {"tool": "proxy_advice_portfolio", "mode": "resume",
                         "batch_id": batch_id, "work_id": work_id},
