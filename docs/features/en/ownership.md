@@ -2,6 +2,10 @@
 
 **Who holds how much of the company** — largest shareholder and related parties, 5%+ bulk holders, and treasury shares, on one page. The point is the **real size of control**: whether the largest shareholder controls comfortably, or the vote is tight against an external force.
 
+## Compare ownership before and after a share transfer
+
+Ask “How will Wemade’s ownership change under its share transfer agreement?” Select a shareholder in the comparison widget to highlight that holder in both donuts. The second donut shows the ownership expected under the disclosed contract.
+
 ## What it answers
 
 - Separates the **largest shareholder's solo stake** from the **self + related-party combined stake** (different aggregation bases — mixing them misleads). The largest shareholder is the row the filing itself marks as the principal (a related party or officer holding more does not become the largest shareholder). With a past `as_of_date`, only 5% reports received by that date and the annual report filed by then are used.

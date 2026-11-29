@@ -83,6 +83,14 @@ You do not need to memorise tool names — say what you want and the AI picks th
 | 🔔 **Market & risk** | "Summarise only the important filings from this morning"<br>"Which companies recently showed [control-contest](../features/en/control-contest.md) signals?" | Live market-wide scans cover the last three months; sector flows use stored records for about a year |
 | 🔗 **Evidence** | "Which filing and which item did that number come from?"<br>"Which article of the Commercial Act does this charter clause fall under?" | Every number carries a receipt number that resolves to the DART original. Charter and law lookups use no DART API calls |
 
+### Compare voting recommendations across companies
+
+> Analyze the extraordinary shareholder meetings of Cammsys and Dentium.
+
+Filter the comparison to companies with an AGAINST recommendation. Select a company's **red AGAINST count** to see the items and reasons. **Excel** exports the full comparison. When a task is waiting, the widget shows the reason and the retry time in Korea Standard Time. [Settings and continuation](../features/en/proxy-voting.md) · [User guide PDF](../manual/OpenProxy_User_Guide.pdf)
+
+Other examples include comparing [Wemade’s ownership under a share transfer](../features/en/ownership.md) and reviewing [Cammsys charter amendments voted on together](../features/en/meeting-agenda.md).
+
 **Governance review pilot** — `governance_screen` collects the filings of up to 30 named companies; the connected AI reads them for treatment of minority shareholders, conflicts of interest and board accountability, and orders them for review. Results are marked **AI assessment of partial evidence · not reviewed by a person**.
 
 If results come back partial or you find yourself repeating a question, see the [tool-calling, follow-up and error guide](../TOOL_CALLING.md).
@@ -125,6 +133,7 @@ The full history is in the **[release notes](../RELEASE_NOTES_ENG.md)**. Only re
 
 | Date | What changed |
 |---|---|
+| 2026-11-29 | The voting comparison now shows opposed items and reasons, verified progress, the cause of a wait and the retry time in KST. Export the full comparison to Excel. |
 | 2026-10-26 | **Voting advice rebuilt (v3.0.0)** — four step tools (`proxy_advice_*`) that also read the articles of incorporation, audit opinion, proxy solicitations and court filings, with a choice of shareholder stance (conservative, neutral, active). The old `proxy_advise_before_meeting` is retired |
 | 2026-10-23 | **Financial accuracy** — cash-flow lines are read by account code; fractional EPS, year-over-year comparisons when the reporting currency changed, and financial-company warnings were corrected. Places that reported a failed lookup as "none" were fixed |
 | 2026-10-23 | **Operator notices** — maintenance and change announcements appear inside tool responses, more or less often depending on importance |

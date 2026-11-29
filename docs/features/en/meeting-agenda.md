@@ -2,6 +2,10 @@
 
 **Organizes the AGM notice (before) and the voting results (after), item by item.** Before the meeting: what will be voted on; after: how it was decided — both are covered.
 
+## See which amendments were voted on together
+
+Ask “What changed in the Cammsys articles of incorporation?” Select a clause to see its previous and proposed wording, the company’s stated reason and other clauses on the same ballot. When the item can be matched to a meeting result, the widget shows the outcome and a link to the filing.
+
 ## What it answers
 
 - **Before (notice)**: the agenda list (director/auditor election, articles amendment, pay ceilings, financial-statement approval), candidate bios, pay-ceiling changes, and before/after articles text.
