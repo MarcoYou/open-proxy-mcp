@@ -164,6 +164,32 @@ def _case_map(case, row):
         for b in ballots}}
 
 
+async def notice_charter_clauses(row):
+    """Only quote the pinned convocation notice. Later voting outcomes are outside the cutoff."""
+    from .charter_vote_view import notice_comparison
+    from .shareholder_meeting import build_shareholder_meeting_payload
+    response = await build_shareholder_meeting_payload(
+        row["canonical"], rcept_no=row["receipt"], scope="aoi_change", include_charter_view=False)
+    data = response.get("data") or {}
+    if (data.get("notice") or {}).get("rcept_no") != row["receipt"]:
+        return None
+    amendments = (data.get("aoi_change") or {}).get("amendments") or []
+    comparison = notice_comparison(amendments, row.get("groups") or [], {})
+    if not comparison:
+        return None
+    clauses = comparison["clauses"]
+    visible, size = [], 0
+    for clause in clauses:
+        size += sum(len(str(v)) for v in clause.values())
+        if size > 10000:
+            break
+        visible.append(clause)
+    return {"receipt": row["receipt"], "clauses": visible, "total": len(clauses),
+            "remaining": len(clauses) - len(visible),
+            "source": {"tool": "shareholder_meeting_notice", "scope": "aoi_change", "rcept_no": row["receipt"],
+                       "company": row["canonical"]}}
+
+
 async def analysis_material(mcp, row, rule_catalog):
     """Resolve an issuer once and bring its evidence into the same model turn as the portfolio."""
     start = getattr(mcp, "_portfolio_proxy_advice_start", None)
@@ -201,6 +227,13 @@ async def analysis_material(mcp, row, rule_catalog):
         if excerpt.get("error") == "rate_limited":
             return {k: excerpt[k] for k in ("error", "retry_after_seconds") if k in excerpt}
         material["notice_sections"] = excerpt.get("sections") or excerpt
+    if any(b.get("opg_category") == "art" or "정관" in (b.get("title") or "") for b in ballots):
+        try:
+            changes = await notice_charter_clauses(row)
+        except Exception:
+            changes = None  # The original notice excerpts and source handles remain available.
+        if changes:
+            material["charter_comparison"] = changes
     criteria = [{"ballot_unit_id": b["ballot_unit_id"], "title": b.get("title", ""),
                  "opg_category": b.get("opg_category", "")} for b in ballots]
     material["applicable_rules"] = []

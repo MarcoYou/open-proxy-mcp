@@ -526,3 +526,21 @@ def test_structured_ballot_facts_preserve_the_judges_actual_reason_and_decision(
         assert verified["status"] == "done"
     finally:
         _ctx_opendart_key.reset(key)
+
+
+def test_charter_evidence_quotes_only_the_requested_notice(monkeypatch):
+    from open_proxy_mcp.services import shareholder_meeting, voting_portfolio
+    receipt = "20260720000069"
+    returned_receipt = [receipt]
+    async def notice(company, **opts):
+        assert opts == {"rcept_no": receipt, "scope": "aoi_change", "include_charter_view": False}
+        return {"data": {"notice": {"rcept_no": returned_receipt[0]}, "aoi_change": {"amendments": [
+            {"clause": "제27조", "before": "서면투표 허용", "after": "② (삭제)", "reason": "운영절차 변경"}]},
+            "post_meeting_result": "결과를 근거에 섞으면 안 됨"}}
+    monkeypatch.setattr(shareholder_meeting, "build_shareholder_meeting_payload", notice)
+    row = {"canonical": "캠시스", "receipt": receipt}
+    facts = asyncio.run(voting_portfolio.notice_charter_clauses(row))
+    assert facts["clauses"][0]["before"] == "서면투표 허용" and facts["clauses"][0]["after"] == "② (삭제)"
+    assert "post_meeting" not in str(facts) and facts["remaining"] == 0
+    returned_receipt[0] = "20260720000070"
+    assert asyncio.run(voting_portfolio.notice_charter_clauses(row)) is None
