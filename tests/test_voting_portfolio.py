@@ -501,3 +501,28 @@ def test_prefetch_deduplicates_and_returns_only_the_expected_issuer():
         assert await voting_jobs.take_prefetch("test-prefetch", "A") == {"receipt": "A"}
         assert await voting_jobs.take_prefetch("test-prefetch", "A") is None and loads == ["A"]
     asyncio.run(scenario())
+
+
+def test_structured_ballot_facts_preserve_the_judges_actual_reason_and_decision():
+    row = {"status": "ready", "company": "가", "canonical": "가", "receipt": "20260720000069",
+           "meeting": "2026-08-13", "cutoff_at": "2026-08-12T17:00:00+09:00",
+           "analysis_case": {"case_id": "sample", "ballots": {"1": {}, "2": {}}}}
+    async def start(**kwargs):
+        raise AssertionError("reuse the prepared case")
+    async def finish(**kwargs):
+        first, second = kwargs["ballots"]
+        assert first["reason"] == "공시에서 확인한 사실은 ‘서면투표 조항 삭제’인데, 판단 근거는 ‘주주의 투표 경로 축소’이기 때문에 반대."
+        assert second["reason"] == "기존 판단문" and "filing_fact" not in second
+        assert first["decision"] == "AGAINST" and first["rule_ids"] == ["example"]
+        return json.dumps({"problem_count": 0, "ballots": [{"ballot_unit_id": b["ballot_unit_id"],
+                         "final_decision": b["decision"]} for b in kwargs["ballots"]]})
+    server = SimpleNamespace(_portfolio_proxy_advice_start=start, _portfolio_proxy_advice_finish=finish)
+    key = _ctx_opendart_key.set("structured-judgment")
+    try:
+        decisions = [{"ballot_unit_id": "1", "decision": "AGAINST", "filing_fact": "서면투표 조항 삭제",
+                      "decision_basis": "주주의 투표 경로 축소", "rule_ids": ["example"]},
+                     {"ballot_unit_id": "2", "decision": "FOR", "reason": "기존 판단문", "filing_fact": "공시 사실"}]
+        verified, _ = asyncio.run(finish_company(server, row, {"receipt": row["receipt"], "ballots": decisions}))
+        assert verified["status"] == "done"
+    finally:
+        _ctx_opendart_key.reset(key)

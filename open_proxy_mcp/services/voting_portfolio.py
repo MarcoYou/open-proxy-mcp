@@ -263,6 +263,14 @@ async def finish_company(mcp, row, request):
     if len(ids) != len(set(ids)) or set(ids) != expected:
         return {**row, "reason": "소집공고의 표결 번호와 대조하세요.", "expected_ballot_ids": sorted(expected)}, None
     ballots = [{**basis["ballots"][bid], **ballot} for bid, ballot in zip(ids, ballots)]
+    for ballot in ballots:
+        fact = ballot.pop("filing_fact", None)
+        criterion = ballot.pop("decision_basis", None)
+        if isinstance(fact, str) and fact.strip() and isinstance(criterion, str) and criterion.strip() and not ballot.get("reason"):
+            outcome = {"FOR": "찬성", "AGAINST": "반대", "REVIEW": "검토"}.get(ballot.get("decision"))
+            if outcome:
+                ballot["reason"] = f"공시에서 확인한 사실은 ‘{fact.strip()}’인데, 판단 근거는 ‘{criterion.strip()}’이기 때문에 {outcome}."
+
     settings = {k: v for k, v in options.items() if k in {"stance", "firmness"}}
     report = {"company": company, "meeting": row["meeting"], "notice_rcept_no": receipt, "portfolio": True,
               "portfolio_preparation": record(row), "portfolio_case": record({

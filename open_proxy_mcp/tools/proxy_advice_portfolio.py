@@ -54,6 +54,7 @@ def register_tools(mcp):
         mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
         mode=finish: 보낸 회사의 판단문을 즉시 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
             receipt(소집공고, 같은 비교번호에 준비한 회사는 생략 가능), meeting_type(선택, 임시는 extraordinary), cutoff_at(선택), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
+        judgments: 표결마다 filing_fact(공시에서 확인한 사실)와 decision_basis(결론을 뒷받침하는 적용 기준)를 보내면 서버가 판단문을 조합한다. 기존 reason도 받는다.
         stance: 전체 기업 주주 개입 성향. 보수적(conservative), 중립(neutral), 적극적(active). 첫 호출에 한 번 설정하면 비교번호에 유지된다.
         firmness: 전체 기업 판단 방식. 결론우선(decisive), 균형(balanced), 신중(cautious). 공시를 읽고 판단문을 작성하는 단계부터 적용한다.
         continue_analysis: 전체 분석 중에는 판단 제출 시 true. 검증 직후 남은 첫 회사의 공시와 적용 규칙까지 같은 응답으로 받는다.
@@ -329,8 +330,10 @@ def register_tools(mcp):
                 "instruction": "아직 중간 단계입니다. 현재 요청에서 회사별 원문과 적용 규칙을 읽고 누락 자료만 보충한 뒤 "
                                "이번에 근거를 읽은 회사부터 즉시 judgments로 보내 검증하세요. 다른 회사 자료를 먼저 요청하지 마세요.",
                 "judgment_fields": {"company": "이번 회사", "receipt": "준비 기록이 있으면 생략 가능",
-                                    "ballots": ["ballot_unit_id", "decision", "reason", "rule_ids", "filings_used"],
-                                    "reason": "각 판단문은 ‘공시에서 확인한 사실인데 적용 기준에 해당하기 때문에 결론’ 한 문장으로 쓰세요.",
+                                    "ballots": ["ballot_unit_id", "decision", "filing_fact", "decision_basis", "rule_ids", "filings_used"],
+                                    "filing_fact": "공시에서 확인한 구체적 사실",
+                                    "decision_basis": "그 사실에 어떤 기준이 적용되어 이 결론이 되는지 한국어로 작성하세요. "
+                                                      "서버가 두 내용을 원본 보고서 문장으로 조합합니다. 기존 reason 한 문장도 사용할 수 있습니다.",
                                     "conditional_fields": "검토는 review_unlock, 조건부 판단은 scenarios를 포함하세요. 제목·제안자는 확인한 표결에서 채웁니다."},
             }
         if mode == "finish" and any(p["status"] in {"ready", "review"} for p in page):
