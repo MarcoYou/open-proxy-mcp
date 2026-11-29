@@ -278,3 +278,55 @@ def test_market_cap_uses_previous_close_before_the_meeting_cutoff(monkeypatch):
     facts.enrich_rows(rows)
     assert (rows[0]["market"], rows[0]["cap_asof"], rows[0]["cap_krw"]) == ("코스피", "2026-03-16", 130000000000000)
     assert "cap_krw" not in rows[1]
+
+
+def test_finish_processes_submitted_issuers_independently_of_lookup_page(monkeypatch):
+    from open_proxy_mcp.services.voting_batch import access
+    from open_proxy_mcp.tools import proxy_advice_portfolio as portfolio
+
+    server = SimpleNamespace()
+    def register(fn):
+        server.call = fn
+        return fn
+    server.tool = lambda **kw: register
+    portfolio.register_tools(server)
+    names = [f"issuer-{i}" for i in range(32)]
+    receipt = "20260720000069"
+    calls = []
+
+    async def verify(**kwargs):
+        assert kwargs["ballots"][0]["title"] == "정관 변경"
+        calls.append(kwargs["case_id"])
+        return json.dumps({"ballots": [{"ballot_unit_id": "1", "final_decision": "AGAINST"}],
+                           "problem_count": 0})
+    async def unexpected_start(**kwargs):
+        raise AssertionError("already prepared the exact case")
+    server._portfolio_proxy_advice_start = unexpected_start
+    server._portfolio_proxy_advice_finish = verify
+
+    async def run():
+        token = _ctx_opendart_key.set("batch-test-incremental")
+        try:
+            batch, _, _ = access("new", names)
+            access(batch, names, [record({"status": "ready", "company": name, "canonical": name,
+                    "receipt": receipt, "cutoff_at": "2026-08-12T17:00:00+09:00", "meeting": "2026-08-13",
+                    "analysis_case": {"case_id": name, "ballots": {"1": {"title": "정관 변경", "proposer": "이사회"}}}})
+                    for name in names], prepared=True)
+            async def submit(targets):
+                payload = json.loads(await server.call(batch_id=batch, page_size=1,
+                    judgments=[{"company": name, "ballots": [{"ballot_unit_id": "1", "decision": "AGAINST",
+                    "reason": "판단 근거"}]} for name in targets]))
+                while payload.get("work_id"):
+                    payload = json.loads(await server.call(batch_id=batch, mode="resume", work_id=payload["work_id"]))
+                return payload
+
+            last = await submit([names[-1]])
+            assert last["companies"][-1]["status"] == "done"
+            assert last["next_action"]["mode"] == "analyze" and last["next_action"]["offset"] == 0
+            final = await submit(names)
+            assert all(row["status"] == "done" for row in final["companies"])
+            assert "next_action" not in final and final["next_offset"] is None
+            assert len(calls) == len(set(calls)) == 32
+        finally:
+            _ctx_opendart_key.reset(token)
+    asyncio.run(run())

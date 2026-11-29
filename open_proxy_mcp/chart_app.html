@@ -623,7 +623,10 @@ function renderPortfolio(root, view) {
   const heading=textNode("div","","portfolio-heading");
   heading.append(textNode("h2","기업별 의결권 분석"));
   if(view.workbook) heading.append(workbookButton(view.workbook));
-  panel.append(heading,textNode("p",`분석 완료 ${done} / ${roster.length}개사`,"meeting-info"));
+  const sourced=roster.filter(r=>r.receipt && r.meeting).length;
+  const progress=done===roster.length ? `분석 완료 ${done} / ${roster.length}개사`
+    : `주총 공시 확인 ${sourced} / ${roster.length}개사 · 권고 검증 완료 ${done} / ${roster.length}개사`;
+  panel.append(heading,textNode("p",progress,"meeting-info"));
   if (imported) panel.append(textNode("p", `이 연결의 완료 기록 ${done-imported}개사 · 다른 OPM에서 가져온 완료 보고서 ${imported}개사`, "meeting-info"));
   root.replaceChildren(panel);
 

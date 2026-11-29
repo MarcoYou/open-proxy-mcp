@@ -154,6 +154,16 @@ def combine(companies, records):
     return rows, invalid
 
 
+def _case_map(case, row):
+    ballots = case.get("ballots_draft")
+    if (not case.get("case_id") or not ballots or case.get("company") != row["canonical"]
+            or case.get("notice_rcept_no") != row["receipt"] or case.get("cutoff_at") != row["cutoff_at"]):
+        return None
+    return {"case_id": case["case_id"], "ballots": {
+        str(b["ballot_unit_id"]): {k: b[k] for k in ("title", "proposer") if b.get(k)}
+        for b in ballots}}
+
+
 async def analysis_material(mcp, row, rule_catalog):
     """Resolve an issuer once and bring its evidence into the same model turn as the portfolio."""
     start = getattr(mcp, "_portfolio_proxy_advice_start", None)
@@ -179,6 +189,8 @@ async def analysis_material(mcp, row, rule_catalog):
     if headings:
         excerpt = json.loads(await read(rcept_no=row["receipt"], find=headings[:8],
                                         cutoff_at=row["cutoff_at"], max_chars=3500))
+        if excerpt.get("error") == "rate_limited":
+            return {k: excerpt[k] for k in ("error", "retry_after_seconds") if k in excerpt}
         material["notice_sections"] = excerpt.get("sections") or excerpt
     criteria = [{"ballot_unit_id": b["ballot_unit_id"], "title": b.get("title", ""),
                  "opg_category": b.get("opg_category", "")} for b in ballots]
@@ -186,6 +198,8 @@ async def analysis_material(mcp, row, rule_catalog):
     page = 1
     while True:
         result = json.loads(await rules(ballots=criteria, case_id=case["case_id"], page=page))
+        if result.get("error") == "rate_limited":
+            return {k: result[k] for k in ("error", "retry_after_seconds") if k in result}
         scope = {k: result[k] for k in ("guideline", "per_ballot", "shared_rules", "error", "text_mode", "copy_id") if k in result}
         scope["rule_versions"] = []
         for rule in result.get("rules", []):
@@ -200,6 +214,9 @@ async def analysis_material(mcp, row, rule_catalog):
             material["remaining_rule_pages"] = list(range(page + 1, pages + 1))
             break
         page += 1
+    basis = _case_map(case, row)
+    if basis:
+        row["analysis_case"] = basis
     return material
 
 
@@ -214,32 +231,39 @@ async def finish_company(mcp, row, request):
         return {**row, "status": "unavailable", "reason": "판단문과 소집공고의 접수번호가 다릅니다."}, None
     company, receipt, cutoff = row["canonical"], row["receipt"], row["cutoff_at"]
     options = request.get("settings") or {}
-    st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))
-    if _gateway_unavailable(st):
-        return {**row, "reason": "검증 서버 응답 대기", "retryable": True}, None
-    if st.get("error") == "rate_limited":
-        return {**row, "reason": "분석 호출 한도 대기", "retry_after_seconds": st.get("retry_after_seconds", 3600)}, None
-    if st.get("status") == "start_in_progress":
-        return {**row, "status": "ready", "processing": True, "reason": st.get("next") or "공시를 수집하고 있습니다."}, None
-    if (not st.get("case_id") or not st.get("ballots_draft") or st.get("company") != company
-            or st.get("notice_rcept_no") != receipt or st.get("cutoff_at") != cutoff):
-        return {**row, "status": "unavailable", "reason": "분석 기준시각의 표결 목록을 확인할 수 없습니다."}, None
-    expected = {str(b["ballot_unit_id"]) for b in st["ballots_draft"]}
+    basis = row.get("analysis_case") if not options.get("stance") else None
+    reused = bool(basis)
+    if not basis:
+        st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))
+        if _gateway_unavailable(st):
+            return {**row, "reason": "검증 서버 응답 대기", "retryable": True}, None
+        if st.get("error") == "rate_limited":
+            return {**row, "reason": "분석 호출 한도 대기", "retry_after_seconds": st.get("retry_after_seconds", 3600)}, None
+        if st.get("status") == "start_in_progress":
+            return {**row, "status": "ready", "processing": True, "reason": st.get("next") or "공시를 수집하고 있습니다."}, None
+        basis = _case_map(st, row)
+        if not basis:
+            return {**row, "status": "unavailable", "reason": "분석 기준시각의 표결 목록을 확인할 수 없습니다."}, None
+    expected = set(basis["ballots"])
     ballots = request.get("ballots") or []
     if not all(isinstance(b, dict) for b in ballots):
         return {**row, "status": "ready", "reason": "표결별 판단 입력을 확인하세요."}, None
     ids = [str(b.get("ballot_unit_id", "")) for b in ballots]
     if len(ids) != len(set(ids)) or set(ids) != expected:
-        return {**row, "reason": "소집공고의 전체 표결 단위와 판단문이 일치하지 않습니다."}, None
+        return {**row, "reason": "소집공고의 표결 번호와 대조하세요.", "expected_ballot_ids": sorted(expected)}, None
+    ballots = [{**basis["ballots"][bid], **ballot} for bid, ballot in zip(ids, ballots)]
     settings = {k: v for k, v in options.items() if k in {"stance", "firmness"}}
     report = {"company": company, "meeting": row["meeting"], "notice_rcept_no": receipt, "portfolio": True,
               "portfolio_preparation": record(row), "portfolio_case": record({
-                  "kind": "case", "case_id": st["case_id"], "canonical": company, "receipt": receipt,
+                  "kind": "case", "case_id": basis["case_id"], "canonical": company, "receipt": receipt,
                   "cutoff_at": cutoff, "ids": sorted(expected)})}
-    args = {"case_id": st["case_id"], "cutoff_at": cutoff, "ballots": ballots, "settings": settings, "report": report}
+    args = {"case_id": basis["case_id"], "cutoff_at": cutoff, "ballots": ballots, "settings": settings, "report": report}
     upstream_report = {k: v for k, v in report.items() if not k.startswith("portfolio")}
     raw = await finish(**{**args, "report": upstream_report})
     finished = json.loads(raw)
+    if reused and finished.get("error") == "case_state_lost":
+        fresh = {k: v for k, v in row.items() if k != "analysis_case"}
+        return await finish_company(mcp, fresh, request)
     if finished.get("error") == "rate_limited":
         return {**row, "reason": "검증 호출 한도 대기", "retry_after_seconds": finished.get("retry_after_seconds", 3600)}, None
     if _gateway_unavailable(finished):
