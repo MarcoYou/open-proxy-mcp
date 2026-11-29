@@ -127,26 +127,42 @@ td.numeric { text-align: end; white-space: nowrap; }
 .issue-filters button { background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0; min-height:30px; padding:2px 0; font-size:13px; font-variant-numeric:tabular-nums; }
 .issue-filters button[aria-pressed=true] { border-color:currentColor; font-weight:700; }
 .issue-filters button:hover,.issuer-actions a:hover { text-decoration:underline; text-underline-offset:3px; }
-.issuer-kind,.issuer-date { color:var(--muted); font-size:13px; font-weight:400; white-space:nowrap; }
+.issuer-date { color:var(--muted); font-size:13px; font-weight:400; white-space:nowrap; }
 .issuer-date { font-variant-numeric:tabular-nums; }
 .portfolio-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .export-xlsx { display:inline-flex; gap:5px; align-items:center; min-height:32px; white-space:nowrap; }
 .export-xlsx svg { width:17px; height:17px; }
 .portfolio-list { overflow-x:auto; }
-.portfolio-cols,.company-report { min-width:532px; }
-.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(98px,1fr) 42px 72px 29px 60px 48px repeat(3,25px); column-gap:clamp(4px,.9vw,8px); align-items:center; padding:7px 4px; }
+.portfolio-cols,.company-report { min-width:560px; }
+.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(108px,1.65fr) minmax(42px,.55fr) minmax(68px,.85fr) minmax(50px,.60fr) minmax(60px,.78fr) minmax(56px,.65fr) repeat(3,minmax(26px,.36fr)); column-gap:clamp(8px,1.45vw,11px); align-items:center; padding:7px 4px; }
 .portfolio-cols { font-size:12px; color:var(--muted); border-top:1px solid var(--rule); }
 .portfolio-cols > :nth-child(3),.portfolio-cols > :nth-child(n+7),.issuer-cap,.issuer-count { text-align:right; }
+.portfolio-cols > :is(:nth-child(4),:nth-child(5),:nth-child(6)),.issuer-date { text-align:center; }
 .company-report > summary { list-style:none; }
+.issuer-chip {
+  justify-self:center; border-radius:999px; padding:1px 7px;
+  font-size:12px; line-height:18px; font-weight:550; white-space:nowrap;
+  color:var(--muted); background:var(--soft);
+}
+.issuer-chip[data-state="annual"] { color:#38576b; background:#e9eff3; }
+.issuer-chip[data-state="extraordinary"] { color:#604078; background:#f0eaf5; }
+.issuer-chip[data-state="yes"] { color:#205f45; background:#e4f3e9; }
+.issuer-chip[data-state="no"] { color:#873c3b; background:#f8eaea; }
+@media (prefers-color-scheme:dark) {
+  .issuer-chip[data-state="annual"] { color:#c3d8e4; background:#2b3d48; }
+  .issuer-chip[data-state="extraordinary"] { color:#dfc8ec; background:#3d3149; }
+  .issuer-chip[data-state="yes"] { color:#b0e3c3; background:#243e33; }
+  .issuer-chip[data-state="no"] { color:#f1bbb8; background:#483031; }
+}
 .company-report > summary::-webkit-details-marker { display:none; }
 .company-report > summary:after { display:none; }
 .company-label { display:grid; grid-template-columns:11px minmax(0,1fr); line-height:1.3; }
 .company-label > * { grid-column:2; }
 .company-label .issuer-status { margin:0; }
 .issuer-ticker { font-size:11px; font-weight:400; color:var(--muted); letter-spacing:.035em; }
-.issuer-cap,.issuer-market,.issuer-proposal { font-size:13px; font-weight:400; white-space:nowrap; }
+.issuer-cap,.issuer-market { font-size:13px; font-weight:400; white-space:nowrap; }
 .company-report[open] > summary > p { display:none; }
-@media (max-width:555px) {
+@media (max-width:585px) {
   .company-label,.portfolio-cols > :first-child { position:sticky; left:0; background:var(--paper); box-shadow:4px 0 4px -4px var(--rule); }
 }
 .company-report > summary > p { grid-column:1/-1; font-size:12px; font-weight:400; margin:0; }
@@ -710,10 +726,12 @@ function renderPortfolio(root, view) {
         cap.setAttribute("aria-label",cap.title);
       }
       const proposal=r.shareholder_proposal===true ? "있음" : r.shareholder_proposal===false ? "없음" : "미확인";
-      const proposalCell=textNode("span",proposal,"issuer-proposal");
+      const proposalCell=textNode("span",proposal,"issuer-chip issuer-proposal");
+      proposalCell.dataset.state=r.shareholder_proposal===true ? "yes" : r.shareholder_proposal===false ? "no" : "unknown";
       proposalCell.setAttribute("aria-label","주주제안 "+proposal);
       if (!hasReport(r)) companyLabel.append(" ",textNode("span",portfolioStatus[r.status],"issuer-status"));
-      const meetingKind=textNode("span",shortMeeting[kind(r)],"issuer-kind");
+      const meetingKind=textNode("span",shortMeeting[kind(r)],"issuer-chip issuer-kind");
+      meetingKind.dataset.state=kind(r);
       meetingKind.setAttribute("aria-label",meetingLabels[kind(r)]);
       const day=/^(\d{4})-(\d{2})-(\d{2})$/.exec(r.meeting || "");
       const dateCell=textNode(day ? "time" : "span",day ? day[1].slice(2)+"."+day[2]+"."+day[3] : "—","issuer-date");
