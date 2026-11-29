@@ -46,14 +46,19 @@
 https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 ```
 
-| 사용하는 앱 | 연결을 추가하는 곳 | 새 채팅에서 켜는 법 |
-|---|---|---|
-| [ChatGPT 플러그인](https://chatgpt.com/plugins) | **+ → 사용자 지정 MCP 서버 추가**. 서버 URL을 입력하고 **인증 없음**을 선택한 뒤, 안내를 확인하고 **플러그인으로 생성 → 설치** | 입력창에 `@`를 입력하고 `open-proxy-mcp` 선택 |
-| [Claude 플러그인](https://claude.ai/plugins) | **추가 → 커스텀 커넥터 추가**. 이름과 서버 URL 입력 → **계속** → 로그인 없이 추가 | 입력창의 **+ → 플러그인**에서 `open-proxy-mcp` 켜기 |
+#### <img src="docs/readme/images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
+
+1. **+ → 사용자 지정 MCP 서버 추가**에서 이름과 서버 URL을 입력하세요. **인증 없음**을 선택하고 안내를 확인한 뒤 **플러그인으로 생성**을 누르고 설치하세요.
+2. 새 채팅 입력창에 `@`를 입력하고 **open-proxy-mcp**를 선택하세요.
+
+#### <img src="docs/readme/images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
+
+1. **추가 → 커스텀 커넥터 추가**에서 이름과 서버 URL을 입력하세요. **계속**을 누르고 로그인 없이 추가하세요.
+2. 새 채팅 입력창의 **+ → 플러그인**에서 **open-proxy-mcp**를 켜세요.
 
 ### 3. 첫 공시 찾아보기
 
-새 채팅에서 위 표에 따라 `open-proxy-mcp`를 선택하고 물어보세요.
+연결을 켠 채팅에서 이렇게 물어보세요.
 
 > 삼성전자 최근 공시 세 건을 제목과 접수일로 보여줘.
 

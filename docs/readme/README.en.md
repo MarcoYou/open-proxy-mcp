@@ -46,14 +46,19 @@ Copy the address below and replace `YOUR_DART_KEY` with your key. Paste the comp
 https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 ```
 
-| App | Add the connection | Enable it in a new chat |
-|---|---|---|
-| [ChatGPT Plugins](https://chatgpt.com/plugins) | Choose **+ → Add custom MCP server**. Enter the server URL, select **No authentication**, review the notice, then select **Create as a plugin** and install it. | Type `@` and select `open-proxy-mcp` |
-| [Claude Plugins](https://claude.ai/plugins) | Choose **Add → Add custom connector**. Enter the name and server URL, select **Continue**, then add it with **No sign in**. | Open **+ → Plugins** and turn on `open-proxy-mcp` |
+#### <img src="images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
+
+1. Choose **+ → Add custom MCP server** and enter the name and server URL. Select **No authentication**, review the notice, then choose **Create as a plugin** and install it.
+2. In a new chat, type `@` and select **open-proxy-mcp**.
+
+#### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
+
+1. Choose **Add → Add custom connector** and enter the name and server URL. Select **Continue**, then add it with **No sign in**.
+2. In a new chat, open **+ → Plugins** and turn on **open-proxy-mcp**.
 
 ### 3. Find your first filing
 
-In a new chat, select `open-proxy-mcp` as shown above and ask this question.
+With the connection active, try asking this question.
 
 > Show me Samsung Electronics’ three most recent filings, with titles and filing dates.
 

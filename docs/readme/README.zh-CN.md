@@ -46,14 +46,19 @@
 https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 ```
 
-| 应用 | 在哪里添加连接 | 如何在新对话中启用 |
-|---|---|---|
-| [ChatGPT 插件](https://chatgpt.com/plugins) | 点击 **+ → Add custom MCP server**。填入服务器 URL，选择 **No authentication**，阅读提示后点击 **Create as a plugin** 并安装。 | 在输入框键入 `@`，选择 `open-proxy-mcp` |
-| [Claude 插件](https://claude.ai/plugins) | 点击 **Add → Add custom connector**。输入名称和服务器 URL，点击 **Continue**，再选择 **No sign in** 完成添加。 | 打开输入框的 **+ → Plugins**，启用 `open-proxy-mcp` |
+#### <img src="images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
+
+1. 点击 **+ → Add custom MCP server**，填写名称和服务器 URL。选择 **No authentication**，阅读提示，点击 **Create as a plugin** 并安装。
+2. 在新对话的输入框键入 `@`，选择 **open-proxy-mcp**。
+
+#### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
+
+1. 点击 **Add → Add custom connector**，填写名称和服务器 URL。点击 **Continue**，选择 **No sign in** 后完成添加。
+2. 在新对话的输入框打开 **+ → Plugins**，启用 **open-proxy-mcp**。
 
 ### 3. 查找第一份公告
 
-打开新对话，按上表选择 `open-proxy-mcp`，然后试着问：
+启用连接后，在对话中试着问：
 
 > 列出三星电子最近三份公告的标题和披露日期。
 
