@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+
+import httpx
 from bs4 import BeautifulSoup
 
 from open_proxy_mcp.dart.client import DART_BATCH_HALT_STATUSES, DartClientError
@@ -21,6 +23,7 @@ from .value_up_funding import (
     reported_allocations,
 )
 from .value_up_progress import multiyear_progress
+from .value_up_report_sections import periodic_receipt
 from . import forward_estimates
 from .value_up_rate_evidence import (
     annual_earnings,
@@ -77,7 +80,7 @@ def periodic_evidence(doc, filing):
         reported_inputs=disclosed_inputs(
             sentences, url, format_iso_date(filing["rcept_dt"])
         ),
-        reported_rates=reported_fcf_rates(html, url)
+        reported_rates=reported_fcf_rates(doc.get("dividend_html", html), url)
         if "조정" in section and "FCF" in section.upper()
         else [],
         allocations=allocation_statements(sentences, url),
@@ -283,13 +286,22 @@ async def build_funding(client, company, events, start, end):
             ):
                 selected.append(row)
         for filing in _limit(selected, 4, warnings):
-            for item, doc in await _documents(client, [filing], warnings):
-                policy, proof, burnt = await asyncio.to_thread(
-                    periodic_evidence, doc, item
-                )
-                supplemental.append(policy)
-                paid.update(proof)
-                cancellations.update(burnt)
+            try:
+                evidence = await periodic_receipt(client, filing, periodic_evidence)
+            except (OSError, ValueError, httpx.HTTPError, DartClientError) as exc:
+                if (
+                    isinstance(exc, DartClientError)
+                    and exc.status in DART_BATCH_HALT_STATUSES
+                ):
+                    raise
+                evidence = None
+            if evidence is None:
+                warnings.append("정기보고서 원문 미확인 · " + filing["rcept_no"])
+                continue
+            policy, proof, burnt = evidence
+            supplemental.append(policy)
+            paid.update(proof)
+            cancellations.update(burnt)
 
     async def bounded(coro, seconds, stage, default):
         try:
@@ -358,7 +370,7 @@ async def build_funding(client, company, events, start, end):
                 bounded(forecasts(), 5, "컨센서스", []),
                 bounded(
                     annual_earnings(client, corp, reports, rules, end, earnings),
-                    5,
+                    12,
                     "연간 순이익",
                     None,
                 ),

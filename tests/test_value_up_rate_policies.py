@@ -187,3 +187,57 @@ def test_named_metric_with_dated_target_excludes_prior_and_conditional_figures()
         for r in rows
         if r["metric"] == "주주환원율" and r["role"] == "목표"
     ] == [("'26년", "50%")]
+
+
+def test_raw_report_uses_main_xml_and_completes_after_one_waiter_times_out(monkeypatch):
+    import io
+    import zipfile
+
+    from open_proxy_mcp.dart.client import DartClient, LruByteCache
+    from open_proxy_mcp.services import value_up_report_sections as sections
+
+    client = DartClient(api_keys=["test-key"])
+    rc = "20260318000009"
+    filing = {"rcept_no": rc, "rcept_dt": rc[:8]}
+    chapter = f"<SECTION-2><TITLE>6. 배당에 관한 사항</TITLE><P>{PERIOD}</P><P>{RULE}</P></SECTION-2>"
+    burn = "<P>2024년 2월 1일 결의에 따른 자기주식 취득분 500주를 2025년 4월 3일 소각 완료</P>"
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr(rc + "_00001.xml", chapter.replace("20~35%", "80%"))
+        archive.writestr(rc + ".xml", "<DOCUMENT>" + chapter + burn + "</DOCUMENT>")
+
+    monkeypatch.setattr(sections, "_evidence", LruByteCache(1_000_000, 60, "test"))
+    monkeypatch.setattr(client, "_load_from_disk", lambda key: None)
+
+    async def run():
+        began, finish = asyncio.Event(), asyncio.Event()
+        requests = []
+
+        async def download(endpoint, args):
+            requests.append((endpoint, args))
+            began.set()
+            await finish.wait()
+            return data.getvalue()
+
+        monkeypatch.setattr(client, "_request_binary", download)
+        first = asyncio.create_task(
+            sections.periodic_receipt(client, filing, periodic_evidence)
+        )
+        await began.wait()
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        second = asyncio.create_task(
+            sections.periodic_receipt(client, filing, periodic_evidence)
+        )
+        finish.set()
+        event, _, burnt = await second
+        assert event["formulas"][0]["rate_high"] == "35"
+        assert next(iter(burnt))[:3] == ("2024-02-01", 500, "2025-04-03")
+        assert (await sections.periodic_receipt(client, filing, periodic_evidence))[
+            0
+        ] == event
+        assert requests == [("document.xml", {"rcept_no": rc})]
+        await client._http.aclose()
+
+    asyncio.run(run())

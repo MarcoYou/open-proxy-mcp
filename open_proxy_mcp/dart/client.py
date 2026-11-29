@@ -595,6 +595,24 @@ def _entity_text(m: re.Match) -> str:
     return ch if ch.isprintable() and not ch.isspace() else ' '
 
 
+def _main_document_xml(data: bytes, rcept_no: str) -> str:
+    """Decode the original receipt's main XML member, including older multi-member ZIPs."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        files = [name for name in archive.namelist() if name.endswith(".xml")]
+        if not files:
+            raise DartClientError("NO_DOC", "ZIP에 XML 문서가 없습니다.")
+        name = f"{rcept_no}.xml"
+        if name not in files:
+            name = max(files, key=lambda f: archive.getinfo(f).file_size)
+        content = archive.read(name)
+    for encoding in ("utf-8", "euc-kr", "cp949"):
+        try:
+            return content.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return content.decode("utf-8", errors="replace")
+
+
 def html_to_text(html: str, images: list[str] | None = None) -> str:
     """HTML/XML을 파서 친화적인 평문으로 정규화.
 
@@ -2930,34 +2948,7 @@ class DartClient:
         import re
 
         data = await self._request_binary("document.xml", {"rcept_no": rcept_no})
-        z = zipfile.ZipFile(io.BytesIO(data))
-
-        # XML 파일 찾기. 사업보고서 등 큰 공시는 ZIP에 본문(`{rcept_no}.xml`) + 첨부
-        # (`{rcept_no}_NNNNN.xml`)가 함께 들어있는데, 정렬상 첨부가 앞서 [0]을 읽으면 본문(임원보수·
-        # 각주 등)을 놓친다(260709 실측: SK하이닉스 사업보고서 ZIP=본문8MB+첨부2, [0]은 첨부575KB).
-        # 본문은 언더스코어 접미사 없는 `{rcept_no}.xml` → 그걸 우선, 없으면 가장 큰 XML, 최후 [0].
-        xml_files = [f for f in z.namelist() if f.endswith(".xml")]
-        if not xml_files:
-            raise DartClientError("NO_DOC", "ZIP에 XML 문서가 없습니다.")
-
-        main_name = f"{rcept_no}.xml"
-        if main_name in xml_files:
-            chosen = main_name
-        elif len(xml_files) > 1:
-            chosen = max(xml_files, key=lambda f: z.getinfo(f).file_size)
-        else:
-            chosen = xml_files[0]
-        xml_content = z.read(chosen)
-
-        # 인코딩 처리
-        for encoding in ["utf-8", "euc-kr", "cp949"]:
-            try:
-                text_html = xml_content.decode(encoding)
-                break
-            except UnicodeDecodeError:
-                continue
-        else:
-            text_html = xml_content.decode("utf-8", errors="replace")
+        text_html = _main_document_xml(data, rcept_no)
 
         # 이미지 파일명 추출 (src 속성에서)
         images = re.findall(r'[\w\-./]+\.(?:jpg|jpeg|png|gif|bmp)', text_html, re.IGNORECASE)
@@ -2966,6 +2957,18 @@ class DartClient:
         text = self._html_to_text(text_html, images=images)
 
         return {"text": text, "html": text_html, "images": images}
+
+    async def read_document_xml(self, rcept_no: str, reader):
+        """Read selected evidence under the normal document gate, without building a full text copy."""
+        _require_strict_receipt(rcept_no, "document.xml")
+        async with self.doc_gate_slot():
+            doc = self._doc_cache.get(_doc_key(rcept_no))
+            if doc is None:
+                doc = await asyncio.to_thread(self._load_from_disk, rcept_no)
+            if doc and doc.get("html"):
+                return await asyncio.to_thread(reader, doc["html"])
+            data = await self._request_binary("document.xml", {"rcept_no": rcept_no})
+            return await asyncio.to_thread(lambda: reader(_main_document_xml(data, rcept_no)))
 
     def _html_to_text(self, html: str, images: list[str] | None = None) -> str:
         """HTML/XML을 파서 친화적인 평문으로 정규화 (모듈 함수 html_to_text 위임)."""
