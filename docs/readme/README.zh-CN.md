@@ -73,7 +73,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat.jpg">
-  <img src="images/samsung-segment-chat.webp" alt="Claude 韩文对话中对比三星电子 DX 和 DS 部门 2025 年营收和营业利润">
+  <img src="images/samsung-segment-chat-full.webp" alt="Claude 韩文对话中对比三星电子 DX 和 DS 部门 2025 年营收和营业利润">
 </picture>
 
 [三星电子年度报告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
@@ -136,7 +136,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
-  <img src="images/korea-zinc-agm-chat.webp" alt="Claude 韩文对话展示高丽锌业 2026 年度股东大会的主要议案和表决结果">
+  <img src="images/korea-zinc-agm-chat-full.webp" alt="Claude 韩文对话展示高丽锌业 2026 年度股东大会的主要议案和表决结果">
 </picture>
 
 [高丽锌业股东大会决议公告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010)

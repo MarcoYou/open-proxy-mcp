@@ -73,7 +73,7 @@ For companies with several businesses, the segment notes show revenue and operat
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat.jpg">
-  <img src="images/samsung-segment-chat.webp" alt="Claude chat in Korean comparing 2025 revenue and operating profit for Samsung Electronics’ DX and DS divisions">
+  <img src="images/samsung-segment-chat-full.webp" alt="Claude chat in Korean comparing 2025 revenue and operating profit for Samsung Electronics’ DX and DS divisions">
 </picture>
 
 [Samsung Electronics annual report](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
@@ -136,7 +136,7 @@ Choose annual or extraordinary meetings and a voting approach to get a draft rec
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
-  <img src="images/korea-zinc-agm-chat.webp" alt="Claude chat in Korean showing key proposals and voting outcomes at Korea Zinc’s 2026 AGM">
+  <img src="images/korea-zinc-agm-chat-full.webp" alt="Claude chat in Korean showing key proposals and voting outcomes at Korea Zinc’s 2026 AGM">
 </picture>
 
 [Korea Zinc AGM results](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010)
