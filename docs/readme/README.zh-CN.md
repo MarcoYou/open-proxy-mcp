@@ -1,5 +1,57 @@
 # OpenProxy MCP
 
+<picture>
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-readme-hero-dark-zh-CN-20261123.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-readme-hero-light-zh-CN-20261123.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-readme-hero-dark-zh-CN-20261123.gif">
+  <source media="(prefers-color-scheme: light)" srcset="images/opm-readme-hero-light-zh-CN-20261123.gif">
+  <img alt="AI 根据公告原文展示财务指标、附注中的分部收入趋势，以及各项议案的投票建议" src="images/opm-readme-hero-light-zh-CN-20261123.png">
+</picture>
+
+在 AI 聊天中连接 OpenProxy，即可查阅韩国上市公司的业绩、股权和股东大会议案，并核对公告原文。
+
+## 🚀 快速开始
+
+### 1. 获取免费的 API 密钥
+
+在 [English OpenDART](https://engopendart.fss.or.kr/) 注册并申请认证密钥（免费，立即发放）。
+
+### 2. 连接 AI 服务
+
+在添加连接器或应用时，将以下 URL 填入服务器地址，并命名为 `open-proxy-mcp`。
+
+```
+https://open-proxy-mcp.fly.dev/mcp?opendart=您的_DART_API_密钥
+```
+
+<details>
+<summary>各平台的连接入口</summary>
+
+| 服务  |  设置路径 |
+| --- | --- |
+| [**Claude**](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)  |  `Customize → Connectors → + → Add custom connector` |
+| [**ChatGPT**](https://developers.openai.com/api/docs/guides/developer-mode)  |  `Settings → Security and login → Developer mode`，然后选择 `Plugins → +` |
+| [**Perplexity**](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors.html)  |  `Account settings → Connectors → + Custom connector → Remote` |
+
+</details>
+
+> 请只在连接器设置中填写此 URL。OpenProxy 不保存密钥原文，并在日志中隐去密钥。
+
+### 3. 发送第一个问题
+
+在新对话中输入 `显示三星电子的公司信息和最近 3 条公告`。如果出现公司信息和公告列表，说明连接成功。之后无需知道工具名称，直接用自然语言提问即可。
+
+<details>
+<summary>在 Claude 中打开提示词与资源</summary>
+
+点击聊天输入框中的 `+`，然后选择 `Connectors → Add from open-proxy-mcp`（[英文界面的菜单位置](images/claude-resource-picker-en-20260907.png)）。
+
+- `Company Snapshot`（公司概览）— 快速浏览公司、业务、业绩、股价与股东信息
+- `OpenProxy Feature Guide`（功能指南）— 当前已注册的工具与功能（`tools_guide` resource）
+- `Open Proxy Guideline` — 代理投票分析使用的政策原文
+
+</details>
+
 ## 业务与业绩
 
 - [韩华解决方案的哪项业务收入最高？](../features/en/business-details.md)
@@ -26,25 +78,6 @@
 
 - [本周哪些公司的公告出现了控制权争夺的信号？](../features/en/control-contest.md)
 - [过去一个月有哪些公司发布了停产公告？](../features/en/risk-events.md)
-
-## 开始使用
-
-<a name="-快速开始"></a>
-
-<details>
-<summary>如何在聊天中连接 OpenProxy？</summary>
-
-在 [OpenDART](https://opendart.fss.or.kr/) 免费申请 API 密钥。在 AI 应用的连接器设置中，将名称设为 `open-proxy-mcp`，把下方地址中的 `YOUR_DART_KEY` 替换为你的密钥。含密钥的地址只填在连接器设置中。
-
-```text
-https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
-```
-
-打开新聊天，问“给我看看三星电子最近的三份公告”，即可检查连接。
-
-[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [ChatGPT](https://developers.openai.com/api/docs/guides/developer-mode) · [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors.html)
-
-</details>
 
 <details>
 <summary>有哪些工具可以使用？</summary>

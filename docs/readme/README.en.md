@@ -1,5 +1,57 @@
 # OpenProxy MCP
 
+<picture>
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-readme-hero-dark-en-20261123.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-readme-hero-light-en-20261123.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-readme-hero-dark-en-20261123.gif">
+  <source media="(prefers-color-scheme: light)" srcset="images/opm-readme-hero-light-en-20261123.gif">
+  <img alt="AI uses source filings to show financial metrics, revenue trends by segment from the notes, and a voting recommendation for each agenda item" src="images/opm-readme-hero-light-en-20261123.png">
+</picture>
+
+Connect OpenProxy to your AI chat to explore Korean listed companies’ earnings, ownership and shareholder meetings alongside their filings.
+
+## 🚀 Quick Start
+
+### 1. Get a free API key
+
+Sign up at the [English OpenDART portal](https://engopendart.fss.or.kr/) and request an authentication key (free, issued immediately).
+
+### 2. Connect your AI service
+
+Enter this URL as the server address when adding a connector or app, and name it `open-proxy-mcp`.
+
+```
+https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_API_KEY
+```
+
+<details>
+<summary>Where to add the connector</summary>
+
+| Service  |  Setup path |
+| --- | --- |
+| [**Claude**](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)  |  `Customize → Connectors → + → Add custom connector` |
+| [**ChatGPT**](https://developers.openai.com/api/docs/guides/developer-mode)  |  `Settings → Security and login → Developer mode`, then `Plugins → +` |
+| [**Perplexity**](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors.html)  |  `Account settings → Connectors → + Custom connector → Remote` |
+
+</details>
+
+> Enter this URL only in the connector settings. OpenProxy does not retain the raw key and redacts it from logs.
+
+### 3. Send your first request
+
+In a new chat, ask `Show Samsung Electronics' company information and three recent filings.` If the company and filings appear, the connection works. From there, just ask in natural language; you do not need to know the tool names.
+
+<details>
+<summary>Open prompts and resources in Claude</summary>
+
+Select `+` in the chat input, then `Connectors → Add from open-proxy-mcp` ([menu location](images/claude-resource-picker-en-20260907.png)).
+
+- `Company Snapshot` — a quick overview of the company, business, results, prices and shareholders
+- `OpenProxy Feature Guide` — the currently registered tools and capabilities (`tools_guide` resource)
+- `Open Proxy Guideline` — the source policy used for proxy-voting analysis
+
+</details>
+
 ## Business and earnings
 
 - [Which Hanwha Solutions business generates the most revenue?](../features/en/business-details.md)
@@ -26,25 +78,6 @@
 
 - [Which companies disclosed signs of a contest for control this week?](../features/en/control-contest.md)
 - [Which companies reported a production shutdown in the past month?](../features/en/risk-events.md)
-
-## Getting started
-
-<a name="-quick-start"></a>
-
-<details>
-<summary>How do I connect OpenProxy to my chat?</summary>
-
-Get a free API key from [OpenDART](https://opendart.fss.or.kr/). In your AI app’s connector settings, name the connector `open-proxy-mcp` and enter the URL below with your key in place of `YOUR_DART_KEY`. Keep the URL containing your key in the connector settings.
-
-```text
-https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
-```
-
-In a new chat, ask “Show me Samsung Electronics’ three most recent filings” to check the connection.
-
-[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [ChatGPT](https://developers.openai.com/api/docs/guides/developer-mode) · [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors.html)
-
-</details>
 
 <details>
 <summary>Which tools are available?</summary>

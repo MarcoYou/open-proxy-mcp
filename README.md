@@ -1,5 +1,57 @@
 # OpenProxy MCP
 
+<picture>
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-readme-hero-dark-ko-20261123.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-readme-hero-light-ko-20261123.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/images/opm-readme-hero-dark-ko-20261123.gif">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/images/opm-readme-hero-light-ko-20261123.gif">
+  <img alt="AI가 공시 원문을 바탕으로 재무 지표, 주석의 부문별 매출 추이, 안건별 의결권 권고를 보여주는 흐름" src="docs/readme/images/opm-readme-hero-light-ko-20261123.png">
+</picture>
+
+OpenProxy를 AI 채팅에 연결하면 한국 상장사의 실적, 지분, 주주총회 안건을 공시 원문과 함께 살펴볼 수 있습니다.
+
+## 🚀 빠른 시작
+
+### 1. 무료 API 키 받기
+
+[DART OpenAPI](https://opendart.fss.or.kr/)에서 회원가입 후 인증키를 신청합니다(무료·즉시 발급).
+
+### 2. AI 서비스에 연결하기
+
+커넥터(앱) 추가 화면의 서버 주소에 아래 URL을 넣고, 이름은 `open-proxy-mcp`로 지정합니다.
+
+```
+https://open-proxy-mcp.fly.dev/mcp?opendart=발급받은_OpenDART_API_키
+```
+
+<details>
+<summary>서비스별 연결 메뉴</summary>
+
+| 서비스  |  연결 경로 |
+| --- | --- |
+| [**Claude**](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)  |  `Customize → Connectors → + → Add custom connector` |
+| [**ChatGPT**](https://developers.openai.com/api/docs/guides/developer-mode)  |  `Settings → Security and login → Developer mode`, 이후 `Plugins → +` |
+| [**Perplexity**](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors.html)  |  `Account settings → Connectors → + Custom connector → Remote` |
+
+</details>
+
+> 서버 주소는 커넥터 설정에만 넣으세요. OpenProxy는 키 원문을 저장하지 않으며 로그에서도 가립니다.
+
+### 3. 첫 질문 보내기
+
+새 채팅에서 `삼성전자 회사 정보와 최근 공시 3건을 보여줘`라고 물어보세요. 회사와 공시 목록이 나오면 연결된 것입니다. 이후에는 도구 이름을 몰라도 그냥 질문하면 됩니다.
+
+<details>
+<summary>Claude에서 프롬프트·리소스 불러오기</summary>
+
+채팅 입력창의 `+` → `커넥터 → open-proxy-mcp에서 추가`([메뉴 위치](docs/readme/images/claude-resource-picker-ko-20260907.png)).
+
+- `Company Snapshot` — 회사·사업·실적·가격·주주 정보를 빠르게 훑는 기업 현황 요약 프롬프트
+- `OpenProxy Feature Guide` — 지금 등록된 도구와 기능 목록(`tools_guide` 리소스)
+- `Open Proxy Guideline` — 의결권 판단 정책 원문
+
+</details>
+
 ## 사업·실적
 
 - [한화솔루션은 어느 사업에서 매출이 가장 많이 나와?](docs/features/business-details.md)
@@ -26,25 +78,6 @@
 
 - [이번 주 경영권 분쟁 신호가 나온 회사는 어디야?](docs/features/control-contest.md)
 - [최근 한 달 동안 생산중단을 공시한 회사는 어디야?](docs/features/risk-events.md)
-
-## 시작하기
-
-<a name="-빠른-시작"></a>
-
-<details>
-<summary>내 채팅에 OpenProxy를 어떻게 연결해?</summary>
-
-[OpenDART](https://opendart.fss.or.kr/)에서 무료 인증키를 발급받으세요. 사용하는 AI의 커넥터 설정에서 이름을 `open-proxy-mcp`로 지정하고, 아래 주소의 `YOUR_DART_KEY`를 인증키로 바꿔 넣으세요. 키가 포함된 주소는 커넥터 설정에만 입력하세요.
-
-```text
-https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
-```
-
-새 채팅에서 “삼성전자 최근 공시 세 건 보여줘”라고 물어 연결을 확인하세요.
-
-[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [ChatGPT](https://developers.openai.com/api/docs/guides/developer-mode) · [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors.html)
-
-</details>
 
 <details>
 <summary>어떤 도구를 쓸 수 있어?</summary>
