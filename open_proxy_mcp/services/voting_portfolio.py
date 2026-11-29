@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hmac
 import json
+import logging
 import zlib
 from datetime import date, datetime, timedelta
 
@@ -196,6 +197,33 @@ async def notice_charter_clauses(row):
                        "company": row["canonical"]}}
 
 
+def quota_response(reply, step):
+    operation = reply.get("tool")
+    label = {"case": "새 주총 분석 자료 수집", "rules": "안건 판단 규칙 조회"}.get(operation, step)
+    detail = {"step": label}
+    if operation in ("case", "rules"):
+        detail["operation"] = operation
+    limit = reply.get("limit_per_hour")
+    if type(limit) is int and limit > 0:
+        detail["limit_per_hour"] = limit
+    delay = reply.get("retry_after_seconds")
+    logging.getLogger(__name__).info("Portfolio quota wait: step=%s hourly_limit=%s retry_seconds=%s", label, limit, delay)
+    return {"error": "rate_limited", "quota": detail,
+            "retry_after_seconds": max(1, delay) if isinstance(delay, (int, float)) else 3600}
+
+
+def quota_notice(detail, retry_at, *, scheduled):
+    company = detail.get("company")
+    step = detail["step"]
+    limit = detail.get("limit_per_hour")
+    reason = f"{company} · {step}" if company else step
+    reason += f" 대기. 최근 1시간 동안 {limit}회 사용했습니다." if limit else " 대기. 의결권 분석 서버의 호출 한도에 도달했습니다."
+    when = datetime.fromtimestamp(retry_at, KST).strftime("%m월 %d일 %H:%M:%S")
+    action = "자동 재시도 예정" if scheduled else "재시도 가능"
+    return {**detail, "retry_at": retry_at, "retry_at_kst": when,
+            "message": f"{reason} {when} (한국시간) {action}."}
+
+
 async def analysis_material(mcp, row, rule_catalog, rule_pages=None):
     """Resolve an issuer once and bring its evidence into the same model turn as the portfolio."""
     start = getattr(mcp, "_portfolio_proxy_advice_start", None)
@@ -211,7 +239,7 @@ async def analysis_material(mcp, row, rule_catalog, rule_pages=None):
     if _gateway_unavailable(case):
         return {"error": "upstream_unavailable", "retryable": True}
     if case.get("error") == "rate_limited":
-        return {k: case[k] for k in ("error", "retry_after_seconds") if k in case}
+        return quota_response(case, "새 주총 분석 자료 수집")
     ballots = case.get("ballots_draft", [])
     if not ballots or not case.get("case_id"):
         return {"error": case.get("error") or "표결 단위를 확인할 수 없습니다."}
@@ -233,7 +261,7 @@ async def analysis_material(mcp, row, rule_catalog, rule_pages=None):
         if _gateway_unavailable(excerpt):
             return {"error": "upstream_unavailable", "retryable": True}
         if excerpt.get("error") == "rate_limited":
-            return {k: excerpt[k] for k in ("error", "retry_after_seconds") if k in excerpt}
+            return quota_response(excerpt, "소집공고 원문 조회")
         material["notice_sections"] = excerpt.get("sections") or excerpt
     if any(b.get("opg_category") == "art" or "정관" in (b.get("title") or "") for b in ballots):
         try:
@@ -256,7 +284,7 @@ async def analysis_material(mcp, row, rule_catalog, rule_pages=None):
         if _gateway_unavailable(result):
             return {"error": "upstream_unavailable", "retryable": True}
         if result.get("error") == "rate_limited":
-            return {k: result[k] for k in ("error", "retry_after_seconds") if k in result}
+            return quota_response(result, "안건 판단 규칙 조회")
         scope = {k: result[k] for k in ("guideline", "per_ballot", "shared_rules", "error", "text_mode", "copy_id") if k in result}
         scope["rule_versions"] = []
         for rule in result.get("rules", []):
@@ -297,7 +325,7 @@ async def finish_company(mcp, row, request):
         if _gateway_unavailable(st):
             return {**row, "reason": "검증 서버 응답 대기", "retryable": True}, None
         if st.get("error") == "rate_limited":
-            return {**row, "reason": "분석 호출 한도 대기", "retry_after_seconds": st.get("retry_after_seconds", 3600)}, None
+            return {**row, "reason": "새 주총 분석 자료 수집 대기", **quota_response(st, "새 주총 분석 자료 수집")}, None
         if st.get("status") == "start_in_progress":
             return {**row, "status": "ready", "processing": True, "reason": st.get("next") or "공시를 수집하고 있습니다."}, None
         basis = _case_map(st, row)
@@ -332,7 +360,7 @@ async def finish_company(mcp, row, request):
         fresh = {k: v for k, v in row.items() if k != "analysis_case"}
         return await finish_company(mcp, fresh, request)
     if finished.get("error") == "rate_limited":
-        return {**row, "reason": "검증 호출 한도 대기", "retry_after_seconds": finished.get("retry_after_seconds", 3600)}, None
+        return {**row, "reason": "권고 검증 대기", **quota_response(finished, "권고 검증")}, None
     if _gateway_unavailable(finished):
         return {**row, "reason": "검증 서버 응답 대기", "retryable": True}, None
     view = advice_view("proxy_advice_finish", raw, args)

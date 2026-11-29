@@ -103,6 +103,7 @@ td.numeric { text-align: end; white-space: nowrap; }
 }
 
 .report-head { border-bottom: 2px solid var(--ink); padding: 4px 0 9px; margin-bottom: 10px; }
+.portfolio-wait { margin: 6px 0 0; font-size: 13px; color: var(--ink); }
 .report-kind { color: var(--muted); font-size: 12px; margin-bottom: 3px; }
 .report-head h2 { font-size: 21px; font-weight: 650; }
 .report-meta { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px 16px; margin: 8px 0 0; }
@@ -762,7 +763,9 @@ function renderPortfolio(root, view) {
   const panel = textNode("header","","report-head");
   const heading=textNode("div","","portfolio-heading");
   const progressLine=textNode("p","","meeting-info portfolio-progress"), sourceLine=textNode("p","","meeting-info");
-  panel.append(heading,progressLine,sourceLine);
+  const waitLine=textNode("p","","portfolio-wait");
+  waitLine.setAttribute("role","status");
+  panel.append(heading,progressLine,waitLine,sourceLine);
   const continuation=textNode("div","","issuer-actions");
   continuation.hidden=true;
   continuationLine=textNode("small","","meeting-info");
@@ -825,9 +828,12 @@ function renderPortfolio(root, view) {
     if(view.workbook) heading.append(workbookButton(view.workbook));
     progressLine.textContent=done===roster.length ? `분석 완료 ${done} / ${roster.length}개사`
       : `주총 공시 확인 ${sourced} / ${roster.length}개사 · 권고 검증 완료 ${done} / ${roster.length}개사`;
-    if(view.quota_retry_at && done<roster.length) {
-      const retry=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
-      progressLine.textContent+=" · 호출 한도 대기, "+retry.format(new Date(view.quota_retry_at*1000))+" (한국시간) 재시도 예정";
+    waitLine.hidden=!view.quota_retry_at || done===roster.length;
+    if (waitLine.hidden) waitLine.textContent="";
+    else if (view.quota_wait?.message) waitLine.textContent=view.quota_wait.message;
+    else {
+      const retry=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+      waitLine.textContent="의결권 분석 서버 응답 대기. "+retry.format(new Date(view.quota_retry_at*1000))+" (한국시간) 자동 재시도 예정.";
     }
     if (ready && done<roster.length) progressLine.title=samplingCapabilityLabel();
     sourceLine.hidden=!imported;

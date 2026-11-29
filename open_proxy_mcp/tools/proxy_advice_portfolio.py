@@ -4,13 +4,14 @@ import json
 import hashlib
 from collections import Counter
 import logging
+import time
 from functools import partial
 from datetime import datetime
 
 from mcp.types import ToolAnnotations
 
 from ._meeting_views import MeetingText
-from open_proxy_mcp.services.voting_portfolio import analysis_material, combine, decisions, finish_company, issue_category, prepare_company, record
+from open_proxy_mcp.services.voting_portfolio import analysis_material, combine, decisions, finish_company, issue_category, prepare_company, quota_notice, record
 
 
 def summary(row):
@@ -19,10 +20,10 @@ def summary(row):
             "issue_category": issue_category(row), "counts": dict(counts)}
 
 
-def progress_key(rows, retry_at=0):
+def progress_key(rows, quota=None):
     states = "".join("3" if r["status"] == "done" else "2" if r["status"] == "reported"
                    else "1" if r.get("receipt") else "0" for r in rows.values())
-    return f"{states}|{retry_at}" if retry_at else states
+    return f"{states}|{quota['message']}" if quota else states
 
 
 STANCE_NAMES = {"보수적": "conservative", "보수": "conservative", "중립": "neutral", "적극": "active", "적극적": "active"}
@@ -155,8 +156,8 @@ def register_tools(mcp):
         if policy and any(row["status"] in {"done", "reported"} and
                           any((row.get("settings") or {}).get(k) != v for k, v in policy.items()) for row in rows.values()):
             return "완료 보고서의 판단 설정이 일괄 분석 설정과 다릅니다."
-        from open_proxy_mcp.services.voting_jobs import quota_retry_at
-        if mode == "compare" and batch_id and known_progress and known_progress == progress_key(rows, quota_retry_at(batch_id)):
+        from open_proxy_mcp.services.voting_jobs import quota_status
+        if mode == "compare" and batch_id and known_progress and known_progress == progress_key(rows, quota_status(batch_id)):
             return MeetingText("진행 상태가 같습니다.", "opm/agenda", {"kind": "portfolio_unchanged"})
         unfinished = [i for i, name in enumerate(names) if rows[name]["status"] not in {"done", "reported"}]
         if offset == -1:
@@ -195,7 +196,7 @@ def register_tools(mcp):
                         return result, 0
                     result.widget_meta["opm/agenda"]["reports"].update(finished_view["reports"])
                     payload = json.loads(result)
-                result.quota_wait = bool(payload.get("retry_after_seconds"))
+                result.quota_wait = payload.get("quota")
                 delay = payload.get("retry_after_seconds") or (25 if payload.get("pending_filings") else 0)
                 if not delay and transient_retries < 3 and any(
                     p.get("retryable") or (p.get("analysis_material") or {}).get("retryable") for p in payload["page"]
@@ -233,11 +234,10 @@ def register_tools(mcp):
                                        "공시 자료와 규칙을 받은 다음 판단을 제출하세요.",
                         "retry_after_seconds": delay, "completed": sum(r["status"] in {"done", "reported"} for r in rows.values()),
                         "total": len(rows)}
-            retry_at = snapshot.widget_meta["opm/agenda"].get("quota_retry_at")
-            if retry_at and delay > 25:
-                progress.update(status="waiting_for_quota", retry_at=retry_at,
-                                instruction="호출 한도 대기 중입니다. 서버가 예정 시각에 같은 작업을 자동 재시도합니다. "
-                                            "그 전에는 반복 조회하지 마세요. 결과가 준비되면 같은 작업번호로 이어서 판단하세요.")
+            if wait := quota_status(batch_id, work_id):
+                progress.update(status="waiting_for_quota", retry_at=wait["retry_at"], quota=wait,
+                                instruction=wait["message"] + " 이 사유와 시각을 사용자에게 안내하세요. "
+                                            "결과가 준비되면 같은 작업번호로 이어서 판단하세요.")
             return MeetingText(json.dumps(progress, ensure_ascii=False), "opm/agenda", snapshot.widget_meta["opm/agenda"])
         return await execute(names, rows, invalid, mode, offset, page_size, year,
                              meeting_type, cutoff_at, judgments, batch_id, policy, read_rules)
@@ -353,11 +353,11 @@ def register_tools(mcp):
             row["issue_category"] = issue_category(row)
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
         if batch_id and any(r["status"] not in {"done", "reported"} for r in rows.values()):
-            from open_proxy_mcp.services.voting_jobs import quota_retry_at
-            retry_at = quota_retry_at(batch_id)
-            if retry_at:
-                view["quota_retry_at"] = retry_at
-            view["progress_key"] = progress_key(rows, retry_at)
+            from open_proxy_mcp.services.voting_jobs import quota_status
+            wait = quota_status(batch_id)
+            if wait:
+                view.update(quota_wait=wait, quota_retry_at=wait["retry_at"])
+            view["progress_key"] = progress_key(rows, wait)
             view["follow_batch"] = batch_id
             if mode == "analyze" and len(names) > 3:
                 view["analysis_requested"] = True
@@ -367,6 +367,8 @@ def register_tools(mcp):
                  "next_offset": next_offset, "invalid_records": invalid, "human_reviewed": False, "votes_submitted": 0}
         if batch_id:
             brief["batch_id"] = batch_id
+        if mode == "compare" and view.get("quota_wait"):
+            brief["quota_wait"] = view["quota_wait"]
         if policy:
             brief["analysis_policy"] = view["analysis_policy"] = policy
         if rule_catalog:
@@ -416,17 +418,23 @@ def register_tools(mcp):
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": mode, "companies": names,
                                     "instruction": "공시 수집 중입니다. 같은 회차와 인자로 20~30초 뒤 재조회하세요. "
                                                    "이미 작성한 판단문을 유지하고 수집 중인 회사를 미완료로 둡니다."}
-        waits = [p.get("retry_after_seconds") or (p.get("analysis_material") or {}).get("retry_after_seconds") for p in page]
-        waits = [n for n in waits if isinstance(n, (int, float))]
-        if waits:
-            brief["retry_after_seconds"] = max(1, max(waits))
-            brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": mode, "companies": names,
-                                    "instruction": "한도가 풀리는 시각부터 미완료 회사만 이어가세요."}
+        wait = None
+        for item in page:
+            source = item if item.get("retry_after_seconds") else item.get("analysis_material") or {}
+            if source.get("retry_after_seconds"):
+                detail = {"company": item["company"], **(source.get("quota") or {"step": "의결권 분석"})}
+                delay = max(1, source["retry_after_seconds"])
+                wait = quota_notice(detail, int(time.time() + delay), scheduled=False)
+                brief.update(retry_after_seconds=delay, quota=detail)
+                brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": mode, "companies": names,
+                                        "instruction": wait["message"] + " 미완료 회사부터 이어가세요."}
+                view.update(quota_wait=wait, quota_retry_at=wait["retry_at"])
+                break
         if mode == "finish" and batch_id and "next_action" not in brief:
             remaining = [i for i, name in enumerate(names) if rows[name]["status"] not in {"done", "reported"}]
             next_offset = remaining[0] if remaining else None
             brief["next_offset"] = next_offset
-        if waits:
+        if wait:
             brief["next_offset"] = None
         elif next_offset is not None and (mode == "prepare" or "next_action" not in brief):
             brief["continue_page"] = {"mode": "prepare" if mode == "prepare" else "analyze", "offset": next_offset, "page_size": page_size,

@@ -625,7 +625,7 @@ def test_quota_deadline_only_appears_while_waiting(monkeypatch):
 
     async def scenario():
         reply = MeetingText("공시 대기", "opm/agenda", {})
-        reply.quota_wait = True
+        reply.quota_wait = {"operation": "case", "step": "새 주총 분석 자료 수집", "limit_per_hour": 20, "company": "삼성SDI"}
         calls = []
 
         async def run():
@@ -634,11 +634,14 @@ def test_quota_deadline_only_appears_while_waiting(monkeypatch):
 
         monkeypatch.setattr(voting_jobs, "_WAIT", .001)
         handle, _, _ = await voting_jobs.page_result("quota-status", "sample", run)
-        assert voting_jobs.quota_retry_at("quota-status") > 0
-        assert voting_jobs.quota_retry_at("other") == 0
+        wait = voting_jobs.quota_status("quota-status", handle)
+        assert wait["retry_at"] > 0 and wait["operation"] == "case"
+        assert "삼성SDI" in wait["message"] and "20회" in wait["message"]
+        assert wait["retry_at_kst"] + " (한국시간) 자동 재시도 예정" in wait["message"]
+        assert voting_jobs.quota_status("other", handle) is None
         _, result, _ = await voting_jobs.page_result("quota-status", resume=handle)
         assert result == "자료 준비"
-        assert voting_jobs.quota_retry_at("quota-status") == 0
+        assert voting_jobs.quota_status("quota-status") is None
 
     asyncio.run(scenario())
 
@@ -675,7 +678,7 @@ def test_quota_after_first_rule_page_resumes_at_second_without_another_lookup():
     async def rules(page, **params):
         calls.append(page)
         if calls == [1, 2]:
-            return json.dumps({"error": "rate_limited", "retry_after_seconds": 60})
+            return json.dumps({"error": "rate_limited", "tool": "rules", "limit_per_hour": 60, "retry_after_seconds": 60})
         return json.dumps({"pages": 2, "rules": [{"id": f"r{page}", "text": "해당 규칙"}]})
 
     server = SimpleNamespace(_portfolio_proxy_advice_start=start, _portfolio_proxy_advice_read=start,
@@ -684,6 +687,7 @@ def test_quota_after_first_rule_page_resumes_at_second_without_another_lookup():
     saved = {}
     first = asyncio.run(analysis_material(server, row, [], saved))
     assert first["error"] == "rate_limited"
+    assert first["quota"] == {"operation": "rules", "step": "안건 판단 규칙 조회", "limit_per_hour": 60}
     catalog = []
     resumed = asyncio.run(analysis_material(server, row, catalog, saved))
     assert calls == [1, 2, 2]
@@ -756,3 +760,49 @@ def test_idle_widget_resumes_unread_evidence_once_for_each_new_checkpoint(monkey
         assert batch.claim_widget_company(handle,"message") is None
     finally:
         _ctx_opendart_key.reset(key)
+
+
+
+def test_quota_wait_is_visible_to_host_and_widget_then_clears(monkeypatch):
+    from open_proxy_mcp.services import voting_jobs
+    from open_proxy_mcp.services.voting_batch import access
+    from open_proxy_mcp.tools import proxy_advice_portfolio as portfolio
+
+    server = SimpleNamespace()
+    def register(fn):
+        server.call = fn
+        return fn
+    server.tool = lambda **kw: register
+    portfolio.register_tools(server)
+
+    async def limited(**kwargs):
+        return json.dumps({"error": "rate_limited", "tool": "case", "limit_per_hour": 20,
+                           "retry_after_seconds": 180})
+    server._portfolio_proxy_advice_start = server._portfolio_proxy_advice_read = server._portfolio_proxy_advice_rules = limited
+    monkeypatch.setattr(voting_jobs, "_WAIT", .05)
+
+    async def scenario():
+        key = _ctx_opendart_key.set("quota-integration-test")
+        try:
+            batch, names, _ = access("new", ["삼성SDI", "가", "나", "다"])
+            access(batch, names, [record({"company": names[0], "canonical": names[0], "receipt": "20260720000069",
+                   "status": "ready", "cutoff_at": "2026-08-12T17:00:00+09:00", "groups": []})], prepared=True)
+            reply = await server.call(batch_id=batch, page_size=1)
+            packet = json.loads(reply)
+            wait = reply.widget_meta["opm/agenda"]["quota_wait"]
+            assert packet["status"] == "waiting_for_quota" and packet["quota"] == wait
+            assert wait["company"] == "삼성SDI" and wait["operation"] == "case"
+            assert wait["message"] in packet["instruction"] and "자동 재시도" in wait["message"]
+            comparison = await server.call(mode="compare", batch_id=batch)
+            assert json.loads(comparison)["quota_wait"] == wait
+            view = comparison.widget_meta["opm/agenda"]
+            assert view["quota_wait"] == wait and view["quota_retry_at"] == wait["retry_at"]
+            task = voting_jobs._jobs[packet["work_id"]].task
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            refreshed = await server.call(mode="compare", batch_id=batch, known_progress=view["progress_key"])
+            assert "quota_wait" not in refreshed.widget_meta["opm/agenda"] and "quota_wait" not in json.loads(refreshed)
+        finally:
+            _ctx_opendart_key.reset(key)
+
+    asyncio.run(scenario())

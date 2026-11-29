@@ -13,7 +13,7 @@ class PageJob:
     task: asyncio.Task
     finishing: bool
     retry_at: float = 0
-    quota_retry_at: int = 0
+    quota: dict | None = None
 
 
 # One event loop per serving process. The caller verifies ownership of batch before lookup.
@@ -23,9 +23,11 @@ _WAIT = 22
 _RESUME_WAIT = 25
 
 
-def quota_retry_at(batch):
-    """Unix time of the first scheduled quota retry for this portfolio."""
-    return min((j.quota_retry_at for j in _jobs.values() if j.batch == batch and j.quota_retry_at), default=0)
+def quota_status(batch, handle=None):
+    """Return operation and deadline from the same waiting job."""
+    jobs = (_jobs.get(handle),) if handle is not None else _jobs.values()
+    waits = (job.quota for job in jobs if job and job.batch == batch and job.quota)
+    return min(waits, key=lambda wait: wait["retry_at"], default=None)
 
 
 def widget_job(batch):
@@ -59,13 +61,14 @@ async def page_result(batch, signature="", run=None, resume="", finishing=False)
                         if not delay:
                             return result
                         job.retry_at = time.monotonic() + delay
-                        if getattr(result, "quota_wait", False):
-                            job.quota_retry_at = int(time.time() + delay)
+                        if detail := getattr(result, "quota_wait", None):
+                            from .voting_portfolio import quota_notice
+                            job.quota = quota_notice(detail, int(time.time() + delay), scheduled=True)
                         try:
                             await asyncio.sleep(delay)
                         finally:
                             job.retry_at = 0
-                            job.quota_retry_at = 0
+                            job.quota = None
 
             task = loop.create_task(worker())
             job = _jobs[handle] = PageJob(batch, signature, task, finishing)
