@@ -1,11 +1,38 @@
 # OpenProxy MCP
 
-OpenProxy는 한국 상장사의 공시를 채팅에서 읽고 비교할 수 있게 해 주는 도구입니다. ChatGPT나 Claude에 연결하고 회사 이름과 궁금한 점을 말하면, 실적과 지분 변화부터 주주총회 안건까지 관련 자료를 찾아 근거가 된 공시와 함께 보여줍니다.
+## 사업·실적
+
+- [한화솔루션은 어느 사업에서 매출이 가장 많이 나와?](docs/features/business-details.md)
+- [삼성전자 영업이익은 지난 3년간 어떻게 변했어?](docs/features/financials.md)
+
+## 주가·수익률
+
+- [네이버 PER은 과거에 비해 높은 편이야?](docs/features/price_multiple_data.md)
+- [삼성전자 1년 수익률은 코스피와 비교하면 어때?](wiki/tools/performance_analysis.md)
+
+## 지분·주주환원
+
+- [위메이드 주식양수도 전후 지분은 어떻게 달라져?](docs/features/ownership.md)
+- [현대차는 작년에 배당과 자사주 소각으로 얼마를 주주에게 돌려줬어?](docs/features/shareholder-return.md)
+
+<a name="여러-회사의-의결권을-비교하려면"></a>
+
+## 주총·의결권
+
+- [캠시스랑 덴티움 임시주총에서 반대할 만한 안건은 뭐야?](docs/features/proxy-voting.md)
+- [캠시스 정관은 뭐가 바뀌고 어떤 조항을 같이 표결했어?](docs/features/meeting-agenda.md)
+
+## 공시·리스크
+
+- [이번 주 경영권 분쟁 신호가 나온 회사는 어디야?](docs/features/control-contest.md)
+- [최근 한 달 동안 생산중단을 공시한 회사는 어디야?](docs/features/risk-events.md)
+
+## 시작하기
 
 <a name="-빠른-시작"></a>
 
 <details>
-<summary>처음 사용한다면 · 내 AI에 연결하기</summary>
+<summary>내 채팅에 OpenProxy를 어떻게 연결해?</summary>
 
 [OpenDART](https://opendart.fss.or.kr/)에서 무료 인증키를 발급받으세요. 사용하는 AI의 커넥터 설정에서 이름을 `open-proxy-mcp`로 지정하고, 아래 주소의 `YOUR_DART_KEY`를 인증키로 바꿔 넣으세요. 키가 포함된 주소는 커넥터 설정에만 입력하세요.
 
@@ -19,67 +46,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 </details>
 
-## 무엇이 궁금하세요?
-
 <details>
-<summary>이 회사는 어디서 돈을 벌고, 실적은 어떻게 달라졌어?</summary>
-
-> 한화솔루션은 어느 사업에서 매출이 가장 많이 나와? 최근 3년 영업이익도 같이 보여줘.
-
-사업부문별 매출과 이익을 보고, 확정 실적과 향후 추정치를 구분해 비교할 수 있습니다.
-
-[사업부문 읽기](docs/features/business-details.md) · [재무제표와 실적](docs/features/financials.md)
-
-</details>
-
-<details>
-<summary>주가는 과거에 비해 비싸? 수익률은 시장보다 높았어?</summary>
-
-> 네이버 PER이 과거에 비해 높은 편이야? 지난 1년 수익률도 코스피와 비교해줘.
-
-이익·자산 대비 주가 수준을 살펴보고 같은 기간의 종목·지수 수익률을 비교할 수 있습니다.
-
-[가치평가 지표](docs/features/price_multiple_data.md)
-
-</details>
-
-<details>
-<summary>누가 얼마나 보유하고, 주주에게 얼마나 돌려줬어?</summary>
-
-> 위메이드 주식양수도 전후 지분이 어떻게 바뀌어?
-
-계약 전과 이행 예정 지분을 나란히 보고, 주주를 누르면 두 도넛에서 같은 주주가 강조됩니다. 배당과 자사주 매입·소각도 회사별로 확인할 수 있습니다.
-
-[지분 변화](docs/features/ownership.md) · [배당과 주주환원](docs/features/shareholder-return.md)
-
-</details>
-
-<a name="여러-회사의-의결권을-비교하려면"></a>
-
-<details>
-<summary>이번 주총에서 어떤 안건을 살펴봐야 해?</summary>
-
-> 캠시스랑 덴티움 임시주총 의결권 분석해줘.
-
-회사별 반대 숫자를 누르면 안건과 판단 근거가 펼쳐집니다. 정관이 바뀐 경우 조항별 신구 문구와 함께 표결한 안건도 확인할 수 있습니다.
-
-[의결권 비교와 엑셀 저장](docs/features/proxy-voting.md) · [안건과 정관 변경](docs/features/meeting-agenda.md)
-
-</details>
-
-<details>
-<summary>최근 공시에서 눈여겨볼 변화가 있어?</summary>
-
-> 이번 주 공시에서 경영권 분쟁 신호가 나온 회사가 있어?
-
-공개매수, 의결권 대리행사 권유, 소송 같은 사건을 찾아 회사와 공시일을 확인하고 원문을 열어볼 수 있습니다.
-
-[경영권 분쟁 공시 읽기](docs/features/control-contest.md)
-
-</details>
-
-<details>
-<summary>도구 목록과 프로젝트 정보</summary>
+<summary>어떤 도구를 쓸 수 있어?</summary>
 
 총 33개 도구
 
@@ -94,10 +62,6 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 | 🔗 근거·참조 | [`evidence`](wiki/tools/evidence.md), [`law_lookup`](wiki/tools/law_lookup.md) | 접수번호 → 원문 열람 주소 · 정관↔법령 양방향 조회(DART API 0회) |
 
 [![Release](https://img.shields.io/badge/release-v3.0.0-blue.svg)](docs/RELEASE_NOTES.md)
-
-이용 조건과 상업적 사용 문의는 [라이선스](LICENSE)를, 보안 문제 제보는 [보안 안내](SECURITY.md)를 참고하세요. 의결권 권고는 사람이 원문을 확인하고 판단하기 위한 초안입니다.
-
-gunhoqw20@gmail.com
 
 </details>
 

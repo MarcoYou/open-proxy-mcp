@@ -1,11 +1,38 @@
 # OpenProxy MCP
 
-OpenProxy 可以帮你在聊天中查阅和比较韩国上市公司的公告。连接 ChatGPT 或 Claude 后，直接输入公司名称和问题，就能了解业绩、持股变化或股东大会议案，并查看回答所依据的公告原文。
+## 业务与业绩
+
+- [韩华解决方案的哪项业务收入最高？](../features/en/business-details.md)
+- [三星电子过去三年的营业利润有什么变化？](../features/en/financials.md)
+
+## 估值与回报
+
+- [NAVER 目前的市盈率与自身历史相比算高吗？](../features/en/price_multiple_data.md)
+- [过去一年三星电子的收益率与 KOSPI 相比如何？](../../wiki/tools/performance_analysis.md)
+
+## 股权与股东回报
+
+- [Wemade 的股份转让协议履行前后，各股东的持股比例会怎样变化？](../features/en/ownership.md)
+- [现代汽车去年通过分红和注销股份向股东回馈了多少？](../features/en/shareholder-return.md)
+
+<a name="在同一张表里比较多家公司的投票建议"></a>
+
+## 股东大会与投票
+
+- [Cammsys 和 Dentium 的临时股东大会上，哪些议案值得投反对票？](../features/en/proxy-voting.md)
+- [Cammsys 的章程改了哪些条款？哪些条款合并表决？](../features/en/meeting-agenda.md)
+
+## 公告与风险
+
+- [本周哪些公司的公告出现了控制权争夺的信号？](../features/en/control-contest.md)
+- [过去一个月有哪些公司发布了停产公告？](../features/en/risk-events.md)
+
+## 开始使用
 
 <a name="-快速开始"></a>
 
 <details>
-<summary>首次使用 · 连接你的 AI</summary>
+<summary>如何在聊天中连接 OpenProxy？</summary>
 
 在 [OpenDART](https://opendart.fss.or.kr/) 免费申请 API 密钥。在 AI 应用的连接器设置中，将名称设为 `open-proxy-mcp`，把下方地址中的 `YOUR_DART_KEY` 替换为你的密钥。含密钥的地址只填在连接器设置中。
 
@@ -19,67 +46,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 </details>
 
-## 你想了解什么？
-
 <details>
-<summary>这家公司靠什么赚钱？近几年业绩如何？</summary>
-
-> 韩华解决方案的哪项业务收入最高？也给我看看过去三年的营业利润。
-
-可以按业务板块查看收入和利润，还可以区分已公布的业绩和未来的盈利预测。
-
-[业务板块](../features/en/business-details.md) · [财务业绩](../features/en/financials.md)
-
-</details>
-
-<details>
-<summary>股价比过去贵吗？收益率跑赢大盘了吗？</summary>
-
-> NAVER 目前的市盈率和历史相比算高吗？过去一年的收益率与 KOSPI 相比怎样？
-
-可以按利润或净资产衡量估值，也可以比较同一时期的个股与指数收益率。
-
-[估值指标](../features/en/price_multiple_data.md)
-
-</details>
-
-<details>
-<summary>谁持有多少股份？公司给了股东哪些回报？</summary>
-
-> Wemade 的股份转让协议履行前后，各股东的持股比例会怎样变化？
-
-点击股东，两张环形图会同时突出该股东在转让前和预计履约后的持股比例。还可以查询分红、股份回购和注销情况。
-
-[持股变化](../features/en/ownership.md) · [股东回报](../features/en/shareholder-return.md)
-
-</details>
-
-<a name="在同一张表里比较多家公司的投票建议"></a>
-
-<details>
-<summary>股东大会有哪些议案值得仔细看？</summary>
-
-> 帮我分析 Cammsys 和 Dentium 的临时股东大会议案。
-
-点击公司行中的反对建议数，即可查看相关议案和理由。对于章程修订，还可以对照新旧条文，查看哪些条款合并表决。
-
-[投票建议比较与 Excel 导出](../features/en/proxy-voting.md) · [议案与章程修订](../features/en/meeting-agenda.md)
-
-</details>
-
-<details>
-<summary>最近的公告中有哪些变化值得关注？</summary>
-
-> 这周有哪些公司的公告出现了控制权争夺的信号？
-
-可以查找要约收购、征集投票代理权和诉讼等事件，再打开公告核对公司和发布日期。
-
-[控制权争夺公告](../features/en/control-contest.md)
-
-</details>
-
-<details>
-<summary>工具目录与项目信息</summary>
+<summary>有哪些工具可以使用？</summary>
 
 工具结构（33 项工具）
 
@@ -94,10 +62,6 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 | 🔗 依据与参考 | [`evidence`](../../wiki/tools/evidence.md), [`law_lookup`](../../wiki/tools/law_lookup.md) | 接收编号 → 原文地址 · 章程 ↔ 法律双向查询（DART API 0 次） |
 
 [![Release](https://img.shields.io/badge/release-v3.0.0-blue.svg)](../RELEASE_NOTES_ENG.md)
-
-使用条款和商业用途见[许可证](../../LICENSE)，报告安全问题请参阅[安全政策](../../SECURITY.md)。投票建议为草案，使用者需结合公告原文审阅。
-
-gunhoqw20@gmail.com
 
 </details>
 

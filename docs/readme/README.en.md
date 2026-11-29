@@ -1,11 +1,38 @@
 # OpenProxy MCP
 
-OpenProxy lets you explore Korean listed companies through their filings. Connect it to ChatGPT or Claude and ask about a company in your own words. You can compare earnings, follow changes in ownership, or review shareholder meeting items alongside the filings behind the answer.
+## Business and earnings
+
+- [Which Hanwha Solutions business generates the most revenue?](../features/en/business-details.md)
+- [How has Samsung Electronics’ operating profit changed over the past three years?](../features/en/financials.md)
+
+## Valuation and returns
+
+- [Is NAVER’s P/E high compared with its own history?](../features/en/price_multiple_data.md)
+- [How did Samsung Electronics perform against KOSPI over the past year?](../../wiki/tools/performance_analysis.md)
+
+## Ownership and shareholder returns
+
+- [How will Wemade’s ownership change under its share transfer agreement?](../features/en/ownership.md)
+- [How much did Hyundai Motor return to shareholders through dividends and share cancellations last year?](../features/en/shareholder-return.md)
+
+<a name="compare-voting-recommendations-across-companies"></a>
+
+## Meetings and voting
+
+- [Which items at the Cammsys and Dentium extraordinary meetings warrant an AGAINST vote?](../features/en/proxy-voting.md)
+- [What changed in the Cammsys charter, and which clauses were voted on together?](../features/en/meeting-agenda.md)
+
+## Filings and risk
+
+- [Which companies disclosed signs of a contest for control this week?](../features/en/control-contest.md)
+- [Which companies reported a production shutdown in the past month?](../features/en/risk-events.md)
+
+## Getting started
 
 <a name="-quick-start"></a>
 
 <details>
-<summary>Getting started · Connect your AI</summary>
+<summary>How do I connect OpenProxy to my chat?</summary>
 
 Get a free API key from [OpenDART](https://opendart.fss.or.kr/). In your AI app’s connector settings, name the connector `open-proxy-mcp` and enter the URL below with your key in place of `YOUR_DART_KEY`. Keep the URL containing your key in the connector settings.
 
@@ -19,67 +46,8 @@ In a new chat, ask “Show me Samsung Electronics’ three most recent filings�
 
 </details>
 
-## What would you like to find out?
-
 <details>
-<summary>Where does this company earn its money, and how are earnings changing?</summary>
-
-> Which of Hanwha Solutions’ businesses brings in the most revenue? Show its operating profit over the last three years, too.
-
-Explore revenue and profit by segment and compare reported results with estimates for future periods.
-
-[Business segments](../features/en/business-details.md) · [Financial results](../features/en/financials.md)
-
-</details>
-
-<details>
-<summary>How does the share price compare with its history and the market?</summary>
-
-> Is NAVER’s P/E high for the company? How did its shares perform against KOSPI over the past year?
-
-Examine the price relative to earnings or book value and compare stock and index returns over the same period.
-
-[Valuation measures](../features/en/price_multiple_data.md)
-
-</details>
-
-<details>
-<summary>Who owns the shares, and what has the company returned to shareholders?</summary>
-
-> How will Wemade’s ownership change under its share transfer agreement?
-
-Select a shareholder to highlight their stake before the transfer and their expected stake afterward in both donut charts. You can also ask about dividends, buybacks and cancellations.
-
-[Ownership changes](../features/en/ownership.md) · [Shareholder returns](../features/en/shareholder-return.md)
-
-</details>
-
-<a name="compare-voting-recommendations-across-companies"></a>
-
-<details>
-<summary>Which items at the shareholder meeting need a closer look?</summary>
-
-> Analyze the extraordinary shareholder meetings of Cammsys and Dentium.
-
-Select a company’s AGAINST count to read the items and reasons. For charter amendments, inspect the old and proposed wording and see which clauses shared a vote.
-
-[Voting comparison and Excel export](../features/en/proxy-voting.md) · [Meeting items and charter amendments](../features/en/meeting-agenda.md)
-
-</details>
-
-<details>
-<summary>Which recent filings are worth a closer look?</summary>
-
-> Did any filings this week signal a contest for control?
-
-Find tender offers, proxy solicitations and litigation, then open the filings to check the issuer and date.
-
-[Control contests](../features/en/control-contest.md)
-
-</details>
-
-<details>
-<summary>Tool catalog and project information</summary>
+<summary>Which tools are available?</summary>
 
 33 tools in total
 
@@ -94,10 +62,6 @@ Find tender offers, proxy solicitations and litigation, then open the filings to
 | 🔗 Evidence & reference | [`evidence`](../../wiki/tools/evidence.md), [`law_lookup`](../../wiki/tools/law_lookup.md) | Receipt number → original filing URL · two-way charter ↔ law lookup (0 DART API calls) |
 
 [![Release](https://img.shields.io/badge/release-v3.0.0-blue.svg)](../RELEASE_NOTES_ENG.md)
-
-See the [license](../../LICENSE) for terms, including commercial use, and the [security policy](../../SECURITY.md) to report a concern. Voting recommendations are drafts for a person to review against the filings.
-
-gunhoqw20@gmail.com
 
 </details>
 
