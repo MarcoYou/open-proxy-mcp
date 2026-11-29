@@ -2,7 +2,9 @@
 
 Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
-## 2026-11-29 · Compare voting recommendations across companies
+## 2026-11-29
+
+### Compare voting recommendations across companies
 
 Filter companies by issue, select an AGAINST count to read the items and reasons, and export the full list to Excel. When a voting-service request reaches its hourly limit, the chat and widget identify the waiting company, the operation and the retry time in KST. [Comparison guide](features/en/proxy-voting.md)
 
