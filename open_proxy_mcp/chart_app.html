@@ -127,13 +127,14 @@ td.numeric { text-align: end; white-space: nowrap; }
 .issue-filters button { background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0; min-height:30px; padding:2px 0; font-size:13px; font-variant-numeric:tabular-nums; }
 .issue-filters button[aria-pressed=true] { border-color:currentColor; font-weight:700; }
 .issue-filters button:hover,.issuer-actions a:hover { text-decoration:underline; text-underline-offset:3px; }
-.issuer-meeting { display:block; margin-inline-start:16px; color:var(--muted); font-size:12px; font-weight:400; }
+.issuer-kind,.issuer-date { color:var(--muted); font-size:13px; font-weight:400; white-space:nowrap; }
+.issuer-date { font-variant-numeric:tabular-nums; }
 .portfolio-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .export-xlsx { display:inline-flex; gap:5px; align-items:center; min-height:32px; white-space:nowrap; }
 .export-xlsx svg { width:17px; height:17px; }
-.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,minmax(2.5em,9%)); gap:6px; align-items:center; padding:7px 4px; }
+.portfolio-cols,.company-report > summary { display:grid; grid-template-columns:minmax(0,1fr) 36px 61px repeat(3,minmax(25px,7%)); column-gap:clamp(3px,1vw,10px); align-items:center; padding:7px 4px; }
 .portfolio-cols { font-size:12px; color:var(--muted); border-top:1px solid var(--rule); }
-.portfolio-cols > :not(:first-child),.issuer-count { text-align:right; }
+.portfolio-cols > :nth-child(n+4),.issuer-count { text-align:right; }
 .company-report > summary { list-style:none; }
 .company-report > summary::-webkit-details-marker { display:none; }
 .company-report > summary:after { display:none; }
@@ -598,6 +599,7 @@ function renderPortfolio(root, view) {
   search.type="search"; search.placeholder="회사명 검색"; search.setAttribute("aria-label","회사명 검색");
   const categories={all:"전체",against:"반대 권고 있음",review:"검토 필요",clear:"이슈 없음",open:"분석 미완료"};
   const meetingLabels={annual:"정기주총",extraordinary:"임시주총",unknown:"주총 구분 미확인"};
+  const shortMeeting={annual:"정기",extraordinary:"임시",unknown:"미확인"};
   const kind=r=>Object.hasOwn(meetingLabels,r.meeting_type) ? r.meeting_type : "unknown";
   function category(r) {
     if (r.issue_category) return r.issue_category;
@@ -672,7 +674,7 @@ function renderPortfolio(root, view) {
     if (!found.length) listing.append(textNode("p","조건에 맞는 회사가 없습니다.","muted"));
     if(found.length) {
       const labels=textNode("div","","portfolio-cols");
-      for(const label of ["회사 · 분석 상태","찬성","반대","검토"]) labels.append(textNode("span",label));
+      for(const label of ["회사","주총","개최일","찬성","반대","검토"]) labels.append(textNode("span",label));
       listing.append(labels);
     }
     for(const r of found.slice(page*size,(page+1)*size)) {
@@ -682,8 +684,13 @@ function renderPortfolio(root, view) {
       const companyLabel=textNode("span","","company-label");
       companyLabel.append(name);
       if (!hasReport(r)) companyLabel.append(" ",textNode("span",portfolioStatus[r.status],"issuer-status"));
-      companyLabel.append(textNode("span",[meetingLabels[kind(r)],r.meeting].filter(Boolean).join(" · "),"issuer-meeting"));
-      head.append(companyLabel);
+      const meetingKind=textNode("span",shortMeeting[kind(r)],"issuer-kind");
+      meetingKind.setAttribute("aria-label",meetingLabels[kind(r)]);
+      const day=/^(\d{4})-(\d{2})-(\d{2})$/.exec(r.meeting || "");
+      const dateCell=textNode(day ? "time" : "span",day ? day[1].slice(2)+"."+day[2]+"."+day[3] : "—","issuer-date");
+      if (day) dateCell.dateTime=r.meeting;
+      dateCell.setAttribute("aria-label",day ? "개최일 "+r.meeting : "개최일 미확인");
+      head.append(companyLabel,meetingKind,dateCell);
       const counts=voteCounts(r.groups || []);
       for(const vote of ["FOR","AGAINST","REVIEW"]) {
         const cell=textNode("span",hasReport(r) ? String(counts[vote]) : "—","issuer-count");
