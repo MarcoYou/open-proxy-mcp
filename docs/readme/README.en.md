@@ -49,7 +49,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 #### <img src="images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
 
 1. Choose **+ → Add custom MCP server** and enter the name and server URL. Select **No authentication**, review the notice, then choose **Create as a plugin** and install it.
-2. In a new chat, type `@` and select **open-proxy-mcp**.
+2. Once installed, ask your question normally. ChatGPT can use OPM automatically when it fits your request. To choose it explicitly, type `@` and select **open-proxy-mcp**.
 
 #### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
 
@@ -69,15 +69,18 @@ Then ask “Can I see the original for the second one?” Follow the link to rea
 
 ## What can I do with OpenProxy?
 
-### 1. Read the notes to financial statements
+### 1. Read segment notes and sales breakdowns
 
-Segment notes show which businesses generated revenue and which earned an operating profit. For banks, brokers and insurers, you can also look up restricted deposits and assets pledged as collateral.
+For companies with several businesses, the segment notes show revenue and operating profit by division. The business section of the annual report breaks down sales by product or by exports and domestic sales. [Guide to sales breakdowns](../features/en/business-details.md)
 
 <details>
 <summary>Example questions</summary>
 
-- [Which Hanwha Solutions business generates the most revenue?](../features/en/business-details.md)
-- [Show me the restricted deposits table in the notes to KB Insurance’s half-year report.](../../wiki/tools/financial_notes.md)
+- [How much revenue does HD Hyundai Electric earn from power equipment, rotating machinery and distribution equipment?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
+- [How do revenue and operating profit compare for Samsung Electronics’ DX and DS divisions?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
+- [What share of Jusung Engineering’s 2025 sales came from exports?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
+
+Jusung Engineering reported KRW 200,856 million in exports on consolidated sales of KRW 310,693 million in 2025, an export share of **64.6%**.
 
 </details>
 

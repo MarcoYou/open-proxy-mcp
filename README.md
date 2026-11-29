@@ -49,7 +49,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 #### <img src="docs/readme/images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
 
 1. **+ → 사용자 지정 MCP 서버 추가**에서 이름과 서버 URL을 입력하세요. **인증 없음**을 선택하고 안내를 확인한 뒤 **플러그인으로 생성**을 누르고 설치하세요.
-2. 새 채팅 입력창에 `@`를 입력하고 **open-proxy-mcp**를 선택하세요.
+2. 설치한 뒤에는 평소처럼 질문하세요. ChatGPT가 질문에 맞으면 OPM을 자동으로 사용할 수 있습니다. 직접 지정하려면 입력창에 `@`를 입력하고 **open-proxy-mcp**를 선택하세요.
 
 #### <img src="docs/readme/images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
 
@@ -69,15 +69,18 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 ## 무엇을 할 수 있나요?
 
-### 1. 재무제표 주석을 읽을 수 있습니다
+### 1. 재무제표 주석과 매출실적표를 읽을 수 있습니다
 
-어느 사업이 이익을 냈는지 궁금할 때는 주석의 영업부문 표에서 부문별 매출과 영업이익을 확인할 수 있습니다. 은행·증권·보험사는 사용이 제한된 예치금이나 담보로 제공한 자산도 주석에서 찾을 수 있습니다.
+삼성전자처럼 사업이 여럿인 회사는 재무제표 주석에서 부문별 매출과 영업이익을 비교할 수 있습니다. 제품별 매출이나 수출 비중이 궁금하면 사업보고서 「사업의 내용」에 실린 매출표를 읽습니다. [매출 구분 자세히 보기](docs/features/business-details.md)
 
 <details>
 <summary>질문 예시</summary>
 
-- [한화솔루션은 어느 사업에서 매출이 가장 많이 나와?](docs/features/business-details.md)
-- [KB손해보험 반기보고서 주석에서 사용이 제한된 예치금 표를 보여줘.](wiki/tools/financial_notes.md)
+- [HD현대일렉트릭은 전력기기·회전기기·배전기기에서 각각 매출이 얼마나 나와?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
+- [삼성전자 DX랑 DS는 매출과 영업이익이 각각 얼마야?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
+- [주성엔지니어링은 2025년 매출 중 수출이 몇 퍼센트야?](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
+
+주성엔지니어링의 2025년 연결 매출실적표를 보면 전체 매출 310,693백만원 중 수출이 200,856백만원으로 **64.6%**입니다.
 
 </details>
 

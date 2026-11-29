@@ -49,7 +49,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 #### <img src="images/chatgpt-icon.png" alt="" width="20" height="20"> [ChatGPT](https://chatgpt.com/plugins)
 
 1. 点击 **+ → Add custom MCP server**，填写名称和服务器 URL。选择 **No authentication**，阅读提示，点击 **Create as a plugin** 并安装。
-2. 在新对话的输入框键入 `@`，选择 **open-proxy-mcp**。
+2. 安装后可以直接提问。ChatGPT 可以根据问题自动使用 OPM。如需明确指定，在输入框键入 `@` 并选择 **open-proxy-mcp**。
 
 #### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/plugins)
 
@@ -69,15 +69,18 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 ## OpenProxy 可以做什么？
 
-### 1. 读懂财务报表附注
+### 1. 阅读财报附注和销售明细
 
-从经营分部附注中查看各项业务的收入和营业利润。对于银行、券商和保险公司，还可以从附注中查到使用受限的存款和已质押的资产。
+像三星电子这样业务多元的公司，可以从财务报表附注中比较各业务部门的收入和营业利润。想看各类产品的销售额或出口占比，可以查阅年报“业务内容”中的销售明细表。[销售明细指南（英文）](../features/en/business-details.md)
 
 <details>
 <summary>提问示例</summary>
 
-- [韩华解决方案的哪项业务收入最高？](../features/en/business-details.md)
-- [帮我找出 KB 损害保险半年报附注中的受限存款表。](../../wiki/tools/financial_notes.md)
+- [HD 现代电气的电力设备、旋转电机和配电设备各贡献了多少销售额？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940)
+- [三星电子 DX 和 DS 两个部门的收入和营业利润分别是多少？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820)
+- [Jusung Engineering（主星工程）2025 年的出口占销售额多少？](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260318000323)
+
+根据 Jusung Engineering 的合并销售明细表，2025 年出口额为 200,856 百万韩元，总销售额为 310,693 百万韩元，出口占比为 **64.6%**。
 
 </details>
 
