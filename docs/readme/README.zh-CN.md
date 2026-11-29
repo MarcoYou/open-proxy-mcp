@@ -48,9 +48,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 | 应用 | 在哪里添加连接 | 如何在新对话中启用 |
 |---|---|---|
-| [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) | Plugins → **+** → Add custom MCP server → **Create as a plugin**，然后安装 | 在输入框键入 `@`，选择 `open-proxy-mcp` |
-| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Customize → Connectors → **+ Add** → Add custom connector | 在输入框的 **+ → Connectors** 中启用 `open-proxy-mcp` |
-| [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | Plugins → Add custom → Add MCP connector → **Remote**，传输方式选 **Streamable HTTP** 后保存 | 在搜索框的连接器菜单中启用 `open-proxy-mcp` |
+| [ChatGPT 插件](https://chatgpt.com/plugins) | 点击 **+ → Add custom MCP server**。填入服务器 URL，选择 **No authentication**，阅读提示后点击 **Create as a plugin** 并安装。 | 在输入框键入 `@`，选择 `open-proxy-mcp` |
+| [Claude 插件](https://claude.ai/plugins) | 点击 **Add → Add custom connector**。输入名称和服务器 URL，点击 **Continue**，再选择 **No sign in** 完成添加。 | 打开输入框的 **+ → Plugins**，启用 `open-proxy-mcp` |
 
 ### 3. 查找第一份公告
 

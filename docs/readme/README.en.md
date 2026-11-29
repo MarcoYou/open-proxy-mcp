@@ -48,9 +48,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 | App | Add the connection | Enable it in a new chat |
 |---|---|---|
-| [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) | Plugins → **+** → Add custom MCP server → **Create as a plugin**, then install it | Type `@` and select `open-proxy-mcp` |
-| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Customize → Connectors → **+ Add** → Add custom connector | Open **+ → Connectors** and turn on `open-proxy-mcp` |
-| [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | Plugins → Add custom → Add MCP connector → **Remote**. Save with **Streamable HTTP** as the transport | Enable `open-proxy-mcp` in the search box’s connector menu |
+| [ChatGPT Plugins](https://chatgpt.com/plugins) | Choose **+ → Add custom MCP server**. Enter the server URL, select **No authentication**, review the notice, then select **Create as a plugin** and install it. | Type `@` and select `open-proxy-mcp` |
+| [Claude Plugins](https://claude.ai/plugins) | Choose **Add → Add custom connector**. Enter the name and server URL, select **Continue**, then add it with **No sign in**. | Open **+ → Plugins** and turn on `open-proxy-mcp` |
 
 ### 3. Find your first filing
 

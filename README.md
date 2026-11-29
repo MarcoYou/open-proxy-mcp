@@ -48,9 +48,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 | 사용하는 앱 | 연결을 추가하는 곳 | 새 채팅에서 켜는 법 |
 |---|---|---|
-| [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) | 플러그인 → **+** → 사용자 지정 MCP 서버 추가 → **플러그인으로 생성** 후 설치 | 입력창에 `@`를 입력하고 `open-proxy-mcp` 선택 |
-| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 사용자 지정(Customize) → 커넥터 → **+ 추가** → 사용자 지정 커넥터 추가 | 입력창의 **+ → 커넥터**에서 `open-proxy-mcp` 켜기 |
-| [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | Plugins → Add custom → Add MCP connector → **Remote**. 전송 방식은 **Streamable HTTP**로 저장 | 검색창의 커넥터 목록에서 `open-proxy-mcp` 켜기 |
+| [ChatGPT 플러그인](https://chatgpt.com/plugins) | **+ → 사용자 지정 MCP 서버 추가**. 서버 URL을 입력하고 **인증 없음**을 선택한 뒤, 안내를 확인하고 **플러그인으로 생성 → 설치** | 입력창에 `@`를 입력하고 `open-proxy-mcp` 선택 |
+| [Claude 플러그인](https://claude.ai/plugins) | **추가 → 커스텀 커넥터 추가**. 이름과 서버 URL 입력 → **계속** → 로그인 없이 추가 | 입력창의 **+ → 플러그인**에서 `open-proxy-mcp` 켜기 |
 
 ### 3. 첫 공시 찾아보기
 
