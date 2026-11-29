@@ -538,7 +538,8 @@ def test_charter_evidence_quotes_only_the_requested_notice(monkeypatch):
             {"clause": "제27조", "before": "서면투표 허용", "after": "② (삭제)", "reason": "운영절차 변경"}]},
             "post_meeting_result": "결과를 근거에 섞으면 안 됨"}}
     monkeypatch.setattr(shareholder_meeting, "build_shareholder_meeting_payload", notice)
-    row = {"canonical": "캠시스", "receipt": receipt}
+    row = {"canonical": "캠시스", "receipt": receipt, "cutoff_at": "2026-08-12T17:00:00+09:00"}
+    assert asyncio.run(voting_portfolio.notice_charter_clauses({**row, "cutoff_at": "2026-07-20T17:00:00+09:00"})) is None
     facts = asyncio.run(voting_portfolio.notice_charter_clauses(row))
     assert facts["clauses"][0]["before"] == "서면투표 허용" and facts["clauses"][0]["after"] == "② (삭제)"
     assert "post_meeting" not in str(facts) and facts["remaining"] == 0

@@ -5,7 +5,9 @@ import base64
 import hmac
 import json
 import zlib
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+
+from open_proxy_mcp.clock import KST
 
 from open_proxy_mcp.dart.client import _ctx_opendart_key
 
@@ -168,6 +170,10 @@ async def notice_charter_clauses(row):
     """Only quote the pinned convocation notice. Later voting outcomes are outside the cutoff."""
     from .charter_vote_view import notice_comparison
     from .shareholder_meeting import build_shareholder_meeting_payload
+    # A DART receipt identifies the filing day, without a publication time.
+    cutoff_day = datetime.fromisoformat(row["cutoff_at"]).astimezone(KST).strftime("%Y%m%d")
+    if row["receipt"][:8] >= cutoff_day:
+        return None
     response = await build_shareholder_meeting_payload(
         row["canonical"], rcept_no=row["receipt"], scope="aoi_change", include_charter_view=False)
     data = response.get("data") or {}
