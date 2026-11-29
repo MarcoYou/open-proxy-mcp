@@ -56,13 +56,11 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 1. Choose **Add → Add custom connector** and enter the name and server URL. Select **Continue**, then add it with **No sign in**.
 2. In a new chat, open **+ → Plugins** and turn on **open-proxy-mcp**.
 
-### 3. Find your first filing
+### 3. Ask your first question
 
-With the connection active, try asking this question.
+Try asking this in the chat.
 
-> Show me Samsung Electronics’ three most recent filings, with titles and filing dates.
-
-Then ask “Can I see the original for the second one?” Follow the link to read the filing on DART.
+> What is Samsung Electronics’ revenue by business segment?
 
 <a name="opm-questions"></a>
 <a name="opm-capabilities"></a>

@@ -56,13 +56,11 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 1. 点击 **Add → Add custom connector**，填写名称和服务器 URL。点击 **Continue**，选择 **No sign in** 后完成添加。
 2. 在新对话的输入框打开 **+ → Plugins**，启用 **open-proxy-mcp**。
 
-### 3. 查找第一份公告
+### 3. 提出第一个问题
 
-启用连接后，在对话中试着问：
+在聊天框中试着问：
 
-> 列出三星电子最近三份公告的标题和披露日期。
-
-看到列表后，接着问“给我第二份公告的原文链接”。点击链接即可在 DART 阅读原文。
+> 三星电子各业务部门的营收是多少？
 
 <a name="opm-questions"></a>
 <a name="opm-capabilities"></a>
