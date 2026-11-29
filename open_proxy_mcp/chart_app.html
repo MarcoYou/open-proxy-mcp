@@ -595,17 +595,21 @@ function workbookButton(file) {
   control.prepend(icon);
   return control;
 }
-let watchTimer, watchRequest, hostTools = false, watchSequence = 0;
-function watchPortfolio(view) {
+let watchTimer, watchRequest, hostTools = false, watchSequence = 0, updatePortfolio;
+let portfolioOnScreen = true;
+if (typeof IntersectionObserver === "function") {
+  new IntersectionObserver(entries => { portfolioOnScreen = entries[0].isIntersecting; }).observe(document.querySelector("main"));
+}
+function watchPortfolio(view, delay=12000) {
   clearTimeout(watchTimer);
   watchRequest = null;
   if (!view.follow_batch || !hostTools) return;
   watchTimer = setTimeout(() => {
-    if (document.hidden) { watchPortfolio(view); return; }
-    watchRequest = {id:"portfolio-"+(++watchSequence), view};
+    if (document.hidden || !portfolioOnScreen) { watchPortfolio(view, delay); return; }
+    watchRequest = {id:"portfolio-"+(++watchSequence), view, delay};
     post({id:watchRequest.id, method:"tools/call", params:{name:"proxy_advice_portfolio",
-      arguments:{mode:"compare", batch_id:view.follow_batch}}});
-  }, 12000);
+      arguments:{mode:"compare", batch_id:view.follow_batch, known_progress:view.progress_key}}});
+  }, delay);
 }
 function shortMarketCap(won) {
   const trillions=won>=1e12;
@@ -614,20 +618,24 @@ function shortMarketCap(won) {
 
 function renderPortfolio(root, view) {
   watchPortfolio(view);
-  const roster = view.companies;
+  let roster = view.companies;
   const hasReport = r => r.status === "done" || r.status === "reported";
-  const rowsWithVotes = roster.filter(hasReport);
-  const imported = rowsWithVotes.filter(r=>r.status==="reported").length;
-  const done = rowsWithVotes.length;
   const panel = textNode("header","","report-head");
   const heading=textNode("div","","portfolio-heading");
-  heading.append(textNode("h2","기업별 의결권 분석"));
-  if(view.workbook) heading.append(workbookButton(view.workbook));
-  const sourced=roster.filter(r=>r.receipt && r.meeting).length;
-  const progress=done===roster.length ? `분석 완료 ${done} / ${roster.length}개사`
-    : `주총 공시 확인 ${sourced} / ${roster.length}개사 · 권고 검증 완료 ${done} / ${roster.length}개사`;
-  panel.append(heading,textNode("p",progress,"meeting-info"));
-  if (imported) panel.append(textNode("p", `이 연결의 완료 기록 ${done-imported}개사 · 다른 OPM에서 가져온 완료 보고서 ${imported}개사`, "meeting-info"));
+  const progressLine=textNode("p","","meeting-info"), sourceLine=textNode("p","","meeting-info");
+  panel.append(heading,progressLine,sourceLine);
+  function updateHeader() {
+    const done=roster.filter(hasReport).length;
+    const imported=roster.filter(r=>r.status==="reported").length;
+    const sourced=roster.filter(r=>r.receipt && r.meeting).length;
+    heading.replaceChildren(textNode("h2","기업별 의결권 분석"));
+    if(view.workbook) heading.append(workbookButton(view.workbook));
+    progressLine.textContent=done===roster.length ? `분석 완료 ${done} / ${roster.length}개사`
+      : `주총 공시 확인 ${sourced} / ${roster.length}개사 · 권고 검증 완료 ${done} / ${roster.length}개사`;
+    sourceLine.hidden=!imported;
+    sourceLine.textContent=imported ? `이 연결의 완료 기록 ${done-imported}개사 · 다른 OPM에서 가져온 완료 보고서 ${imported}개사` : "";
+  }
+  updateHeader();
   root.replaceChildren(panel);
 
   if (view.invalid_records) root.append(textNode("p",`이 연결에서 확인되지 않은 기록 ${view.invalid_records}건`,"muted"));
@@ -688,7 +696,7 @@ function renderPortfolio(root, view) {
     back.focus();
   }
   let page=0;
-  function update() {
+  function update(openCompanies=new Set()) {
     const matching=roster.filter(r=>{
       if (![r.company,r.canonical].filter(Boolean).some(n=>n.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))) return false;
       return meeting.value==="all" || kind(r)===meeting.value;
@@ -787,6 +795,8 @@ function renderPortfolio(root, view) {
         if(r.receipt) actions.append(filingLink("소집공고 원문",r.receipt));
         if(actions.childElementCount) node.append(actions);
       });
+      node.dataset.company=r.company;
+      node.open=openCompanies.has(r.company);
       listing.append(node);
     }
     if(last>0){
@@ -798,6 +808,15 @@ function renderPortfolio(root, view) {
   }
   search.addEventListener("input",()=>{page=0;update()});
   for (const select of [meeting,order]) select.addEventListener("change",()=>{page=0;update()});
+  updatePortfolio = next => {
+    const expanded=new Set(Array.from(listing.querySelectorAll("details.company-report[open]"), row=>row.dataset.company));
+    view={...next,reports:{...view.reports,...next.reports}};
+    roster=view.companies;
+    updateHeader();
+    update(expanded);
+    renderedChart=view;
+    watchPortfolio(view);
+  };
   update();
 }
 
@@ -861,6 +880,7 @@ function renderAgenda(view) {
 
 function render(result) {
   const agenda = result?._meta?.["opm/agenda"];
+  if (agenda?.kind === "portfolio_unchanged") return;
   if (agenda) {
     el("status").hidden = el("chart").hidden = el("charter").hidden = true;
     el("agenda").hidden = false;
@@ -956,13 +976,12 @@ window.addEventListener("message", event => {
   if (event.source !== window.parent || event.data?.jsonrpc !== "2.0") return;
   const msg = event.data;
   if (watchRequest && msg.id===watchRequest.id) {
-    const previous=watchRequest.view;
+    const {view:previous,delay}=watchRequest;
     watchRequest=null;
     const next=msg.result?._meta?.["opm/agenda"];
-    if (!next || next.kind!=="portfolio") return;
-    const statuses=rows=>rows.map(r=>r.status).join(",");
-    if (statuses(previous.companies)===statuses(next.companies)) watchPortfolio(next);
-    else render(msg.result);
+    if (previous !== renderedChart) return;
+    if (next?.kind==="portfolio_unchanged") watchPortfolio(previous,Math.min(delay*2,60000));
+    else if (next?.kind==="portfolio") updatePortfolio(next);
     return;
   }
   if(downloadRequests.has(msg.id)) {

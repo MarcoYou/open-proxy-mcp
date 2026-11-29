@@ -312,20 +312,37 @@ def test_finish_processes_submitted_issuers_independently_of_lookup_page(monkeyp
                     "receipt": receipt, "cutoff_at": "2026-08-12T17:00:00+09:00", "meeting": "2026-08-13",
                     "analysis_case": {"case_id": name, "ballots": {"1": {"title": "정관 변경", "proposer": "이사회"}}}})
                     for name in names], prepared=True)
-            async def submit(targets):
-                payload = json.loads(await server.call(batch_id=batch, page_size=1,
+            async def submit(targets, **options):
+                payload = json.loads(await server.call(batch_id=batch, page_size=1, **options,
                     judgments=[{"company": name, "ballots": [{"ballot_unit_id": "1", "decision": "AGAINST",
                     "reason": "판단 근거"}]} for name in targets]))
                 while payload.get("work_id"):
                     payload = json.loads(await server.call(batch_id=batch, mode="resume", work_id=payload["work_id"]))
                 return payload
 
+            opening = await server.call(batch_id=batch, mode="compare")
+            initial = opening.widget_meta["opm/agenda"]
+            assert initial["follow_batch"] == batch
+            unchanged = await server.call(batch_id=batch, mode="compare", known_progress=initial["progress_key"])
+            assert unchanged.widget_meta["opm/agenda"] == {"kind": "portfolio_unchanged"}
             last = await submit([names[-1]])
+            refreshed = await server.call(batch_id=batch, mode="compare", known_progress=initial["progress_key"])
+            updated = refreshed.widget_meta["opm/agenda"]
+            assert updated["companies"][-1]["status"] == "done" and updated["progress_key"] != initial["progress_key"]
             assert last["companies"][-1]["status"] == "done"
             assert last["next_action"]["mode"] == "analyze" and last["next_action"]["offset"] == 0
+            async def evidence(mcp, row, rules):
+                return {"case_id": row["canonical"], "ballots_draft": [{"ballot_unit_id": "1"}]}
+            monkeypatch.setattr(portfolio, "analysis_material", evidence)
+            advanced = await submit([names[0]], continue_analysis=True)
+            assert advanced["companies"][0]["status"] == "done"
+            assert advanced["page"][0]["analysis_material"]["case_id"] == names[1]
+            assert advanced["next_action"]["mode"] == "finish" and advanced["next_action"]["continue_analysis"]
             final = await submit(names)
             assert all(row["status"] == "done" for row in final["companies"])
             assert "next_action" not in final and final["next_offset"] is None
+            finished = await server.call(batch_id=batch, mode="compare", known_progress=updated["progress_key"])
+            assert "follow_batch" not in finished.widget_meta["opm/agenda"]
             assert len(calls) == len(set(calls)) == 32
         finally:
             _ctx_opendart_key.reset(token)

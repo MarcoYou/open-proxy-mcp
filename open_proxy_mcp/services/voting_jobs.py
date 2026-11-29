@@ -21,10 +21,6 @@ _LIMIT = 12
 _WAIT = 6
 
 
-def has_pending_finish(batch):
-    return any(j.batch == batch and j.finishing and not j.task.done() for j in _jobs.values())
-
-
 async def page_result(batch, signature="", run=None, resume="", finishing=False):
     if resume:
         job = _jobs.get(resume)

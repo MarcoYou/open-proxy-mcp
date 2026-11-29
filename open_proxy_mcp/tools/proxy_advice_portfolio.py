@@ -18,12 +18,18 @@ def summary(row):
             "issue_category": issue_category(row), "counts": dict(counts)}
 
 
+def progress_key(rows):
+    return "".join("3" if r["status"] == "done" else "2" if r["status"] == "reported"
+                   else "1" if r.get("receipt") else "0" for r in rows.values())
+
+
 def register_tools(mcp):
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True))
     async def proxy_advice_portfolio(companies: list[str] | None = None, records: list[str] | None = None,
                                      mode: str = "analyze", offset: int = -1, page_size: int = 3,
                                      year: int = 0, meeting_type: str = "auto", cutoff_at: str = "",
-                                     judgments: list[dict] | None = None, batch_id: str = "", portfolio_name: str = "", work_id: str = "") -> str:
+                                     judgments: list[dict] | None = None, batch_id: str = "", portfolio_name: str = "", work_id: str = "",
+                                     known_progress: str = "", continue_analysis: bool = False) -> str:
         """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
         when: 두 곳 이상의 회사명과 함께 정기·임시주총 의결권 분석을 요청할 때. 회사별 안건, 일괄 권고와 반대·검토 안건 비교.
         companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
@@ -32,6 +38,7 @@ def register_tools(mcp):
         mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
         mode=finish: 보낸 회사의 판단문을 즉시 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
             receipt(소집공고, 같은 비교번호에 준비한 회사는 생략 가능), meeting_type(선택, 임시는 extraordinary), cutoff_at(선택), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
+        continue_analysis: 전체 분석 중에는 판단 제출 시 true. 검증 직후 남은 첫 회사의 공시와 적용 규칙까지 같은 응답으로 받는다.
         work_id: 긴 조회는 먼저 전체 회사 위젯과 작업번호를 돌려준다. 같은 사용자 요청에서 mode=resume, batch_id, work_id로 자료를 받아 판단한다.
         offset: 생략하면 완료되지 않은 첫 회사부터 이어간다. 한도 대기 후에는 같은 batch_id와 조회 조건을 유지한다.
         records: 준비 단계 및 회사별 최종 권고 응답의 portfolio_record 목록. 동일 연결에서 발급한 기록만 사용한다.
@@ -80,6 +87,8 @@ def register_tools(mcp):
             except ValueError:
                 return "분석 기준시각에 날짜와 시간대를 포함하세요."
         rows, invalid = combine(names, [*cached_records, *(records or [])])
+        if mode == "compare" and batch_id and known_progress and known_progress == progress_key(rows):
+            return MeetingText("진행 상태가 같습니다.", "opm/agenda", {"kind": "portfolio_unchanged"})
         unfinished = [i for i, name in enumerate(names) if rows[name]["status"] not in {"done", "reported"}]
         if offset == -1:
             offset = unfinished[0] if unfinished else len(names)
@@ -92,7 +101,7 @@ def register_tools(mcp):
                 # A single evidence packet fits the host context and can be judged immediately.
                 page_size = 1
             signature = hashlib.sha256(json.dumps(
-                [mode, offset, page_size, selection, records, judgments], sort_keys=True,
+                [mode, offset, page_size, selection, records, judgments, continue_analysis], sort_keys=True,
                 ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
             transient_retries = 0
@@ -106,6 +115,16 @@ def register_tools(mcp):
                 if not isinstance(result, MeetingText):
                     return result, 0
                 payload = json.loads(result)
+                action = payload.get("next_action") or {}
+                if (mode == "finish" and continue_analysis and action.get("mode") == "analyze"
+                        and all(current_rows[name]["status"] in {"done", "reported"} for name in submitted)):
+                    finished_view = result.widget_meta["opm/agenda"]
+                    result = await execute(names, current_rows, bad, "analyze", action["offset"], 1, year,
+                                           meeting_type, cutoff_at, None, batch_id)
+                    if not isinstance(result, MeetingText):
+                        return result, 0
+                    result.widget_meta["opm/agenda"]["reports"].update(finished_view["reports"])
+                    payload = json.loads(result)
                 delay = payload.get("retry_after_seconds") or (25 if payload.get("pending_filings") else 0)
                 if not delay and transient_retries < 3 and any(
                     p.get("retryable") or (p.get("analysis_material") or {}).get("retryable") for p in payload["page"]
@@ -121,6 +140,8 @@ def register_tools(mcp):
                 return str(error)
             if result is not None:
                 return result
+            _, _, current = access(batch_id, names)
+            rows, invalid = combine(names, [*current, *(records or [])])
             snapshot = await execute(names, rows, invalid, "compare", 0, page_size, year,
                                      meeting_type, cutoff_at, None, batch_id)
             progress = {"batch_id": batch_id, "work_id": work_id, "next_action": {"tool": "proxy_advice_portfolio", "mode": "resume",
@@ -212,8 +233,8 @@ def register_tools(mcp):
         for row in rows.values():
             row["issue_category"] = issue_category(row)
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
-        from open_proxy_mcp.services.voting_jobs import has_pending_finish
-        if batch_id and mode == "compare" and has_pending_finish(batch_id):
+        if batch_id and any(r["status"] not in {"done", "reported"} for r in rows.values()):
+            view["progress_key"] = progress_key(rows)
             view["follow_batch"] = batch_id
         from open_proxy_mcp.services.voting_workbook import portfolio_workbook
         view["workbook"] = portfolio_workbook(view["companies"])
@@ -230,6 +251,7 @@ def register_tools(mcp):
                                "이번에 근거를 읽은 회사부터 즉시 judgments로 보내 검증하세요. 다른 회사 자료를 먼저 요청하지 마세요.",
                 "judgment_fields": {"company": "이번 회사", "receipt": "준비 기록이 있으면 생략 가능",
                                     "ballots": ["ballot_unit_id", "decision", "reason", "rule_ids", "filings_used"],
+                                    "reason": "각 판단문은 ‘공시에서 확인한 사실인데 적용 기준에 해당하기 때문에 결론’ 한 문장으로 쓰세요.",
                                     "conditional_fields": "검토는 review_unlock, 조건부 판단은 scenarios를 포함하세요. 제목·제안자는 확인한 표결에서 채웁니다."},
             }
         if mode == "finish" and any(p["status"] in {"ready", "review"} for p in page):
@@ -268,6 +290,8 @@ def register_tools(mcp):
                 brief["next_action"]["companies"] = names
         if "next_action" in brief:
             action = brief["next_action"]
+            if action["mode"] == "finish" and batch_id and len(names) > 3:
+                action["continue_analysis"] = True
             action.setdefault("offset", offset)
             action.update(page_size=page_size, year=year, meeting_type=meeting_type, cutoff_at=cutoff_at)
             if batch_id:
