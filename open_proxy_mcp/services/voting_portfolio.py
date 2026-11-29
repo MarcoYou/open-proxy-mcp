@@ -38,6 +38,11 @@ def read_record(token):
         return None
 
 
+def _gateway_unavailable(reply):
+    return reply.get("error") == "judge_unreachable" or (
+        reply.get("error") == "judge_http_error" and reply.get("status") in {502, 503, 504})
+
+
 def decisions(items):
     for item in items:
         if item.get("decision"):
@@ -151,6 +156,8 @@ async def analysis_material(mcp, row, rule_catalog):
     case = json.loads(await start(company=row["canonical"], notice_rcept_no=row["receipt"], cutoff_at=row["cutoff_at"]))
     if case.get("status") == "start_in_progress":
         return {key: case[key] for key in ("status", "elapsed_s", "next") if key in case}
+    if _gateway_unavailable(case):
+        return {"error": "upstream_unavailable", "retryable": True}
     if case.get("error") == "rate_limited":
         return {k: case[k] for k in ("error", "retry_after_seconds") if k in case}
     ballots = case.get("ballots_draft", [])
@@ -200,6 +207,8 @@ async def finish_company(mcp, row, request):
     company, receipt, cutoff = row["canonical"], row["receipt"], row["cutoff_at"]
     options = request.get("settings") or {}
     st = json.loads(await start(company=company, notice_rcept_no=receipt, cutoff_at=cutoff, stance=options.get("stance", "")))
+    if _gateway_unavailable(st):
+        return {**row, "reason": "검증 서버 응답 대기", "retryable": True}, None
     if st.get("error") == "rate_limited":
         return {**row, "reason": "분석 호출 한도 대기", "retry_after_seconds": st.get("retry_after_seconds", 3600)}, None
     if st.get("status") == "start_in_progress":
@@ -222,6 +231,11 @@ async def finish_company(mcp, row, request):
     args = {"case_id": st["case_id"], "cutoff_at": cutoff, "ballots": ballots, "settings": settings, "report": report}
     upstream_report = {k: v for k, v in report.items() if not k.startswith("portfolio")}
     raw = await finish(**{**args, "report": upstream_report})
+    finished = json.loads(raw)
+    if finished.get("error") == "rate_limited":
+        return {**row, "reason": "검증 호출 한도 대기", "retry_after_seconds": finished.get("retry_after_seconds", 3600)}, None
+    if _gateway_unavailable(finished):
+        return {**row, "reason": "검증 서버 응답 대기", "retryable": True}, None
     view = advice_view("proxy_advice_finish", raw, args)
     if not view:
         return {**row, "reason": "권고 검증 응답을 확인할 수 없습니다."}, None

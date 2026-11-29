@@ -1,6 +1,7 @@
 """Prepare company meetings in pages and compare verified voting recommendations."""
 import asyncio
 import json
+import hashlib
 from collections import Counter
 import logging
 from datetime import datetime
@@ -22,7 +23,7 @@ def register_tools(mcp):
     async def proxy_advice_portfolio(companies: list[str] | None = None, records: list[str] | None = None,
                                      mode: str = "analyze", offset: int = -1, page_size: int = 3,
                                      year: int = 0, meeting_type: str = "auto", cutoff_at: str = "",
-                                     judgments: list[dict] | None = None, batch_id: str = "", portfolio_name: str = "") -> str:
+                                     judgments: list[dict] | None = None, batch_id: str = "", portfolio_name: str = "", work_id: str = "") -> str:
         """desc: 여러 기업의 의결권 분석. 회사별 주총을 찾아 안건을 준비하고, 검증된 권고를 한 화면에서 비교한다.
         when: 두 곳 이상의 회사명과 함께 정기·임시주총 의결권 분석을 요청할 때. 회사별 안건, 일괄 권고와 반대·검토 안건 비교.
         companies: 전체 회사명 또는 종목코드. 원래 순서를 유지하며 중복을 제거한다.
@@ -31,6 +32,7 @@ def register_tools(mcp):
         mode: prepare는 offset부터 page_size개 회사의 소집공고를 읽는다. compare는 새 조회 없이 모은 기록을 비교한다.
         mode=finish: 회사별 판단문을 한꺼번에 검증하고 원본 양식 보고서를 만든다. judgments 항목은 company(요청명),
             receipt(소집공고), meeting_type(선택, 임시는 extraordinary), cutoff_at(선택), ballots(안건번호·찬반·규칙·근거 등 단일 기업 최종 판단과 같은 구조), settings(선택).
+        work_id: 긴 조회는 먼저 전체 회사 위젯과 작업번호를 돌려준다. 같은 사용자 요청에서 mode=resume, batch_id, work_id로 자료를 받아 판단한다.
         offset: 생략하면 완료되지 않은 첫 회사부터 이어간다. 한도 대기 후에는 같은 batch_id와 조회 조건을 유지한다.
         records: 준비 단계 및 회사별 최종 권고 응답의 portfolio_record 목록. 동일 연결에서 발급한 기록만 사용한다.
         workflow: 공시와 규칙을 읽고 각 회사 판단을 작성한다. 마지막 호출은 전체 회사 목록과 회사별 judgments를
@@ -45,13 +47,14 @@ def register_tools(mcp):
         """
         from open_proxy_mcp.services.voting_batch import access
         names = list(dict.fromkeys(n.strip() for n in companies or [] if n.strip()))
-        if mode not in {"analyze", "prepare", "finish", "compare"} or offset < -1 or not 1 <= page_size <= 30:
+        if mode not in {"analyze", "prepare", "finish", "compare", "resume"} or offset < -1 or not 1 <= page_size <= 30:
             return "조회 방식(analyze, prepare, finish, compare), 시작 위치와 한 쪽 회사 수(1~30)를 확인하세요."
         if portfolio_name and not batch_id and not names:
             batch_id = "named"
         if portfolio_name and not batch_id and mode == "compare":
             batch_id = "named"
-        if not batch_id and mode == "analyze" and offset <= 0 and len(names) > page_size and not records:
+        if not batch_id and mode in {"prepare", "analyze", "finish"} and (len(names) > 3 or (
+                mode == "analyze" and offset <= 0 and len(names) > page_size and not records)):
             from open_proxy_mcp.dart.client import _ctx_opendart_key
             if _ctx_opendart_key.get():
                 batch_id = "new"
@@ -60,7 +63,7 @@ def register_tools(mcp):
         if batch_id:
             try:
                 batch_id, names, cached_records = access(batch_id, names, records or [], portfolio_name,
-                                                         selection if mode != "compare" else ())
+                                                         selection if mode not in {"compare", "resume"} else ())
             except ValueError as error:
                 return str(error)
         if not names:
@@ -75,6 +78,57 @@ def register_tools(mcp):
         unfinished = [i for i, name in enumerate(names) if rows[name]["status"] not in {"done", "reported"}]
         if offset == -1:
             offset = unfinished[0] if unfinished else len(names)
+        if mode == "resume" and (not batch_id or not work_id):
+            return "같은 비교번호와 작업번호를 지정하세요."
+        if mode == "resume" or (batch_id and len(names) > 3 and mode in {"analyze", "finish", "prepare"}):
+            from open_proxy_mcp.services.voting_jobs import page_result
+
+            if mode == "analyze":
+                # A single evidence packet fits the host context and can be judged immediately.
+                page_size = 1
+            signature = hashlib.sha256(json.dumps(
+                [mode, offset, page_size, selection, records, judgments], sort_keys=True,
+                ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+            transient_retries = 0
+
+            async def run():
+                nonlocal transient_retries
+                _, _, current = access(batch_id, names)
+                current_rows, bad = combine(names, [*current, *(records or [])])
+                result = await execute(names, current_rows, bad, mode, offset, page_size, year,
+                                       meeting_type, cutoff_at, judgments, batch_id)
+                if not isinstance(result, MeetingText):
+                    return result, 0
+                payload = json.loads(result)
+                delay = payload.get("retry_after_seconds") or (25 if payload.get("pending_filings") else 0)
+                if not delay and transient_retries < 3 and any(
+                    p.get("retryable") or (p.get("analysis_material") or {}).get("retryable") for p in payload["page"]
+                ):
+                    transient_retries += 1
+                    delay = 5 * 2 ** (transient_retries - 1)
+                return result, delay
+
+            try:
+                work_id, result, delay = await page_result(batch_id, signature, run, work_id if mode == "resume" else "",
+                                                          finishing=mode == "finish")
+            except ValueError as error:
+                return str(error)
+            if result is not None:
+                return result
+            snapshot = await execute(names, rows, invalid, "compare", 0, page_size, year,
+                                     meeting_type, cutoff_at, None, batch_id)
+            progress = {"next_action": {"tool": "proxy_advice_portfolio", "mode": "resume",
+                        "batch_id": batch_id, "work_id": work_id},
+                        "instruction": "서버가 수집·검증 중입니다. 같은 질문에서 다음 호출로 결과를 받아 판단을 이어가세요.",
+                        "retry_after_seconds": delay, "companies": [summary(r) for r in rows.values()]}
+            return MeetingText(json.dumps(progress, ensure_ascii=False), "opm/agenda", snapshot.widget_meta["opm/agenda"])
+        return await execute(names, rows, invalid, mode, offset, page_size, year,
+                             meeting_type, cutoff_at, judgments, batch_id)
+
+    async def execute(names, rows, invalid, mode, offset, page_size, year,
+                      meeting_type, cutoff_at, judgments, batch_id):
+        from open_proxy_mcp.services.voting_batch import access
         page = []
         publications = {}
         rule_catalog = []
@@ -109,9 +163,9 @@ def register_tools(mcp):
                 rows[name] = row
                 item = {k: v for k, v in row.items() if k != "groups"}
                 item["portfolio_record"] = record(row)
-                if batch_id and mode == "finish" and row["status"] == "done":
+                if batch_id and (row["status"] == "done" or mode in {"analyze", "prepare"} and row["status"] == "ready"):
                     try:
-                        access(batch_id, names, [item["portfolio_record"]])
+                        access(batch_id, names, [item["portfolio_record"]], prepared=row["status"] == "ready")
                     except ValueError as error:
                         return str(error)
                 if row["status"] == "ready":
@@ -143,6 +197,9 @@ def register_tools(mcp):
         for row in rows.values():
             row["issue_category"] = issue_category(row)
         view = {"kind": "portfolio", "companies": list(rows.values()), "invalid_records": invalid, "reports": publications}
+        from open_proxy_mcp.services.voting_jobs import has_pending_finish
+        if batch_id and mode == "compare" and has_pending_finish(batch_id):
+            view["follow_batch"] = batch_id
         from open_proxy_mcp.services.voting_workbook import portfolio_workbook
         view["workbook"] = portfolio_workbook(view["companies"])
         brief = {"companies": [summary(r) for r in rows.values()], "page": page,

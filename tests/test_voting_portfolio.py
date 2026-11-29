@@ -212,3 +212,42 @@ def test_issue_categories_use_companies_and_exclude_unresolved_votes():
         ("done", [], "review"), ("ready", ["AGAINST"], "open")
     ]:
         assert issue_category({"status": status, "groups": [{"decision": v} for v in votes]}) == expected
+
+
+def test_background_work_survives_waiter_and_respects_retry(monkeypatch):
+    from open_proxy_mcp.services import voting_jobs
+    import pytest
+    monkeypatch.setattr(voting_jobs, "_WAIT", .001)
+
+    async def scenario():
+        finish = asyncio.Event()
+        calls = []
+        async def work():
+            calls.append(1)
+            if len(calls) == 1:
+                return None, .01
+            await finish.wait()
+            return "완료", 0
+        handle, result, _ = await voting_jobs.page_result("a", "page1", work)
+        assert result is None
+        with pytest.raises(ValueError):
+            await voting_jobs.page_result("b", resume=handle)
+        another, _, _ = await voting_jobs.page_result("a", "page1", work)
+        assert another == handle
+        await asyncio.sleep(.02)
+        finish.set()
+        assert (await voting_jobs.page_result("a", resume=handle))[1] == "완료"
+        assert len(calls) == 2
+    asyncio.run(scenario())
+
+
+def test_portfolio_routes_short_followups_to_original_machine(monkeypatch):
+    from open_proxy_mcp.services.voting_batch import access, owner_machine
+    monkeypatch.setenv("FLY_MACHINE_ID", "abc123def45678")
+    key = _ctx_opendart_key.set("routing-test")
+    try:
+        handle, _, _ = access("new", ["가"])
+        assert owner_machine(handle, "routing-test") == "abc123def45678"
+        assert owner_machine(handle, "another-owner") is None
+    finally:
+        _ctx_opendart_key.reset(key)

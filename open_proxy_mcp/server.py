@@ -820,6 +820,15 @@ class ApiKeyMiddleware:
                 else:
                     more = False
             tool, is_call = _extract_tool(body)
+            if tool == "proxy_advice_portfolio" and os.getenv("FLY_MACHINE_ID"):
+                import json
+                from open_proxy_mcp.services.voting_batch import owner_machine
+                arguments = json.loads(body)["params"].get("arguments")
+                target = owner_machine(arguments.get("batch_id"), opendart) if isinstance(arguments, dict) else None
+                if target and target != os.environ["FLY_MACHINE_ID"]:
+                    from starlette.responses import Response
+                    await Response(headers={"fly-replay": "instance=" + target})(scope, receive, send)
+                    return
             call_scope, call_as_of = _extract_call_dims(body) if is_call else (None, None)
             # 261019: 열린 요청 장부(`/health` open_requests)에 무슨 요청인지 적는다 — 메서드·도구 이름만, 정해진 꼴만.
             note_rpc(scope, "tools/call" if is_call else tool, tool if is_call else None)

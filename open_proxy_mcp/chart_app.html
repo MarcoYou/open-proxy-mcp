@@ -565,7 +565,20 @@ function workbookButton(file) {
   control.prepend(icon);
   return control;
 }
+let watchTimer, watchRequest, hostTools = false, watchSequence = 0;
+function watchPortfolio(view) {
+  clearTimeout(watchTimer);
+  watchRequest = null;
+  if (!view.follow_batch || !hostTools) return;
+  watchTimer = setTimeout(() => {
+    if (document.hidden) { watchPortfolio(view); return; }
+    watchRequest = {id:"portfolio-"+(++watchSequence), view};
+    post({id:watchRequest.id, method:"tools/call", params:{name:"proxy_advice_portfolio",
+      arguments:{mode:"compare", batch_id:view.follow_batch}}});
+  }, 12000);
+}
 function renderPortfolio(root, view) {
+  watchPortfolio(view);
   const roster = view.companies;
   const hasReport = r => r.status === "done" || r.status === "reported";
   const rowsWithVotes = roster.filter(hasReport);
@@ -666,9 +679,9 @@ function renderPortfolio(root, view) {
       const node=textNode("details","","agenda-branch company-report");
       const head=document.createElement("summary");
       const name=textNode("span",r.company,"issuer-name");
-      const state=textNode("span",portfolioStatus[r.status],"issuer-status");
       const companyLabel=textNode("span","","company-label");
-      companyLabel.append(name," ",state);
+      companyLabel.append(name);
+      if (!hasReport(r)) companyLabel.append(" ",textNode("span",portfolioStatus[r.status],"issuer-status"));
       companyLabel.append(textNode("span",[meetingLabels[kind(r)],r.meeting].filter(Boolean).join(" · "),"issuer-meeting"));
       head.append(companyLabel);
       const counts=voteCounts(r.groups || []);
@@ -877,17 +890,29 @@ function resize() {
 window.addEventListener("message", event => {
   if (event.source !== window.parent || event.data?.jsonrpc !== "2.0") return;
   const msg = event.data;
+  if (watchRequest && msg.id===watchRequest.id) {
+    const previous=watchRequest.view;
+    watchRequest=null;
+    const next=msg.result?._meta?.["opm/agenda"];
+    if (!next || next.kind!=="portfolio") return;
+    const statuses=rows=>rows.map(r=>r.status).join(",");
+    if (statuses(previous.companies)===statuses(next.companies)) watchPortfolio(next);
+    else render(msg.result);
+    return;
+  }
   if(downloadRequests.has(msg.id)) {
     downloadRequests.get(msg.id)(Boolean(msg.error || msg.result?.isError));
     return;
   }
   if (msg.id === 1 && msg.result && !ready) {
+    hostTools = Boolean(msg.result.hostCapabilities?.serverTools);
     hostDownloads = Boolean(msg.result.hostCapabilities?.downloadFile);
     ready = true;
     post({method:"ui/notifications/initialized",params:{}});
     resize();
+    if (renderedChart?.follow_batch) watchPortfolio(renderedChart);
   } else if (msg.method === "ui/notifications/tool-result") render(msg.params);
-  else if (msg.method === "ui/resource-teardown") post({id:msg.id,result:{}});
+  else if (msg.method === "ui/resource-teardown") { clearTimeout(watchTimer); watchRequest=null; post({id:msg.id,result:{}}); }
 });
 new ResizeObserver(resize).observe(document.querySelector("main"));
 function openaiResult(globals) {

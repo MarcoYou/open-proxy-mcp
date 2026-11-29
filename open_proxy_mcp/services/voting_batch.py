@@ -1,6 +1,9 @@
 """Short-lived, connection-bound handoffs for signed portfolio records. No disk writes."""
 from dataclasses import dataclass, field
 import hashlib
+import hmac
+import os
+import re
 import secrets
 import time
 from threading import Lock
@@ -27,7 +30,18 @@ class Batch:
 _batches: dict[str, Batch] = {}
 
 
-def access(handle, names, additions=(), title="", selection=()):
+def owner_machine(handle, key):
+    if not isinstance(handle, str):
+        return None
+    match = re.fullmatch(r"([a-f0-9]{12,16})\.([-_a-zA-Z0-9]{22})\.([a-f0-9]{16})", handle)
+    if not match:
+        return None
+    payload, tag = handle.rsplit(".", 1)
+    expected = hmac.digest(key.encode(), payload.encode(), "sha256").hex()[:16]
+    return match[1] if hmac.compare_digest(expected, tag) else None
+
+
+def access(handle, names, additions=(), title="", selection=(), *, prepared=False):
     """Atomically merge verified completions and return a consistent copy of the roster."""
     key = _ctx_opendart_key.get()
     if not key:
@@ -39,7 +53,7 @@ def access(handle, names, additions=(), title="", selection=()):
     verified = []
     for token in additions:
         row = read_record(token)
-        if row and row.get("status") in {"done", "reported"}:
+        if row and (row.get("status") in {"done", "reported"} or prepared and row.get("status") == "ready"):
             verified.append((row, token))
     now = time.monotonic()
     with _lock:
@@ -56,6 +70,10 @@ def access(handle, names, additions=(), title="", selection=()):
             if not names or len(_batches) >= _BATCHES:
                 raise ValueError("비교 목록을 저장할 수 없습니다. 회사 목록과 페이지별 완료 기록으로 계속할 수 있습니다.")
             handle = secrets.token_urlsafe(16)
+            machine = os.getenv("FLY_MACHINE_ID", "")
+            if re.fullmatch(r"[a-f0-9]{12,16}", machine):
+                handle = machine + "." + handle
+                handle += "." + hmac.digest(key.encode(), handle.encode(), "sha256").hex()[:16]
             _batches[handle] = Batch(owner, tuple(names), now + _TTL, selection=selection, title=title)
         batch = _batches.get(handle)
         if not batch or batch.owner != owner:
@@ -72,6 +90,11 @@ def access(handle, names, additions=(), title="", selection=()):
             existing = updates.get(name) or batch.records.get(name)
             if existing:
                 previous = read_record(existing)
+                if previous.get("status") == "ready" and previous.get("receipt") == row.get("receipt") and previous.get("cutoff_at") == row.get("cutoff_at"):
+                    updates[name] = token
+                    continue
+                if row.get("status") == "ready" and previous.get("status") in {"done", "reported"}:
+                    continue
                 if any(previous.get(k) != row.get(k) for k in ("receipt", "cutoff_at", "settings", "groups")):
                     raise ValueError("같은 회사에 서로 다른 회차 또는 권고가 있습니다. 새 비교번호로 분리하세요.")
                 if previous.get("status") == "done" or row["status"] == "reported":
