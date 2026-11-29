@@ -206,6 +206,11 @@ def register_tools(mcp):
                                        "공시 자료와 규칙을 받은 다음 판단을 제출하세요.",
                         "retry_after_seconds": delay, "completed": sum(r["status"] in {"done", "reported"} for r in rows.values()),
                         "total": len(rows)}
+            retry_at = snapshot.widget_meta["opm/agenda"].get("quota_retry_at")
+            if retry_at and delay > 25:
+                progress.update(status="waiting_for_quota", retry_at=retry_at,
+                                instruction="호출 한도 대기 중입니다. 서버가 예정 시각에 같은 작업을 자동 재시도합니다. "
+                                            "그 전에는 반복 조회하지 마세요. 결과가 준비되면 같은 작업번호로 이어서 판단하세요.")
             return MeetingText(json.dumps(progress, ensure_ascii=False), "opm/agenda", snapshot.widget_meta["opm/agenda"])
         return await execute(names, rows, invalid, mode, offset, page_size, year,
                              meeting_type, cutoff_at, judgments, batch_id, policy, read_rules)
