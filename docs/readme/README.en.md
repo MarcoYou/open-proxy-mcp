@@ -24,7 +24,7 @@
 
 [한국어](../../README.md) · [简体中文](README.zh-CN.md)
 
-[Quick Start](#opm-start) · [Questions to ask](#opm-questions) · [Tool index](#opm-tools) · [User guide PDF](../manual/OpenProxy_User_Guide.pdf)
+[Quick Start](#opm-start) · [What can I do with OpenProxy?](#opm-capabilities) · [Tool index](#opm-tools) · [User guide PDF](../manual/OpenProxy_User_Guide.pdf)
 
 </div>
 
@@ -32,59 +32,113 @@
 
 ## 🚀 Quick Start
 
-1. Get a free API key from [OpenDART](https://opendart.fss.or.kr/).
-2. Replace `YOUR_DART_KEY` in the URL with your key. Name the connection `open-proxy-mcp` and choose **no authentication**. Enter the URL with your key only in the connection settings.
+If your chat app already has `open-proxy-mcp`, start at **step 3**.
 
-   ```text
-   https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
-   ```
+### 1. Get an OpenDART key
 
-3. Select the connection in a new chat and ask “Show me Samsung Electronics’ three most recent filings.” Look for the company name and a list of filings.
+[Apply for a free OpenDART key](https://opendart.fss.or.kr/uss/umt/EgovMberInsertView.do). If you already have one, copy it from **인증키 신청/관리 → 인증키 관리** (API key management) on OpenDART.
+
+### 2. Connect your chat app
+
+Copy the address below and replace `YOUR_DART_KEY` with your key. Paste the completed address into the app’s **Server URL** field. Enter `open-proxy-mcp` for the name and choose **None** for authentication.
+
+```text
+https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
+```
+
+| App | Add the connection | Enable it in a new chat |
+|---|---|---|
+| [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) | Plugins → **+** → Add custom MCP server → **Create as a plugin**, then install it | Type `@` and select `open-proxy-mcp` |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Customize → Connectors → **+ Add** → Add custom connector | Open **+ → Connectors** and turn on `open-proxy-mcp` |
+| [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | Plugins → Add custom → Add MCP connector → **Remote**. Save with **Streamable HTTP** as the transport | Enable `open-proxy-mcp` in the search box’s connector menu |
+
+### 3. Find your first filing
+
+In a new chat, select `open-proxy-mcp` as shown above and ask this question.
+
+> Show me Samsung Electronics’ three most recent filings, with titles and filing dates.
+
+Then ask “Can I see the original for the second one?” Follow the link to read the filing on DART.
+
+<a name="opm-questions"></a>
+<a name="opm-capabilities"></a>
+
+## What can I do with OpenProxy?
+
+### 1. Read the notes to financial statements
+
+Segment notes show which businesses generated revenue and which earned an operating profit. For banks, brokers and insurers, you can also look up restricted deposits and assets pledged as collateral.
 
 <details>
-<summary>Connect your chat app</summary>
+<summary>Example questions</summary>
 
-- [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) — `Plugins → + → Add custom MCP server`. Create and install the plugin, then select it with `@` in a new chat.
-- [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) — `Customize → Connectors → + Add → Add custom connector`. Add it, then enable it under `+ → Connectors` in a new chat.
-- [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) — `Plugins → Add custom → Add MCP connector → Remote`. Select Streamable HTTP and save.
+- [Which Hanwha Solutions business generates the most revenue?](../features/en/business-details.md)
+- [Show me the restricted deposits table in the notes to KB Insurance’s half-year report.](../../wiki/tools/financial_notes.md)
 
 </details>
 
-<a name="opm-questions"></a>
+### 2. Read filings that have no dedicated API
 
-## Questions to ask
+When OpenDART has no field-level endpoint, OpenProxy reads the text and tables of supported filings. A share transfer agreement shows ownership before and after the proposed transaction. A charter amendment shows the old and new wording and which clauses share a vote.
 
-### Business and earnings
+<details>
+<summary>Example questions</summary>
 
-- [Which Hanwha Solutions business generates the most revenue?](../features/en/business-details.md)
+- [How will Wemade’s ownership change under its share transfer agreement?](../features/en/ownership.md)
+- [What changed in the Cammsys charter, and which clauses were voted on together?](../features/en/meeting-agenda.md)
+
+> At the time of the filing, Park Kwan-ho held **39.33%** and Neopulse held **0.92%**. If the agreement closes as disclosed, their stakes will be **0%** and **40.25%**, respectively. Select a shareholder to highlight their stake in both donuts. [Original filing](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
+
+</details>
+
+### 3. Compare earnings, valuations and returns
+
+Distinguish reported earnings from preliminary figures and analyst estimates. Track operating profit, compare a stock’s return with the KOSPI over the same period, or check its P/E against its own history.
+
+<details>
+<summary>Example questions</summary>
+
 - [How has Samsung Electronics’ operating profit changed over the past three years?](../features/en/financials.md)
-
-### Valuation and returns
-
 - [Is NAVER’s P/E high compared with its own history?](../features/en/price_multiple_data.md)
 - [How did Samsung Electronics perform against KOSPI over the past year?](../../wiki/tools/performance_analysis.md)
 
-### Ownership and shareholder returns
+</details>
 
-- [How will Wemade’s ownership change under its share transfer agreement?](../features/en/ownership.md)
+### 4. Track ownership and shareholder payouts
+
+See the largest shareholder’s own stake and the total including related parties. Compare cash dividends, share buybacks and the shares the company actually cancelled.
+
+<details>
+<summary>Example questions</summary>
+
+- [How much of SK hynix does its largest shareholder own, alone and together with related parties?](../../wiki/tools/ownership_structure.md)
 - [How much did Hyundai Motor return to shareholders through dividends and share cancellations last year?](../features/en/shareholder-return.md)
+
+</details>
 
 <a name="compare-voting-recommendations-across-companies"></a>
 
-### Meetings and voting
+### 5. Compare proxy voting recommendations across companies
+
+Choose annual or extraordinary meetings and a voting approach to get a draft recommendation for each item. Filter for companies with an AGAINST recommendation and select the red count to read the items and reasoning. Export company totals and item-level recommendations to Excel.
+
+<details>
+<summary>Example questions</summary>
 
 - [Which items at the Cammsys and Dentium extraordinary meetings warrant an AGAINST vote?](../features/en/proxy-voting.md)
-- [What changed in the Cammsys charter, and which clauses were voted on together?](../features/en/meeting-agenda.md)
+- [Of these companies, which have an AGAINST recommendation, and for which items?](../../wiki/tools/proxy_advice_portfolio.md)
 
-### Filings and risk
+</details>
+
+### 6. Find filings across the market
+
+Pick a date range to find companies reporting a production shutdown or signs of a contest for control, then open the relevant filings.
+
+<details>
+<summary>Example questions</summary>
 
 - [Which companies disclosed signs of a contest for control this week?](../features/en/control-contest.md)
 - [Which companies reported a production shutdown in the past month?](../features/en/risk-events.md)
-
-<details>
-<summary>Sample answer · Wemade share transfer</summary>
-
-At the time of the filing, Park Kwan-ho held **39.33%** and Neopulse held **0.92%**. If the agreement closes as disclosed, their stakes will be **0%** and **40.25%**, respectively. Select a shareholder to highlight their stake in both donuts. [Original filing](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
 
 </details>
 

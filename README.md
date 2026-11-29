@@ -24,7 +24,7 @@
 
 [English](docs/readme/README.en.md) · [简体中文](docs/readme/README.zh-CN.md)
 
-[빠른 시작](#opm-start) · [질문 예시](#opm-questions) · [도구 목록](#opm-tools) · [사용 설명서 PDF](docs/manual/OpenProxy_사용설명서.pdf)
+[빠른 시작](#opm-start) · [무엇을 할 수 있나요?](#opm-capabilities) · [도구 목록](#opm-tools) · [사용 설명서 PDF](docs/manual/OpenProxy_사용설명서.pdf)
 
 </div>
 
@@ -32,59 +32,113 @@
 
 ## 🚀 빠른 시작
 
-1. [OpenDART](https://opendart.fss.or.kr/)에서 무료 인증키를 발급받으세요.
-2. 아래 주소의 `YOUR_DART_KEY`를 발급받은 키로 바꾸세요. 연결 이름은 `open-proxy-mcp`, 인증은 **없음**으로 설정하세요. 키가 들어간 주소는 연결 설정에만 입력하세요.
+이미 채팅 앱에 `open-proxy-mcp`가 있다면 **3단계**부터 시작하세요.
 
-   ```text
-   https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
-   ```
+### 1. OpenDART 인증키 받기
 
-3. 새 채팅에서 기존 연결을 선택하고 “삼성전자 최근 공시 세 건 보여줘”라고 물어보세요. 회사명과 공시 목록이 나오면 연결된 것입니다.
+[OpenDART 인증키 신청](https://opendart.fss.or.kr/uss/umt/EgovMberInsertView.do)에서 무료 인증키를 발급받으세요. 이미 발급받았다면 OpenDART의 **인증키 신청/관리 → 인증키 관리**에서 복사할 수 있습니다.
+
+### 2. 채팅 앱에 연결하기
+
+아래 주소를 복사한 뒤 `YOUR_DART_KEY` 부분만 내 인증키로 바꾸세요. 완성한 주소는 앱의 **서버 URL** 칸에 붙여 넣습니다. 이름은 `open-proxy-mcp`, 인증 방식은 **없음**을 선택하세요.
+
+```text
+https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
+```
+
+| 사용하는 앱 | 연결을 추가하는 곳 | 새 채팅에서 켜는 법 |
+|---|---|---|
+| [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) | 플러그인 → **+** → 사용자 지정 MCP 서버 추가 → **플러그인으로 생성** 후 설치 | 입력창에 `@`를 입력하고 `open-proxy-mcp` 선택 |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | 사용자 지정(Customize) → 커넥터 → **+ 추가** → 사용자 지정 커넥터 추가 | 입력창의 **+ → 커넥터**에서 `open-proxy-mcp` 켜기 |
+| [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | Plugins → Add custom → Add MCP connector → **Remote**. 전송 방식은 **Streamable HTTP**로 저장 | 검색창의 커넥터 목록에서 `open-proxy-mcp` 켜기 |
+
+### 3. 첫 공시 찾아보기
+
+새 채팅에서 위 표에 따라 `open-proxy-mcp`를 선택하고 물어보세요.
+
+> 삼성전자 최근 공시 세 건을 제목과 접수일로 보여줘.
+
+목록이 나오면 같은 대화에서 “두 번째 공시 원문 링크 줘”라고 물어보세요. DART에서 해당 공시를 바로 열어볼 수 있습니다.
+
+<a name="opm-questions"></a>
+<a name="opm-capabilities"></a>
+
+## 무엇을 할 수 있나요?
+
+### 1. 재무제표 주석을 읽을 수 있습니다
+
+어느 사업이 이익을 냈는지 궁금할 때는 주석의 영업부문 표에서 부문별 매출과 영업이익을 확인할 수 있습니다. 은행·증권·보험사는 사용이 제한된 예치금이나 담보로 제공한 자산도 주석에서 찾을 수 있습니다.
 
 <details>
-<summary>서비스별 연결 방법</summary>
+<summary>질문 예시</summary>
 
-- [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) — `Plugins → + → Add custom MCP server`. 플러그인으로 생성한 뒤 설치하고, 새 채팅에서 `@`로 선택하세요.
-- [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) — `Customize → Connectors → + Add → Add custom connector`. 추가한 뒤 새 채팅의 `+ → 커넥터`에서 켜세요.
-- [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) — `Plugins → Add custom → Add MCP connector → Remote`. 전송 방식은 Streamable HTTP로 설정하고 저장하세요.
+- [한화솔루션은 어느 사업에서 매출이 가장 많이 나와?](docs/features/business-details.md)
+- [KB손해보험 반기보고서 주석에서 사용이 제한된 예치금 표를 보여줘.](wiki/tools/financial_notes.md)
 
 </details>
 
-<a name="opm-questions"></a>
+### 2. 별도 조회 API가 없는 공시도 읽을 수 있습니다
 
-## 질문 예시
+OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 본문과 표에서 읽습니다. 주식양수도 계약은 계약 전 지분과 이행 예정 지분을, 정관 변경안은 조항별 신구 문구와 함께 표결하는 안건을 보여줍니다.
 
-### 사업·실적
+<details>
+<summary>질문 예시</summary>
 
-- [한화솔루션은 어느 사업에서 매출이 가장 많이 나와?](docs/features/business-details.md)
+- [위메이드 주식양수도 전후 지분은 어떻게 달라져?](docs/features/ownership.md)
+- [캠시스 정관은 뭐가 바뀌고 어떤 조항을 같이 표결했어?](docs/features/meeting-agenda.md)
+
+> 계약을 공시한 시점에 박관호의 지분은 **39.33%**, 네오펄스㈜는 **0.92%**였습니다. 공시대로 계약을 이행하면 각각 **0%**와 **40.25%**가 됩니다. 비교 도넛에서 주주를 누르면 양쪽에서 같은 주주가 강조됩니다. [계약 공시 원문](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
+
+</details>
+
+### 3. 실적과 주가를 비교할 수 있습니다
+
+확정 실적, 잠정 발표, 시장 추정치를 구분해 읽고 영업이익의 흐름을 살펴볼 수 있습니다. 같은 기간의 주가 수익률을 코스피와 비교하거나 현재 PER이 과거 어느 수준이었는지도 볼 수 있습니다.
+
+<details>
+<summary>질문 예시</summary>
+
 - [삼성전자 영업이익은 지난 3년간 어떻게 변했어?](docs/features/financials.md)
-
-### 주가·수익률
-
 - [네이버 PER은 과거에 비해 높은 편이야?](docs/features/price_multiple_data.md)
 - [삼성전자 1년 수익률은 코스피와 비교하면 어때?](wiki/tools/performance_analysis.md)
 
-### 지분·주주환원
+</details>
 
-- [위메이드 주식양수도 전후 지분은 어떻게 달라져?](docs/features/ownership.md)
+### 4. 주요 주주의 지분과 주주환원을 확인할 수 있습니다
+
+최대주주 본인의 지분과 특수관계인을 포함한 지분을 구분합니다. 주주환원은 현금배당, 자사주 취득, 실제 소각을 나눠 볼 수 있습니다.
+
+<details>
+<summary>질문 예시</summary>
+
+- [SK하이닉스 최대주주 본인 지분과 특수관계인 합산 지분은 각각 얼마야?](wiki/tools/ownership_structure.md)
 - [현대차는 작년에 배당과 자사주 소각으로 얼마를 주주에게 돌려줬어?](docs/features/shareholder-return.md)
+
+</details>
 
 <a name="여러-회사의-의결권을-비교하려면"></a>
 
-### 주총·의결권
+### 5. 여러 회사의 주총 안건과 의결권 권고를 비교할 수 있습니다
+
+정기·임시주총과 판단 기준을 지정하면 안건별 찬성·반대·검토 권고 초안을 받습니다. 비교표에서 반대 권고가 있는 회사만 고르거나 빨간 반대 숫자를 눌러 해당 안건과 이유를 볼 수 있습니다. 회사별 집계와 안건별 근거는 엑셀로 저장할 수 있습니다.
+
+<details>
+<summary>질문 예시</summary>
 
 - [캠시스랑 덴티움 임시주총에서 반대할 만한 안건은 뭐야?](docs/features/proxy-voting.md)
-- [캠시스 정관은 뭐가 바뀌고 어떤 조항을 같이 표결했어?](docs/features/meeting-agenda.md)
+- [이 회사들 중 반대 권고가 있는 곳만 골라서, 어떤 안건 때문인지 보여줘.](wiki/tools/proxy_advice_portfolio.md)
 
-### 공시·리스크
+</details>
+
+### 6. 시장 전체에서 주목할 공시를 찾을 수 있습니다
+
+기간을 정해 경영권 분쟁 신호나 생산중단 같은 사건을 공시한 회사를 찾고, 해당 공시를 열어 내용을 확인할 수 있습니다.
+
+<details>
+<summary>질문 예시</summary>
 
 - [이번 주 경영권 분쟁 신호가 나온 회사는 어디야?](docs/features/control-contest.md)
 - [최근 한 달 동안 생산중단을 공시한 회사는 어디야?](docs/features/risk-events.md)
-
-<details>
-<summary>답변 예시 · 위메이드 주식양수도</summary>
-
-계약을 공시한 시점에 박관호의 지분은 **39.33%**, 네오펄스㈜는 **0.92%**였습니다. 공시대로 계약을 이행하면 각각 **0%**와 **40.25%**가 됩니다. 비교 도넛에서 주주를 누르면 양쪽에서 같은 주주가 강조됩니다. [계약 공시 원문](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
 
 </details>
 

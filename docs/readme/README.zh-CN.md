@@ -24,7 +24,7 @@
 
 [한국어](../../README.md) · [English](README.en.md)
 
-[快速开始](#opm-start) · [可以这样问](#opm-questions) · [工具索引](#opm-tools) · [英文使用手册 PDF](../manual/OpenProxy_User_Guide.pdf)
+[快速开始](#opm-start) · [OpenProxy 可以做什么？](#opm-capabilities) · [工具索引](#opm-tools) · [英文使用手册 PDF](../manual/OpenProxy_User_Guide.pdf)
 
 </div>
 
@@ -32,59 +32,113 @@
 
 ## 🚀 快速开始
 
-1. 在 [OpenDART](https://opendart.fss.or.kr/) 申请免费 API 密钥。
-2. 将下方地址中的 `YOUR_DART_KEY` 替换为你的密钥。连接名称填 `open-proxy-mcp`，认证方式选**无认证**。仅在连接设置中输入含密钥的地址。
+如果聊天应用中已有 `open-proxy-mcp`，可直接从**第 3 步**开始。
 
-   ```text
-   https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
-   ```
+### 1. 获取 OpenDART 密钥
 
-3. 在新聊天中选择已添加的连接，提问：“给我看看三星电子最近的三份公告。”看到公司名称和公告列表即表示连接成功。
+[申请免费的 OpenDART 密钥](https://opendart.fss.or.kr/uss/umt/EgovMberInsertView.do)。如果已有密钥，可以在 OpenDART 的 **인증키 신청/관리 → 인증키 관리**（密钥管理）中复制。
+
+### 2. 连接聊天应用
+
+复制下面的地址，将 `YOUR_DART_KEY` 替换为自己的密钥，然后把完整地址粘贴到应用的**服务器 URL** 栏。名称填 `open-proxy-mcp`，身份验证方式选 **None（无）**。
+
+```text
+https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
+```
+
+| 应用 | 在哪里添加连接 | 如何在新对话中启用 |
+|---|---|---|
+| [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) | Plugins → **+** → Add custom MCP server → **Create as a plugin**，然后安装 | 在输入框键入 `@`，选择 `open-proxy-mcp` |
+| [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Customize → Connectors → **+ Add** → Add custom connector | 在输入框的 **+ → Connectors** 中启用 `open-proxy-mcp` |
+| [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | Plugins → Add custom → Add MCP connector → **Remote**，传输方式选 **Streamable HTTP** 后保存 | 在搜索框的连接器菜单中启用 `open-proxy-mcp` |
+
+### 3. 查找第一份公告
+
+打开新对话，按上表选择 `open-proxy-mcp`，然后试着问：
+
+> 列出三星电子最近三份公告的标题和披露日期。
+
+看到列表后，接着问“给我第二份公告的原文链接”。点击链接即可在 DART 阅读原文。
+
+<a name="opm-questions"></a>
+<a name="opm-capabilities"></a>
+
+## OpenProxy 可以做什么？
+
+### 1. 读懂财务报表附注
+
+从经营分部附注中查看各项业务的收入和营业利润。对于银行、券商和保险公司，还可以从附注中查到使用受限的存款和已质押的资产。
 
 <details>
-<summary>如何连接聊天应用</summary>
+<summary>提问示例</summary>
 
-- [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) — `Plugins → + → Add custom MCP server`. 创建并安装插件，在新聊天中输入 `@` 选择它。
-- [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) — `Customize → Connectors → + Add → Add custom connector`. 添加后，在新聊天的 `+ → Connectors` 中启用。
-- [Perplexity](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) — `Plugins → Add custom → Add MCP connector → Remote`. 传输方式选 Streamable HTTP，然后保存。
+- [韩华解决方案的哪项业务收入最高？](../features/en/business-details.md)
+- [帮我找出 KB 损害保险半年报附注中的受限存款表。](../../wiki/tools/financial_notes.md)
 
 </details>
 
-<a name="opm-questions"></a>
+### 2. 读取没有专门查询 API 的公告
 
-## 可以这样问
+对于 OpenDART 未提供独立查询接口的项目，OpenProxy 可从支持的公告正文和表格中提取信息。例如，股份转让协议列出履约前后的持股比例，章程修订案可对照新旧条款，并查看哪些条款合并表决。
 
-### 业务与业绩
+<details>
+<summary>提问示例</summary>
 
-- [韩华解决方案的哪项业务收入最高？](../features/en/business-details.md)
+- [Wemade 的股份转让协议履行前后，各股东的持股比例会怎样变化？](../features/en/ownership.md)
+- [Cammsys 的章程改了哪些条款？哪些条款合并表决？](../features/en/meeting-agenda.md)
+
+> 公告披露时，朴瓘镐（박관호）持股 **39.33%**，Neopulse 持股 **0.92%**。若按公告条款完成交易，两者的持股比例将分别变为 **0%** 和 **40.25%**。点选股东即可在两张环形图中同时突出显示其持股。 [公告原文](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
+
+</details>
+
+### 3. 比较业绩、估值和股价回报
+
+区分正式财报、初步业绩和分析师预测，跟踪营业利润变化。还可以将个股收益率与同期 KOSPI 指数对照，或比较当前市盈率与历史水平。
+
+<details>
+<summary>提问示例</summary>
+
 - [三星电子过去三年的营业利润有什么变化？](../features/en/financials.md)
-
-### 估值与回报
-
 - [NAVER 目前的市盈率与自身历史相比算高吗？](../features/en/price_multiple_data.md)
 - [过去一年三星电子的收益率与 KOSPI 相比如何？](../../wiki/tools/performance_analysis.md)
 
-### 股权与股东回报
+</details>
 
-- [Wemade 的股份转让协议履行前后，各股东的持股比例会怎样变化？](../features/en/ownership.md)
+### 4. 查看股权结构和股东回报
+
+分别查看第一大股东单独持有的股份及其与关联方的合计持股。按现金分红、股份回购和实际注销分别查看股东回报。
+
+<details>
+<summary>提问示例</summary>
+
+- [SK 海力士第一大股东单独持股多少？加上关联方又是多少？](../../wiki/tools/ownership_structure.md)
 - [现代汽车去年通过分红和注销股份向股东回馈了多少？](../features/en/shareholder-return.md)
+
+</details>
 
 <a name="在同一张表里比较多家公司的投票建议"></a>
 
-### 股东大会与投票
+### 5. 比较多家公司的股东大会议案和投票建议
+
+指定年度或临时股东大会及判断标准，即可查看逐项投票建议草案。筛选有反对建议的公司，点击红色反对数就能看到具体议案和理由。公司汇总和各项议案的依据可导出为 Excel 文件。
+
+<details>
+<summary>提问示例</summary>
 
 - [Cammsys 和 Dentium 的临时股东大会上，哪些议案值得投反对票？](../features/en/proxy-voting.md)
-- [Cammsys 的章程改了哪些条款？哪些条款合并表决？](../features/en/meeting-agenda.md)
+- [这些公司中，哪些有反对投票建议？分别涉及什么议案？](../../wiki/tools/proxy_advice_portfolio.md)
 
-### 公告与风险
+</details>
+
+### 6. 在全市场查找值得关注的公告
+
+按时间范围筛选披露停产或出现控制权争夺信号的公司，点击对应公告即可阅读原文。
+
+<details>
+<summary>提问示例</summary>
 
 - [本周哪些公司的公告出现了控制权争夺的信号？](../features/en/control-contest.md)
 - [过去一个月有哪些公司发布了停产公告？](../features/en/risk-events.md)
-
-<details>
-<summary>回答示例 · Wemade 股份转让</summary>
-
-公告披露时，朴瓘镐（박관호）持股 **39.33%**，Neopulse 持股 **0.92%**。若按公告条款完成交易，两者的持股比例将分别变为 **0%** 和 **40.25%**。点选股东即可在两张环形图中同时突出显示其持股。 [公告原文](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630900888)
 
 </details>
 
