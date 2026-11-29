@@ -121,6 +121,10 @@ td.numeric { text-align: end; white-space: nowrap; }
 .portfolio-controls,.portfolio-pages { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; }
 .portfolio-controls input { min-width:0; width: min(14em, 55%); border:1px solid var(--rule); border-radius:4px; padding:5px 7px; color:var(--ink); background:var(--paper);font:inherit; }
 .issuer-status { font-weight:500; margin-left:5px; }
+.portfolio-handoff { margin:6px 0; font-size:13px; }
+.portfolio-handoff summary { cursor:pointer; color:var(--muted); }
+.portfolio-handoff small,.portfolio-handoff textarea {display:block;margin:6px 0;}
+.portfolio-handoff textarea {width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid var(--rule);padding:6px;}
 .issuer-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px; margin:6px 0 6px 14px; }
 .issuer-actions > :is(button,a) { display:inline-flex; align-items:center; box-sizing:border-box; min-height:28px; padding-block:2px; margin:0; font-size:13px; line-height:1.35; }
 .issue-filters { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:8px; }
@@ -696,6 +700,15 @@ let portfolioOnScreen = true;
 if (typeof IntersectionObserver === "function") {
   new IntersectionObserver(entries => { portfolioOnScreen = entries[0].isIntersecting; }).observe(document.querySelector("main"));
 }
+let hostName = "";
+function resumeClient() {
+  const referrer = document.referrer ? new URL(document.referrer).hostname : "";
+  if (/claude|anthropic/i.test(hostName)) return "Claude Code";
+  if (/chatgpt|openai/i.test(hostName)) return "Codex";
+  if (referrer === "claude.ai" || referrer.endsWith(".claude.ai")) return "Claude Code";
+  if (referrer === "chatgpt.com" || referrer.endsWith(".chatgpt.com")) return "Codex";
+  return "Codex 또는 Claude Code";
+}
 function samplingCapabilityLabel() {
   return hostSampling && hostTools ? "이 연결에서는 열린 위젯이 다음 회사의 판단을 요청할 수 있습니다."
     : hostMessage && hostTools ? "진행이 멈추면 OPM이 이 채팅에 이어가기를 요청합니다."
@@ -765,7 +778,32 @@ function renderPortfolio(root, view) {
   });
   continuation.append(continuationLine,pauseContinuation);
   panel.append(continuation);
+  const handoff=document.createElement("details");
+  handoff.className="portfolio-handoff";
+  const handoffTitle=document.createElement("summary");
+  const handoffText=document.createElement("textarea");
+  handoffText.readOnly=true;
+  handoffText.rows=3;
+  handoffText.setAttribute("aria-label","이어갈 요청");
+  const handoffHint=textNode("small","같은 OPM 연결을 사용하는 앱에 아래 요청을 붙여넣으세요. 비교번호는 서버 재시작이나 작업 만료 후에는 사용할 수 없습니다.","meeting-info");
+  const copyHandoff=button("요청 복사",async()=>{
+    try {
+      await navigator.clipboard.writeText(handoffText.value);
+      copyHandoff.textContent="복사됨";
+    } catch {
+      handoffText.focus();
+      handoffText.select();
+      copyHandoff.textContent="선택한 요청 복사";
+    }
+  });
+  handoff.append(handoffTitle,handoffHint,handoffText,copyHandoff);
+  panel.append(handoff);
   function continuationStatus() {
+    handoff.hidden=!(view.follow_batch && requestedBatch===view.follow_batch && roster.some(r=>!hasReport(r)));
+    if (!handoff.hidden) {
+      handoffTitle.textContent="채팅이 멈췄다면 "+resumeClient()+"에서 이어가기";
+      handoffText.value="OPM 비교번호 "+view.follow_batch+"의 의결권 분석을 이어줘. 먼저 기존 연결에서 이 번호의 진행 상태를 확인하고, 같은 설정으로 첫 미완료 회사부터 끝까지 분석해줘. 이미 검증한 회사는 건너뛰고 보관한 초안은 유지해줘. 번호가 만료됐거나 연결이 다르면 알려줘.";
+    }
     continuation.hidden=!(ready && hostTools && (hostMessage || hostSampling) && view.follow_batch
         && requestedBatch===view.follow_batch);
     if(!continuation.hidden && !continuationLine.textContent)
@@ -1189,6 +1227,7 @@ window.addEventListener("message", event => {
     return;
   }
   if (msg.id === 1 && msg.result && !ready) {
+    hostName=String(msg.result.hostInfo?.name || "");
     bridgeTools=Boolean(msg.result.hostCapabilities?.serverTools);
     hostTools=bridgeTools || typeof window.openai?.callTool==="function";
     bridgeMessage=Boolean(msg.result.hostCapabilities?.message?.text);
