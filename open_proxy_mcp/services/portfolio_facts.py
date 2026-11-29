@@ -15,9 +15,9 @@ def shareholder_proposals(groups):
             if item.get("decision") == "NO_VOTE":
                 continue
             source = (item.get("source") or item.get("proposer") or "").replace(" ", "")
-            if item.get("proposer_type") == "shareholder_proposal" or "주주제안" in source or source in {"주주", "shareholder"}:
+            if item.get("proposer_type") == "shareholder_proposal" or source.startswith("주주제안(") or source in {"주주", "주주제안", "shareholder"}:
                 value = True
-            elif source in {"이사회", "회사", "회사제안", "이사회제안", "board", "company"}:
+            elif source in {"이사회", "이사회안", "회사", "회사안", "회사제안", "이사회제안", "board", "company"}:
                 value = False
             else:
                 value = None if source else parent

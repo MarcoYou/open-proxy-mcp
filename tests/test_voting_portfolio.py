@@ -256,7 +256,8 @@ def test_portfolio_routes_short_followups_to_original_machine(monkeypatch):
 def test_shareholder_proposals_require_an_identified_proposer():
     from open_proxy_mcp.services.portfolio_facts import shareholder_proposals
 
-    board = {"source": "이사회"}
+    board = {"source": "이사회안"}
+    assert shareholder_proposals([board]) is False
     unknown = {"title": "권고적 주주제안의 도입", "proposer_type": "company"}
     assert shareholder_proposals([board, unknown]) is None
     assert shareholder_proposals([{"source": "이사회", "children": [{}]}]) is False

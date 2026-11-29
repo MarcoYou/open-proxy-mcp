@@ -145,6 +145,10 @@ td.numeric { text-align: end; white-space: nowrap; }
 .company-label .issuer-status { margin:0; }
 .issuer-ticker { font-size:11px; font-weight:400; color:var(--muted); letter-spacing:.035em; }
 .issuer-cap,.issuer-market,.issuer-proposal { font-size:13px; font-weight:400; white-space:nowrap; }
+.company-report[open] > summary > p { display:none; }
+@media (max-width:555px) {
+  .company-label,.portfolio-cols > :first-child { position:sticky; left:0; background:var(--paper); box-shadow:4px 0 4px -4px var(--rule); }
+}
 .company-report > summary > p { grid-column:1/-1; font-size:12px; font-weight:400; margin:0; }
 .issuer-cap:focus-visible { outline:2px solid var(--focus); }
 .company-label:before { content:"▸"; grid-column:1; grid-row:1; color:var(--muted); }
