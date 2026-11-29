@@ -224,6 +224,8 @@ async def analysis_material(mcp, row, rule_catalog):
     if headings:
         excerpt = json.loads(await read(rcept_no=row["receipt"], find=headings[:8],
                                         cutoff_at=row["cutoff_at"], max_chars=3500))
+        if _gateway_unavailable(excerpt):
+            return {"error": "upstream_unavailable", "retryable": True}
         if excerpt.get("error") == "rate_limited":
             return {k: excerpt[k] for k in ("error", "retry_after_seconds") if k in excerpt}
         material["notice_sections"] = excerpt.get("sections") or excerpt
@@ -240,6 +242,8 @@ async def analysis_material(mcp, row, rule_catalog):
     page = 1
     while True:
         result = json.loads(await rules(ballots=criteria, case_id=case["case_id"], page=page))
+        if _gateway_unavailable(result):
+            return {"error": "upstream_unavailable", "retryable": True}
         if result.get("error") == "rate_limited":
             return {k: result[k] for k in ("error", "retry_after_seconds") if k in result}
         scope = {k: result[k] for k in ("guideline", "per_ballot", "shared_rules", "error", "text_mode", "copy_id") if k in result}

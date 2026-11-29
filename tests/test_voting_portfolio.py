@@ -544,3 +544,42 @@ def test_charter_evidence_quotes_only_the_requested_notice(monkeypatch):
     assert "post_meeting" not in str(facts) and facts["remaining"] == 0
     returned_receipt[0] = "20260720000070"
     assert asyncio.run(voting_portfolio.notice_charter_clauses(row)) is None
+
+
+def test_gateway_timeout_reading_evidence_never_yields_a_finish_instruction(monkeypatch):
+    from open_proxy_mcp.tools import proxy_advice_portfolio as portfolio
+
+    class Host:
+        def tool(self, **options):
+            def register(function):
+                self.call = function
+                return function
+            return register
+
+    server = Host()
+    portfolio.register_tools(server)
+    receipt = "20260720000069"
+
+    async def prepare(name, *args):
+        return {"company": name, "canonical": name, "status": "ready", "receipt": receipt,
+                "meeting": "2026-08-13", "cutoff_at": "2026-08-12T17:00:00+09:00", "groups": []}
+
+    async def start(**params):
+        return json.dumps({"case_id": "example", "ballots_draft": [{"ballot_unit_id": "1",
+                           "source": {"read": {"rcept_no": receipt, "find": "안건"}}}]})
+
+    async def unavailable(**params):
+        return json.dumps({"error": "judge_http_error", "status": 503})
+
+    async def available(**params):
+        return json.dumps({"sections": []})
+
+    monkeypatch.setattr(portfolio, "prepare_company", prepare)
+    server._portfolio_proxy_advice_start = start
+    server._portfolio_proxy_advice_rules = unavailable
+    for read in (unavailable, available):
+        server._portfolio_proxy_advice_read = read
+        reply = json.loads(asyncio.run(server.call(companies=["캠시스"])))
+        assert reply["page"][0]["analysis_material"]["retryable"]
+        assert reply["next_action"]["mode"] == "analyze"
+        assert reply["companies"][0]["counts"] == {}

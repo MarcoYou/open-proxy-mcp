@@ -340,6 +340,9 @@ def register_tools(mcp):
             brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "finish", "companies": names,
                                     "instruction": "판단 검증이 남았습니다. page의 reason·ballot_problems를 확인하고 "
                                                    "현재 요청에서 판단을 보완해 다시 검증하세요."}
+        if mode == "analyze" and page and all((p.get("analysis_material") or {}).get("retryable") for p in page):
+            brief["next_action"] = {"tool": "proxy_advice_portfolio", "mode": "analyze",
+                                    "instruction": "판단에 필요한 원문이나 규칙을 아직 받지 못했습니다. 같은 위치에서 자료를 다시 받으세요."}
         pending = [p["company"] for p in page if p.get("processing") or
                    (p.get("analysis_material") or {}).get("status") == "start_in_progress"]
         if pending:
