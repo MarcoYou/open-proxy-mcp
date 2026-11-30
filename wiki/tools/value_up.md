@@ -2,7 +2,7 @@
 type: tool
 title: value_up
 domain: data
-scope: [summary, plan, commitments, timeline, tracker, low_pbr_list, high_dividend_list, attachment]
+scope: [summary, plan, commitments, timeline, tracker, low_pbr_list, high_dividend_list, attachment, ir_materials]
 data_source: [DART OpenAPI list.json (I) + document.xml (밸류업 본문 + 키워드 매칭), KIND HTML (기업가치 제고 계획 0184 fallback 및 저PBR·고배당기업 공식 명단), treasury_share (cross-ref)]
 related_disclosures: [기업가치제고계획, 자기주식취득결정, 자기주식소각결정, 자기주식의무소각-2026신법]
 related_concepts: [주주환원, 배당성향]
@@ -16,6 +16,13 @@ updated: 2026-11-30
 
 ## 한 줄 요약
 기업가치제고계획(밸류업) 공시 + 핵심 commitment 문장. 주주환원 정책·미래 약속 탭. 자사주 소각 이행 교차참조 포함.
+
+## IR 발표자료
+
+“삼성물산 2분기 IR에서 건설 매출은 얼마였어?”처럼 회사와 분기를 지정한다. `scope="ir_materials", company="삼성물산", year=2026, quarter=2`로 거래소와 회사 공식 자료실의 후보를 받는다. 같은 조건에 후보의 `document_id`와 `page`를 더하면 원본 쪽 이미지·텍스트·출처를 받는다. 첫 쪽에서 회사와 대상 분기를 대조하고, 수치를 인용할 때는 해당 쪽을 연다.
+
+- `ir_source`는 `auto`, `kind`, `official` 중 하나. 거래소는 종목별 IR자료실, 공식 사이트 PDF 탐색은 삼성전자·삼성물산·NAVER·현대자동차·LG전자를 지원한다. 확인한 PDF가 없으면 회사별 공시 검색 결과에서 확인한 IR 게재처 링크를 제공할 수 있다.
+- `start_date`와 `end_date`는 행사일 범위다. 분기만 지정하면 거래소에서 분기말 이후 120일 동안 열린 행사를 찾는다. 분기를 표기하지 않은 자료는 표지 확인 후보로 돌려준다. 회사 공식 자료실에서 행사일을 확인할 수 없는 파일은 행사일 범위 검색에서 제외한다.
 
 ## 거래소 공식 명단
 
@@ -55,8 +62,12 @@ value_up(
 | 인자 | 타입 | 필수 | 설명 | 기본값 |
 |---|---|---|---|---|
 | company | str | yes | 회사명 / ticker / corp_code | - |
-| scope | str | no | 5종 (아래 참조) | "summary" |
+| scope | str | no | 조회 종류 (아래 참조) | "summary" |
 | year | int | no | 사업연도 | 0 |
+| quarter | int | no | IR 실적 대상 분기. 1~4, 연도와 함께 사용 | 0 |
+| ir_source | str | no | IR 자료 출처 auto / kind / official | auto |
+| document_id | str | no | 같은 조건의 IR 목록에서 선택한 발표자료 번호 | "" |
+| page | int | no | 선택한 IR 또는 KIND 첨부 PDF의 원본 쪽 번호 | 1 |
 | start_date / end_date | str | no | YYYYMMDD | "" |
 | format | str | no | "md" / "json" / "app"(이행 추적 화면) | "md" |
 
@@ -137,6 +148,7 @@ scope:
 - **DART API**: `list.json` (pblntf_ty=I) + 키워드 "기업가치 제고" → 없으면 KIND `기업가치 제고 계획(0184)` 재시도
 - **KIND**: 밸류업 카테고리 추가 source
 - **treasury_share**: 24개월 cross-ref (별도 호출)
+- IR 조회는 회사 식별 후 출처별 목록을 한 번씩 조회한다. 파일 선택 시 PDF 한 건을 열고, 목록과 원본은 짧게 캐시한다. 표지의 기간 불일치·복수 기간·판독 불가를 쪽 응답에 표시한다. 발표 PDF를 확보하지 못하면 회사별 공시를 추가 확인할 수 있다.
 - 기존 요약·계획·약속 조회의 외부 호출은 일반 5회, 최대 6회. commitments scope는 latest/plan/status/result 4건 + 자사주 교차참조
 
 이행 추적은 회사별로 I001·I002 목록을 검색한 뒤 후보 본문과 첨부를 읽는다. 공시 수와 첨부 형태에 따라 호출 횟수가 달라진다. 본문 조회 시간 한도에 도달하면 확인한 공시와 남은 후보 건수를 반환한다.
@@ -250,6 +262,7 @@ KIND fallback +1, 진단검색 +2, role backfill +1, treasury cross-ref +1.
 - 같은 기간의 연결·별도 목표는 기준별로 나눈다. 원문·첨부·거래 내역의 조회 한도는 따로 적용하고 미확인 항목을 표시한다.
 
 ## 변경 이력
+- 2026-11-30: 거래소와 공식 IR 자료실의 발표자료 검색 및 원본 쪽 열람을 추가했다.
 - 2026-11-30: 사업연도·환원율 범위, 연결·별도 목표 비교와 단계별 조회 한도를 추가했다.
 - 2026-11-29: 세로 막대그래프에 사업연도·분기와 금액·달성률 축 전환을 추가했다.
 - 2026-11-29: 다년 정책의 재원 워터폴과 기준 선택형 사업연도별 이행률을 추가했다.

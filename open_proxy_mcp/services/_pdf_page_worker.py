@@ -6,7 +6,7 @@ import math
 import sys
 
 
-def render_page(raw, page_number):
+def render_page(raw, page_number, *, include_cover=False):
     import pypdfium2 as pdfium
 
     with pdfium.PdfDocument(raw) as doc:
@@ -23,6 +23,15 @@ def render_page(raw, page_number):
         # Decorative bullets sometimes constitute the entire text layer of a slide.
         result["text"] = text[:12000] if any(c.isalnum() for c in text) else ""
         result["text_truncated"] = len(text) > 12000
+        if include_cover:
+            if page_number == 1:
+                result["cover_text"] = result["text"][:1600]
+            else:
+                cover = doc[0]
+                layer = cover.get_textpage()
+                result["cover_text"] = layer.get_text_bounded().strip()[:1600]
+                layer.close()
+                cover.close()
         bitmap = page.render(scale=1800 / longest)
         img = bitmap.to_pil().convert("RGB")
         output = io.BytesIO()
@@ -41,4 +50,4 @@ if __name__ == "__main__":
     raw = sys.stdin.buffer.read(16 * 1024**2 + 1)
     if len(raw) > 16 * 1024**2:
         raise SystemExit(1)
-    print(json.dumps(render_page(raw, int(sys.argv[1]))))
+    print(json.dumps(render_page(raw, int(sys.argv[1]), include_cover="--cover" in sys.argv[2:])))

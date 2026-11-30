@@ -18,11 +18,12 @@ from .value_up_attachments import _kind_bytes, kind_attachments
 _slots = asyncio.Semaphore(2)
 
 
-async def _render(raw, page):
+async def _render(raw, page, *, include_cover=False):
     # PDFium is not thread safe. Isolate each bounded page read from the serving process.
     async with _slots:
         proc = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "open_proxy_mcp.services._pdf_page_worker", str(page),
+            *(["--cover"] if include_cover else []),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         try:
             output, _ = await asyncio.wait_for(proc.communicate(raw), 12)
@@ -52,27 +53,36 @@ async def attachment_page(receipt, page, index):
              if urlsplit(r["source_url"]).path.lower().endswith(".pdf")]
     if not 1 <= index <= len(files):
         return f"KIND 접수번호 {receipt}에서 확인된 PDF {len(files)}건. [첨부 목록]({viewer}) " + " ".join(notes)
-    item = files[index - 1]
+    return await original_page(client, files[index - 1], page, viewer, notes, {
+        "kind_acptno": receipt, "pdf_index": index, "attachments": files,
+    })
+
+
+async def original_page(client, item, page, viewer, notes, context, fetch=_kind_bytes, check_cover=None):
+    """Read a file whose exact URL has already been bound to its publisher listing."""
     url = item["url"]
     try:
         cache_key = "kind-original-pdf:" + url
         raw = client._doc_cache.get(cache_key)
         if raw is None:
-            raw = await _kind_bytes(client, url, limit=MAX_DOCUMENT_BYTES)
+            raw = await fetch(client, url, limit=MAX_DOCUMENT_BYTES)
             if not raw.startswith(b"%PDF-"):
                 raise ValueError("PDF 원본을 확인하지 못했습니다.")
             client._doc_cache.put(cache_key, raw, ttl_sec=600)
-        rendered = await _render(raw, page)
+        rendered = await _render(raw, page, include_cover=check_cover is not None)
     except (ValueError, asyncio.TimeoutError, httpx.HTTPError):
         return f"첨부 PDF 쪽을 판독하지 못했습니다. [PDF 원문]({url})"
     count = rendered["page_count"]
     if "image" not in rendered:
         return f"이 PDF는 총 {count}쪽입니다. 1~{count}쪽 중에서 선택하세요. [PDF 원문]({url})"
+    if check_cover:
+        rendered["cover_period_check"], notice = check_cover(rendered["cover_text"])
+        if notice:
+            notes = [*notes, notice]
     jpg = rendered.pop("image")
     link = url + f"#page={page}"
-    result = {**rendered, "page": page, "source": link, "kind_acptno": receipt, "pdf_index": index,
-              "attachments": files, "warnings": notes, "next_page": page + 1 if page < count else None}
-    text = f"{item['title']} · {page}/{count}쪽 · [공시]({viewer}) · [PDF 해당 쪽]({link})"
+    result = {**rendered, **context, "page": page, "source": link, "warnings": notes, "next_page": page + 1 if page < count else None}
+    text = f"{item['title']} · {page}/{count}쪽 · [자료 출처]({viewer}) · [PDF 해당 쪽]({link})"
     if rendered["text"]:
         text += "\n\n" + rendered["text"]
     else:
