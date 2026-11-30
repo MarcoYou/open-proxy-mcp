@@ -80,7 +80,7 @@ def test_official_document_is_bound_to_issuer_and_compares_cover_on_interior_pag
         assert "인용하지 마세요" in result["content"][0]["text"]
         assert detail["source"] == url + "#page=2" and "Sales 250" in detail["text"]
         assert [part["type"] for part in result["content"]] == ["text"]
-        assert f"[원본 2쪽 열기]({url}#page=2)" in result["content"][0]["text"]
+        assert result["content"][0]["text"].endswith(f"[원본 2쪽 열기]({url}#page=2)")
         retry = call(document_id=row["document_id"], page=2, ir_read="table_image")
         assert retry["content"][1]["type"] == "image" and fetched == [archive, url]
         assert json.loads(call(quarter=5)["content"][0]["text"])["status"] == "invalid"

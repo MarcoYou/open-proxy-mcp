@@ -104,6 +104,8 @@ async def original_page(client, item, page, viewer, notes, context, fetch=_kind_
         text += "\n\n수치와 항목의 대응은 첨부된 원본 쪽 이미지에서 확인하세요."
     if notes:
         text += "\n" + "\n".join(notes)
+    if check_cover:
+        text += f"\n\n이 쪽에서 확인한 금액·단위를 답할 때 값 바로 뒤에 붙일 출처: [원본 {page}쪽 열기]({link})"
     content = [TextContent(type="text", text=text)]
     if jpg:
         content.append(ImageContent(type="image", mime_type="image/jpeg", data=jpg))
