@@ -15,7 +15,7 @@ from open_proxy_mcp.services import ir_materials
 
 @pytest.mark.parametrize(("text", "expected"), [
     ("2025년도 3분기", "matched"), ("Q3 2025", "matched"), ("2025_3Q", "matched"),
-    ("3Q25", "matched"), ("2\r\n025년3분기", "matched"), ("25Q2", "mismatch"), ("2025.11.07", "unverified"),
+    ("3Q25", "matched"), ("3Q" + chr(96) + "25 Earnings Release", "matched"), ("2\r\n025년3분기", "matched"), ("25Q2", "mismatch"), ("2025.11.07", "unverified"),
     ("2Q25 and 3Q25", "multiple_periods"),
 ])
 def test_cover_period(text, expected):

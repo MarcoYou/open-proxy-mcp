@@ -39,6 +39,7 @@ def periods(title):
     # Examples in publisher file names include 2026년 3분기, 26Q3, 3Q26 and 2026_3Q.
     # Some PDF text layers put a line break inside the four-digit Korean year.
     title = re.sub(r"(?<!\d)2\s*0\s*(\d)\s*(\d)(?=\s*년)", r"20\1\2", title.upper())
+    title = title.replace(chr(96), "'").replace("‘", "'")
     found = []
     for pattern, reverse in (
         (r"(?<!\d)((?:20)?\d{2})[년도 ._\-'’]*(?:Q([1-4])|([1-4])\s*(?:Q|분기))", False),
