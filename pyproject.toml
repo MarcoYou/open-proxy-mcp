@@ -17,10 +17,11 @@ dependencies = [
     "kiwipiepy>=0.20.0",
     "matplotlib>=3.8,<4",
     "xlsxwriter>=3.2,<4",
+    "pypdfium2>=4.30,<6",
 ]
 
 # NOTE: pdf extra(opendataloader-pdf, PyPDF2)는 2026-07-12 제거 —
-#       PDF 다운로드·OCR 경로를 open-proxy-ai로 이관하고 OPM은 XML 단독 유지.
+#       범용 PDF 수집·OCR은 open-proxy-ai에서 수행. OPM은 KIND 첨부 한 쪽 열람에 PDFium을 사용.
 #       llm extra(anthropic, openai)는 2026-09-02 제거 — open_proxy_mcp/llm/ 모듈이
 #       참조 0건이라 함께 삭제(open-proxy-storage/wiki-private/archive/services/llm/ 보관).
 

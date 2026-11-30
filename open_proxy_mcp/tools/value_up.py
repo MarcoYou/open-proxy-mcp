@@ -302,8 +302,11 @@ def register_tools(mcp):
         market: str = "",
         page: int = 1,
         page_size: int = 50,
+        kind_acptno: str = "",
+        pdf_index: int = 1,
     ) -> str:
         """desc: 기업가치제고계획(밸류업) 공시 + commitment 문장. 주주환원 **정책·미래 약속**. 자사주 소각 이행 교차참조 포함.
+        attachment: 첨부 PDF 내용·도표를 보려면 scope=attachment, kind_acptno=KIND 접수번호, page=원본 쪽(1부터). 고배당기업 명단의 kind_acptno로 바로 이어간다. pdf_index로 같은 공시의 다른 PDF를 선택한다. 이미지형 자료는 반환된 쪽 이미지를 직접 읽고 출처 쪽을 인용한다.
         list: KIND 공식 저PBR기업은 scope=low_pbr_list, 배당소득 분리과세 고배당기업 명단은 scope=high_dividend_list. company 생략 시 시장 전체. 회사명 또는 종목코드로 등재 여부를 조회한다. market=KOSPI/KOSDAQ, page는 1부터, page_size는 1~3000. 저PBR의 year/start_date/end_date는 공표일 기준, 고배당의 year는 최근 종료 사업연도.
         when: 밸류업 계획, ROE/PBR/배당성향 목표, 자사주 소각 계획 등 미래 약속. 실제 배당은 `dividend_disclosure`, 자사주 사실은 `treasury_share`.
         rule: DART I 밸류업 키워드 → 없으면 KIND 0184 fallback. 공시 카테고리: plan/progress/meta_amendment(고배당기업 재공시). 최신이 meta_amendment면 실계획 본문을 latest_plan으로 별도. summary/commitments에 24개월 자사주 이벤트 treasury_cross_ref 포함.
@@ -319,6 +322,9 @@ def register_tools(mcp):
           `highlights`(원문 문장)에 그대로 있으니 표만 보고 결론내지 마라.
         ref: dividend_disclosure, treasury_share, ownership_structure, financial_metrics, price_multiple_data, company, evidence
         """
+        if scope == "attachment":
+            from open_proxy_mcp.services.kind_pdf_page import attachment_page
+            return await attachment_page(kind_acptno, page, pdf_index)
         if scope in {"low_pbr_list", "high_dividend_list"}:
             from open_proxy_mcp.services.kind_value_up_rosters import roster, render_roster
             result = await roster(scope, company, year, start_date, end_date, market, page, page_size)

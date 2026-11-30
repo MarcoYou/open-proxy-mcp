@@ -49,7 +49,7 @@ def _parse(html, scope, page, size=_BATCH):
             receipt = re.search(r"openDisclsViewer\('(\d{14})'", link.get("onclick", "")) if link else None
             if not receipt:
                 raise ValueError("KIND 원본의 고배당기업 근거 공시를 확인할 수 없습니다.")
-            row.update(title=fields[2], fiscal_year=fields[3], closing_month=fields[4],
+            row.update(kind_acptno=receipt[1], title=fields[2], fiscal_year=fields[3], closing_month=fields[4],
                        payout_ratio_pct=fields[5], dividend_growth_pct=fields[6],
                        filing_url="https://kind.krx.co.kr/common/disclsviewer.do?method=search&acptno=" + receipt[1])
         rows.append(row)

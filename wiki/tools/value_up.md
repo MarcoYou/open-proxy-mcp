@@ -2,7 +2,7 @@
 type: tool
 title: value_up
 domain: data
-scope: [summary, plan, commitments, timeline, tracker, low_pbr_list, high_dividend_list]
+scope: [summary, plan, commitments, timeline, tracker, low_pbr_list, high_dividend_list, attachment]
 data_source: [DART OpenAPI list.json (I) + document.xml (밸류업 본문 + 키워드 매칭), KIND HTML (기업가치 제고 계획 0184 fallback 및 저PBR·고배당기업 공식 명단), treasury_share (cross-ref)]
 related_disclosures: [기업가치제고계획, 자기주식취득결정, 자기주식소각결정, 자기주식의무소각-2026신법]
 related_concepts: [주주환원, 배당성향]
@@ -23,6 +23,8 @@ updated: 2026-11-30
 - “분리과세 고배당기업 명단에 하이트진로 있어?” → `scope="high_dividend_list", company="000080"`. 최근 기업가치 제고 계획 공시의 ‘해당’ 표시와 근거 공시, 최근 종료 사업연도, 배당성향과 이익배당금 증가율을 읽는다. KIND의 사업연도와 고배당기업 해당 연도는 다를 수 있다. [KIND 고배당기업](https://kind.krx.co.kr/valueup/dividend.do?method=valueupHighDividendMain)
 
 회사명을 생략하면 전체 명단을 조회한다. `company`에는 KIND 표시 회사명 또는 종목코드를 입력한다. `market`으로 코스피·코스닥을 선택하고, `page`와 `page_size`로 나눠 받는다. JSON의 `matched_rows`는 조건에 맞는 원본 행 수이고 `next_page`는 다음 쪽 번호다.
+
+“삼성증권 고배당 공시의 첨부 계획서에서 주주환원 목표를 확인해 줘.” 명단의 `kind_acptno`로 `scope="attachment"`를 호출하면 첨부 목록에서 선택한 PDF의 원본 한 쪽과 전체 쪽수, 해당 쪽 링크를 받는다. `page`와 `pdf_index`는 1부터 센다. 텍스트층이 있으면 본문도 함께 제공하며, 이미지로 만든 도표는 반환된 쪽에서 직접 읽을 수 있다.
 
 ## 사용법
 ```

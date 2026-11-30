@@ -57,6 +57,8 @@ def _attach(event, record, allow_values):
         status = "쪽별 기계 판독 · 원문 대조 필요"
     event["attachments"].append({"title": title, "url": url, "status": status,
                                  "pages_read": len(readings)})
+    if record.get("kind_acptno"):
+        event["attachments"][-1]["kind_acptno"] = record["kind_acptno"]
     if not allow_values:
         return
     native = record.get("native_text", record.get("text", "") if not readings else "")

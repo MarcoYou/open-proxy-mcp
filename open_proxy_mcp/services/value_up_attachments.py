@@ -59,7 +59,7 @@ async def kind_body(client, receipt):
     raise ValueError("KIND original not identified")
 
 
-async def kind_attachments(client, receipt, cutoff, remaining):
+async def kind_attachments(client, receipt, cutoff, remaining, *, read=True):
     """Accept only a dated option and a PDF within that filing's fixed external directory."""
     if not re.fullmatch(r"\d{14}", receipt) or receipt[:8] > cutoff:
         return [], []
@@ -72,6 +72,8 @@ async def kind_attachments(client, receipt, cutoff, remaining):
     warnings = []
     for option in options[:8]:
         doc = option.get("value", "")
+        if not doc:
+            continue
         label = option.get_text(" ", strip=True)
         day = re.search(r"\((\d{4})[.-](\d\d)[.-](\d\d)\)", label)
         if not re.fullmatch(r"\d{14}", doc) or not day or "".join(day.groups()) != receipt[:8]:
@@ -100,7 +102,7 @@ async def kind_attachments(client, receipt, cutoff, remaining):
             attachments.append({"title": label, "source_url": url, "status": "원문 확인"})
         for title, target in links[:2]:
             item = {"title": title, "source_url": target, "status": "첨부 판독 필요"}
-            if documents.has_visual_reader():
+            if read and documents.has_visual_reader():
                 try:
                     raw_pdf = await _kind_bytes(client, target, limit=documents.MAX_DOCUMENT_BYTES)
                     if raw_pdf.startswith(b"%PDF-"):
@@ -109,6 +111,7 @@ async def kind_attachments(client, receipt, cutoff, remaining):
                     if dart_halts_batch(exc):
                         raise
                     warnings.append("거래소 첨부 PDF 판독 실패 · 원문 링크 확인")
+            item["kind_acptno"] = receipt
             attachments.append(item)
         if len(links) > 2:
             warnings.append("거래소 첨부 파일 일부만 확인")
