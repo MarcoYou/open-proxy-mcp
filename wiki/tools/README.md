@@ -49,6 +49,7 @@ updated: 2026-10-24
 | [business_details](business_details.md) | **"II.사업의 내용" 11필드**: 사업부문별 매출·영업이익 + **사업장·가동률·연구개발·수주·고객·원재료·제품가격** + **D-트랙(금융/REIT): 영업현황·재무건전성·투자부동산**(KSIC 게이트). segments 정형→저신뢰 시 원문 마크다운, 나머지는 **markdown-primary**. `period=latest` 기본(사업·반기·분기 중 최신), `bsns_year`+`reprt_code`로 특정 과거 시점 조회(시계열은 반복 호출). 매출 부문표·제품별 표에는 값의 **기간**(분기 단독·누계·연간·기간 미상)을 표기. KOSPI500 census 검증(사업의내용_ksic별양식) |
 | [asset_holdings](asset_holdings.md) | **자산주·NAV 스크리닝** — 보유 자산(현금성·투자부동산·지분증권·관계기업) 티어 + **상장지분 시가마크** + 시총 대비 잉여자산/지분NAV 배수. "시총보다 보유 자산이 값진가"에 답함. 주석 원문을 못 읽으면 「기재 없음」이 아니라 「조회 실패」로 표시하고 지분 NAV 를 비움 |
 | [price_multiple_data](price_multiple_data.md) | 상대가치 **배수** — PER·PBR·배당수익률, 기업·시장·섹터 시계열, 시장·섹터 선행 PER·PBR (구 `valuation`) |
+| [ir_materials](ir_materials.md) | 공식 IR 발표자료 링크, 실적발표 PDF 쪽별 근거 |
 | [forward_estimates_data](forward_estimates_data.md) | **컨센서스 포워드 추정치** — 내년·내후년 예상 매출·영업이익·EPS·PER/PBR/PSR·성장률 + 대조용 최근 실적. 애널리스트 추정 스냅샷(`fwd`), DART 아님. 커버리지 735/2,648종목(2026-10-17 스냅샷) · 유니버스 리비전 스크린(`universe=`, `window=1w·4w·12w·26w·52w`) · 리비전 이력 DB 52주(구간형 저장 뒤) · 종목 0개로 해석된 유니버스는 전 종목 표 대신 자료 없음(`no_data`)으로 답함 |
 | [trading_data](trading_data.md) | 거래·**규모** — 주가·시총·상장주식수 시계열, 시장·섹터 시총 집계, 단일시점 시세(OHLC·거래량), 시총 순위 목록(`scope="universe"`), **공식 지수**(`scope="index"` — 코스피 등의 최신 포인트·전일 대비·1주~1년 수익률), **국고채 1년 금리**(`scope="rate"`), **여러 종목 시세 순위표**(`scope="quote"` + `universe` — 등락률·거래대금·거래량 정렬, 52주 고가·저가·신고가). 업종 구성은 우선주를 뺀 보통주 기준 |
 | [display_value_up](display_value_up.md) | 조회한 밸류업 이행 현황을 채팅에 표시 |
@@ -129,7 +130,7 @@ link · 11. 알려진 issue·TODO · 12. 변경 이력. (도메인 개념·공�
 
 | 도메인 | tool 수 | 무엇이 다른가 |
 |--------|---------|---------|
-| data | 26 | **DART(일부 KIND·KRX·ECOS)를 직접 읽어** 값을 만든다. 회사 식별(`company`)도 여기 — list/corpCode 조회다. API 1~14회 병렬 |
+| data | 27 | **DART(일부 KIND·KRX·ECOS)를 직접 읽어** 값을 만든다. 회사 식별(`company`)도 여기 — list/corpCode 조회다. API 1~14회 병렬 |
 | action | 6 | **공시 수집·판독을 연결해 판단·요약**한다. `shareholder_commitment`(약속↔이행 대조) · `screener`(전체시장 조회 + 유형별 상세) · `governance_screen`(지정 기업 공시 원문 + 호출 LLM 평가 + 검토 순서) |
 | reference | 3 | **회사·DART 무관 · API 0회.** `evidence`(접수번호→뷰어 URL) · `law_lookup`(법령 원문) · `proxy_guideline`(OPM 의결권 정책 원문) |
 

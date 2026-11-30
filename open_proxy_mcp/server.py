@@ -112,6 +112,9 @@ def build_mcp() -> MCPServer:
         instructions=(
             "Korean-listed company disclosure (DART) analysis. Natural-language questions "
             "work — you don't need tool names. Answer in the user's language.\n\n"
+            "For Korean listed companies' IR materials, investor presentations, earnings release PDFs, and follow-up "
+            "questions about segment results in those slides, use ir_materials. For a follow-up carry forward the "
+            "same issuer and document, inspect the relevant page, and cite its page-specific URL.\n\n"
             "For questions about changes to a company charter, use "
             "shareholder_meeting_notice in its aoi_change view. For a meeting agenda call it with the company name. "
             "Display the returned interactive view directly, even when the user does not mention a widget or chart. "

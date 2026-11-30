@@ -138,3 +138,18 @@ def test_ir_text_first_scan_and_detached_cells():
         pages.savefig(figure)
     broken = render_page(pdf.getvalue(), 1, read_mode="auto")
     assert broken["image_reason"] == "detached_cells" and broken["image"]
+
+
+def test_read_only_ir_discovery_in_mcp():
+    headers = {"Host": "open-proxy-mcp.fly.dev", "Accept": "application/json, text/event-stream"}
+    with TestClient(build_app()) as app:
+        def rpc(method, params):
+            return app.post("/mcp?opendart=test", headers=headers, json={
+                "jsonrpc": "2.0", "id": 1, "method": method, "params": params}).json()["result"]
+
+        tools = rpc("tools/list", {})["tools"]
+        tool = next(t for t in tools if t["name"] == "ir_materials")
+        assert tool["annotations"]["readOnlyHint"] and "공식 IR" in tool["title"]
+        assert tool["inputSchema"]["required"] == ["company"]
+        result = rpc("tools/call", {"name": "ir_materials", "arguments": {"company": "삼성전자", "page": 2}})
+        assert "자료를 먼저 선택" in result["content"][0]["text"]

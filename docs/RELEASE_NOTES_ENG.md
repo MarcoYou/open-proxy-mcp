@@ -2,6 +2,10 @@
 
 Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
+## 2026-12-01
+
+A dedicated read-only tool finds official investor presentations by company and returns page links for follow-up questions about segment results. [ir_materials](../wiki/tools/ir_materials.md)
+
 ## 2026-11-29
 
 ### Compare voting recommendations across companies
