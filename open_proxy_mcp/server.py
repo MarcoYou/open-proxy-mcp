@@ -17,7 +17,8 @@ from open_proxy_mcp.prompts import register_all_prompts
 from open_proxy_mcp.extensions import load_extensions
 from open_proxy_mcp.resources import register_all_resources
 from open_proxy_mcp.tools import register_all_tools
-from open_proxy_mcp.tools._charts import CHART_URIS, chart_apps
+from open_proxy_mcp.tools._charts import CHART_URIS, VALUE_UP_URI, chart_apps
+from open_proxy_mcp.services.widget_views import DISPLAY_TOOLS, offer_view
 
 
 #: 사용자 DART 키는 쿼리스트링(`?opendart=`)으로 들어온다. uvicorn 액세스 로그는 요청 라인을
@@ -80,7 +81,10 @@ class TimedMCPServer(MCPServer):
     async def call_tool(self, name, arguments, context=None):
         t0, c0 = time.perf_counter(), time.process_time()
         try:
-            return await super().call_tool(name, arguments, context)
+            result = await super().call_tool(name, arguments, context)
+            if name not in DISPLAY_TOOLS:
+                offer_view(result)
+            return result
         finally:
             wall, cpu = time.perf_counter() - t0, time.process_time() - c0
             keys = ",".join(sorted((arguments or {}).keys()))
@@ -116,7 +120,7 @@ def build_mcp() -> MCPServer:
             "in portfolio finish using the same batch_id and continue_analysis=true for large lists. That call checkpoints the issuer and returns the next issuer’s evidence. Submit the next judgments in this turn until all issuers are accounted for. "
             "If the receipts are known, finish needs no prior records. Use compare for completed reports: if the user gives a comparison number, pass it as batch_id and open the full roster directly. "
             "Show the final native portfolio widget before answering. Never count a prepared meeting as a recommendation.\n\n"
-            "When someone asks to see a chart, use the matching tool with format=chart. "
+            "Use the source tool for ordinary lookups and request format=chart on it for charts. If the result includes display, call its tool with its view_id in this same answer to open the prepared view. When a result has no display, answer in chat. Never invent a view_id. "
             "Display the returned MCP App in the conversation. "
             "For ownership before and after a share transfer, request the transfer donut. "
             "Find the filing from the company and period yourself. If several different agreements fit, "
@@ -715,7 +719,7 @@ def _keyless_allowed(body: bytes) -> bool:
         return False                  # 응답 메시지 등 — 키 없이 보낼 일이 없다
     if method == "resources/read":
         params = d.get("params")
-        return isinstance(params, dict) and params.get("uri") in CHART_URIS
+        return isinstance(params, dict) and params.get("uri") in (*CHART_URIS, VALUE_UP_URI)
     return method in _KEYLESS_METHODS or method.startswith("notifications/")
 
 
@@ -820,11 +824,12 @@ class ApiKeyMiddleware:
                 else:
                     more = False
             tool, is_call = _extract_tool(body)
-            if tool == "proxy_advice_portfolio" and os.getenv("FLY_MACHINE_ID"):
+            if (tool == "proxy_advice_portfolio" or tool in DISPLAY_TOOLS) and os.getenv("FLY_MACHINE_ID"):
                 import json
                 from open_proxy_mcp.services.voting_batch import owner_machine
                 arguments = json.loads(body)["params"].get("arguments")
-                target = owner_machine(arguments.get("batch_id"), opendart) if isinstance(arguments, dict) else None
+                handle_field = "view_id" if tool in DISPLAY_TOOLS else "batch_id"
+                target = owner_machine(arguments.get(handle_field), opendart) if isinstance(arguments, dict) else None
                 if target and target != os.environ["FLY_MACHINE_ID"]:
                     from starlette.responses import Response
                     await Response(headers={"fly-replay": "instance=" + target})(scope, receive, send)

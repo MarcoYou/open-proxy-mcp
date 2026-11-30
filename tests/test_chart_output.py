@@ -229,3 +229,86 @@ def test_widget_price_table_keeps_each_trading_day_and_missing_benchmark():
     assert [row[0] for row in table["rows"]] == [day["dd"] for day in rows]
     assert table["rows"][1] == ("20260302", "1.00%", "자료 없음")
     assert "20260302" not in summary
+
+
+def test_only_display_requests_mount_financial_widget(monkeypatch):
+    from starlette.testclient import TestClient
+
+    from open_proxy_mcp.server import build_app
+    from open_proxy_mcp.services import price_multiple_data
+    from open_proxy_mcp.tools.dividend_data import dd
+
+    async def resolve(company):
+        return {"corp_name": company, "corp_code": "00126380", "stock_code": "005930"}, None
+
+    monkeypatch.setattr(price_multiple_data, "_resolve_listed", resolve)
+    monkeypatch.setattr(dd, "year_range", lambda market: (2025, 2025))
+    rows = [{"bsns_year": 2025, "row_status": "확정", "stock_kind": "보통", "dps_krw": 100}]
+    monkeypatch.setattr(dd, "firm_history", lambda *args: {"status": "ok", "annual": rows})
+    monkeypatch.setattr(dd, "payment_counts", lambda *args: {"rows": []})
+    with TestClient(build_app()) as app:
+        def rpc(method, params):
+            response = app.post("/mcp?opendart=test", headers={
+                "Host": "open-proxy-mcp.fly.dev", "Accept": "application/json, text/event-stream",
+            }, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+            response.raise_for_status()
+            return response.json()["result"]
+
+        catalog = {tool["name"]: tool for tool in rpc("tools/list", {})["tools"]}
+        for name in catalog.keys() - {"display_chart", "display_value_up"}:
+            meta = catalog[name].get("_meta", {})
+            assert "resourceUri" not in meta.get("ui", {})
+            assert "openai/outputTemplate" not in meta
+        meta = catalog["display_chart"]["_meta"]
+        uri = meta["ui"]["resourceUri"]
+        assert meta["openai/outputTemplate"] == uri
+        assert "조회 결과는 채팅 답변에서" not in rpc("resources/read", {"uri": uri})["contents"][0]["text"]
+
+        result = rpc("tools/call", {"name": "dividend_data", "arguments": {"company": "삼성전자", "format": "json"}})
+        assert json.loads(result["content"][0]["text"])["data"]["annual"] == rows
+        assert "opm/chart" not in result.get("_meta", {})
+        assert "display" not in result["structuredContent"]
+        result = rpc("tools/call", {"name": "dividend_data", "arguments": {
+            "company": "삼성전자", "format": "chart"}})
+        display = result["structuredContent"]["display"]
+        assert display["tool"] == "display_chart"
+        shown = rpc("tools/call", {"name": display["tool"], "arguments": {"view_id": display["view_id"]}})
+        assert not shown.get("isError"), shown
+        assert shown["_meta"] == result["_meta"]
+        assert "<svg" in shown["_meta"]["opm/chart"]["svg"]
+        assert shown["_meta"]["opm/chart"]["table"]
+        wrong = rpc("tools/call", {"name": "display_value_up", "arguments": {"view_id": display["view_id"]}})
+        assert wrong["isError"]
+        result = rpc("tools/call", {"name": "dividend_data", "arguments": {"scope": "market", "format": "chart"}})
+        assert "display" not in result.get("structuredContent", {})
+
+
+def test_view_requires_matching_key_and_valid_lifetime(monkeypatch):
+    from mcp.types import CallToolResult
+    from open_proxy_mcp.dart.client import _ctx_opendart_key
+    from open_proxy_mcp.services import widget_views
+    from open_proxy_mcp.services.voting_batch import owner_machine
+
+    monkeypatch.setenv("FLY_MACHINE_ID", "aaaabbbbcccc")
+    clock = [100.0]
+    monkeypatch.setattr(widget_views, "time", type("Clock", (), {"monotonic": lambda: clock[0]}))
+    token = _ctx_opendart_key.set("key-a")
+    try:
+        for meta in ({"opm/charter": {"meetings": []}}, {"opm/agenda": {"kind": "portfolio_unchanged"}},
+                     {"opm/value-up": {"data": {"events": []}}}):
+            empty = CallToolResult(content=[], meta=meta)
+            widget_views.offer_view(empty)
+            assert empty.structured_content is None
+        result = CallToolResult(content=[], meta={"opm/agenda": {"kind": "notice", "groups": [{"id": "1"}]}})
+        widget_views.offer_view(result)
+        handle = result.structured_content["display"]["view_id"]
+        assert owner_machine(handle, "key-a") == "aaaabbbbcccc"
+        assert owner_machine(handle, "key-b") is None
+        _ctx_opendart_key.set("key-b")
+        assert widget_views.open_view("display_chart", handle).is_error
+        _ctx_opendart_key.set("key-a")
+        assert widget_views.open_view("display_chart", handle).meta == result.meta
+        clock[0] += widget_views._TTL
+        assert widget_views.open_view("display_chart", handle).is_error
+    finally:
+        _ctx_opendart_key.reset(token)

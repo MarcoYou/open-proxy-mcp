@@ -26,23 +26,20 @@ _FINANCIAL_SCOPES = {
     "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v25.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v26.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 VALUE_UP_URI = "ui://openproxy/value-up-v1.html"
 
 
 def chart_tool_meta(name):
-    if name == "value_up":
-        return {"ui": {"resourceUri": VALUE_UP_URI, "visibility": ["model", "app"]},
-                "openai/outputTemplate": VALUE_UP_URI, "openai/widgetAccessible": True}
-    if name in _SCOPES or name in {"shareholder_meeting_notice", "proxy_advice_start", "proxy_advice_finish", "proxy_advice_portfolio"}:
-        meta = {"ui": {"resourceUri": CHART_URI}, "openai/outputTemplate": CHART_URI}
-        if name == "proxy_advice_portfolio":
-            meta["ui"]["visibility"] = ["model", "app"]
-            meta["openai/widgetAccessible"] = True
-        return meta
+    if name in {"display_chart", "display_value_up"}:
+        uri = VALUE_UP_URI if name == "display_value_up" else CHART_URI
+        return {"ui": {"resourceUri": uri}, "openai/outputTemplate": uri}
+    if name in {"value_up", "proxy_advice_portfolio"}:
+        # Already open apps use these for refresh and pagination.
+        return {"ui": {"visibility": ["model", "app"]}, "openai/widgetAccessible": True}
     return {}
 
 

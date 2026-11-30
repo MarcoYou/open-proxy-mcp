@@ -244,12 +244,16 @@ def test_app_prioritises_return_metrics_and_preserves_qualitative_sources(monkey
             reply.raise_for_status()
             return reply.json()["result"]
 
-        tool = next(t for t in rpc("tools/list", {})["tools"] if t["name"] == "value_up")
+        tool = next(t for t in rpc("tools/list", {})["tools"] if t["name"] == "display_value_up")
         resource = rpc("resources/read", {"uri": tool["_meta"]["ui"]["resourceUri"]})
         assert "정성적 약속과 이행 기록" in resource["contents"][0]["text"]
         reply = rpc("tools/call", {"name": "value_up", "arguments": {
             "company": "예시", "start_date": "20250101", "end_date": "20261231", "format": "app"}})
         assert not reply.get("isError")
+        display = reply["structuredContent"]["display"]
+        assert display["tool"] == "display_value_up"
+        shown = rpc("tools/call", {"name": display["tool"], "arguments": {"view_id": display["view_id"]}})
+        assert shown["_meta"] == reply["_meta"]
         data = reply["_meta"]["opm/value-up"]["data"]
         assert list(dict.fromkeys(m["category"] for m in data["metrics"])) == [
             "주주환원", "실적", "환원재원", "자본구조", "투자", "기타 정량지표"]

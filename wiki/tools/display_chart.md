@@ -1,0 +1,18 @@
+---
+type: tool
+title: display_chart
+domain: action
+scope: []
+data_source: [선택한 조회 도구]
+related_disclosures: []
+related_concepts: []
+related_decisions: []
+created: 2026-11-30
+updated: 2026-11-30
+---
+
+# display_chart
+
+“삼성전자 주당배당금 추이를 그려줘”라고 물으면 배당 도구가 차트를 준비한다. 반환된 `display.view_id`로 이 도구를 호출하면 채팅에 차트와 근거 표가 열린다. 주총 안건표·정관 신구대조·의결권 보고서도 같은 방식으로 열린다.
+
+일반 조회, 누락 안내, 입력 오류에 대한 답변은 채팅 본문으로 전달한다. 화면 번호는 같은 연결에서 잠시 유효하다.

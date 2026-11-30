@@ -42,6 +42,15 @@ class Batch:
 _batches: dict[str, Batch] = {}
 
 
+def new_handle(key):
+    handle = secrets.token_urlsafe(16)
+    machine = os.getenv("FLY_MACHINE_ID", "")
+    if re.fullmatch(r"[a-f0-9]{12,16}", machine):
+        handle = machine + "." + handle
+        handle += "." + hmac.digest(key.encode(), handle.encode(), "sha256").hex()[:16]
+    return handle
+
+
 def owner_machine(handle, key):
     if not isinstance(handle, str):
         return None
@@ -89,11 +98,7 @@ def access(handle, names, additions=(), title="", selection=(), *, prepared=Fals
                 raise ValueError("이 연결에 같은 이름의 비교 보고서가 있습니다. 기존 보고서를 열거나 다른 이름을 사용하세요.")
             if not names or len(_batches) >= _BATCHES:
                 raise ValueError("비교 목록을 저장할 수 없습니다. 회사 목록과 페이지별 완료 기록으로 계속할 수 있습니다.")
-            handle = secrets.token_urlsafe(16)
-            machine = os.getenv("FLY_MACHINE_ID", "")
-            if re.fullmatch(r"[a-f0-9]{12,16}", machine):
-                handle = machine + "." + handle
-                handle += "." + hmac.digest(key.encode(), handle.encode(), "sha256").hex()[:16]
+            handle = new_handle(key)
             batch = Batch(owner, tuple(names), now + _TTL, selection=resolved, title=title, policy=dict(policy or {}))
         else:
             batch = _batches.get(handle)

@@ -1146,9 +1146,11 @@ function renderAgenda(view) {
 }
 
 function render(result) {
+  const main = document.querySelector("main");
   const agenda = result?._meta?.["opm/agenda"];
   if (agenda?.kind === "portfolio_unchanged") return;
   if (agenda) {
+    main.hidden = false;
     el("status").hidden = el("chart").hidden = el("charter").hidden = true;
     el("agenda").hidden = false;
     if (renderedChart !== agenda) renderAgenda(agenda);
@@ -1157,6 +1159,7 @@ function render(result) {
   }
   const charter = result?._meta?.["opm/charter"];
   if (charter) {
+    main.hidden = false;
     el("status").hidden = el("chart").hidden = el("agenda").hidden = true;
     if (renderedChart !== charter) renderCharter(charter);
     renderedChart = charter;
@@ -1165,7 +1168,8 @@ function render(result) {
   const chart = result?._meta?.["opm/chart"];
   if (!chart) {
     if (renderedChart) return;
-    const text = result?.content?.filter(block => block.type === "text").map(block => block.text).join("\n")
+    const reason = result?._meta?.["opm/chartStatus"];
+    const text = reason || result?.content?.filter(block => block.type === "text").map(block => block.text).join("\n")
       || result?.structuredContent?.result;
     if (typeof text === "string") {
       groups = [];
@@ -1173,11 +1177,13 @@ function render(result) {
       el("status").hidden = false;
       // The host already has the full text for its conversational answer.
       const firstLine = text.split("\n", 1)[0];
-      el("status").textContent = /^(차트를 표시할 수 없어|계약 공시가 여러 건|조회 범위에서|전후 지분율을)/.test(firstLine)
-        ? firstLine : "조회 결과는 채팅 답변에서 확인할 수 있습니다.";
+      const showReason = reason || /^(차트를 표시할 수 없어|계약 공시가 여러 건|조회 범위에서|전후 지분율을)/.test(firstLine);
+      el("status").textContent = showReason ? firstLine : "";
+      main.hidden = !showReason;
     }
     return;
   }
+  main.hidden = false;
   if (renderedChart === chart.svg) return;
   renderedChart = chart.svg;
   groups = chart.groups;
@@ -1225,7 +1231,7 @@ function renderChatGPT(globals) {
   const metadata = globals?.toolResponseMetadata;
   if (!metadata) return;
   for (const candidate of [metadata, metadata.mcp_tool_result?._meta, metadata.call_tool_result?._meta]) {
-    if (candidate?.["opm/chart"] || candidate?.["opm/charter"] || candidate?.["opm/agenda"]) {
+    if (candidate?.["opm/chart"] || candidate?.["opm/chartStatus"] || candidate?.["opm/charter"] || candidate?.["opm/agenda"]) {
       render({_meta:candidate});
       return;
     }

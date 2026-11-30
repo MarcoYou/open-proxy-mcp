@@ -51,6 +51,8 @@ updated: 2026-10-24
 | [price_multiple_data](price_multiple_data.md) | 상대가치 **배수** — PER·PBR·배당수익률, 기업·시장·섹터 시계열, 시장·섹터 선행 PER·PBR (구 `valuation`) |
 | [forward_estimates_data](forward_estimates_data.md) | **컨센서스 포워드 추정치** — 내년·내후년 예상 매출·영업이익·EPS·PER/PBR/PSR·성장률 + 대조용 최근 실적. 애널리스트 추정 스냅샷(`fwd`), DART 아님. 커버리지 735/2,648종목(2026-10-17 스냅샷) · 유니버스 리비전 스크린(`universe=`, `window=1w·4w·12w·26w·52w`) · 리비전 이력 DB 52주(구간형 저장 뒤) · 종목 0개로 해석된 유니버스는 전 종목 표 대신 자료 없음(`no_data`)으로 답함 |
 | [trading_data](trading_data.md) | 거래·**규모** — 주가·시총·상장주식수 시계열, 시장·섹터 시총 집계, 단일시점 시세(OHLC·거래량), 시총 순위 목록(`scope="universe"`), **공식 지수**(`scope="index"` — 코스피 등의 최신 포인트·전일 대비·1주~1년 수익률), **국고채 1년 금리**(`scope="rate"`), **여러 종목 시세 순위표**(`scope="quote"` + `universe` — 등락률·거래대금·거래량 정렬, 52주 고가·저가·신고가). 업종 구성은 우선주를 뺀 보통주 기준 |
+| [display_value_up](display_value_up.md) | 조회한 밸류업 이행 현황을 채팅에 표시 |
+| [display_chart](display_chart.md) | 준비된 차트·정관·주총 안건·의결권 보고서를 채팅에 표시 |
 | [performance_analysis](performance_analysis.md) | **성과 분석** — 종목·업종·순위·바스켓·블렌드와 **공식 지수 자체**(`target="코스피"`·`"지수:코스피 200"` — 지수 수익률·변동성·최대낙폭·샤프·시작·끝 지수 포인트)의 수익률·변동성·낙폭·샤프, 벤치마크 대비 초과수익·베타·알파(벤치마크의 변동성·낙폭·샤프·지수 포인트도 함께, 이력이 짧으면 **겹친 기간**으로 표기), 종목·업종 **기여 분해**와 업종 **Brinson 분해**를 부를 때 계산(가격 또는 세전 총수익, DART·KRX·ECOS 0콜). 업종 대상·「코스피 전체」 같은 계산 벤치마크는 우선주를 뺀 보통주 기준 |
 | [corp_gov_report](corp_gov_report.md) | 기업지배구조보고서 — 15개 핵심지표 준수 여부 + 서식 표 11종(이사회 구성·출석률·겸직·안건별 찬반) |
 | [director_board](director_board.md) | 이사회/개별 이사 — 인당보수·보수한도 소진율·재직/사퇴 변동·개별보수·미등기·이사회 출석률·원문 각주 해소·보수 산정기준(pay_criteria, 정형API 하이브리드 검증) |
@@ -122,14 +124,13 @@ link · 11. 알려진 issue·TODO · 12. 변경 이력. (도메인 개념·공�
 
 ## 카테고리별 통계
 
-각 tool 페이지의 `domain:` 프론트매터가 근거다(합 32 = 이 브랜치의 런타임 tool 수, 260909
-`governance_screen` 파일럿 추가). **표를 손으로
+각 tool 페이지의 `domain:` 프론트매터가 근거다. **표를 손으로
 세지 말 것** — `scripts/check_tool_catalog.py` 가 이 합과 런타임을 대조한다.
 
 | 도메인 | tool 수 | 무엇이 다른가 |
 |--------|---------|---------|
 | data | 26 | **DART(일부 KIND·KRX·ECOS)를 직접 읽어** 값을 만든다. 회사 식별(`company`)도 여기 — list/corpCode 조회다. API 1~14회 병렬 |
-| action | 4 | **공시 수집·판독을 연결해 판단·요약**한다. `shareholder_commitment`(약속↔이행 대조) · `screener`(전체시장 조회 + 유형별 상세) · `governance_screen`(지정 기업 공시 원문 + 호출 LLM 평가 + 검토 순서) |
+| action | 6 | **공시 수집·판독을 연결해 판단·요약**한다. `shareholder_commitment`(약속↔이행 대조) · `screener`(전체시장 조회 + 유형별 상세) · `governance_screen`(지정 기업 공시 원문 + 호출 LLM 평가 + 검토 순서) |
 | reference | 3 | **회사·DART 무관 · API 0회.** `evidence`(접수번호→뷰어 URL) · `law_lookup`(법령 원문) · `proxy_guideline`(OPM 의결권 정책 원문) |
 
 > 260817 정리: 이 표가 합 21 로 굳어 런타임 26 과 5 만큼 어긋나 있었다. 분류명(Company/Meeting/
