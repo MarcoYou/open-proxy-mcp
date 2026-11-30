@@ -4049,6 +4049,17 @@ class DartClient:
                 accepted.append(row)
         return accepted
 
+    async def kind_value_up_roster_page(self, path, method, fields):
+        """Read one public KIND value-up list page using the shared web clock."""
+        await self._throttle_kind()
+        url = f"https://kind.krx.co.kr/valueup/{path}.do"
+        response = await self._http.post(url, timeout=30,
+            headers={"Referer": f"{url}?method={method}Main"},
+            data={**fields, "method": method + "Sub", "forward": method + "_sub"})
+        _check_web_response(response, "kind_value_up_roster")
+        response.raise_for_status()
+        return response.text
+
     async def kind_search_value_up(
         self,
         *,

@@ -2,8 +2,8 @@
 type: tool
 title: value_up
 domain: data
-scope: [summary, plan, commitments, timeline, tracker]
-data_source: [DART OpenAPI list.json (I) + document.xml (밸류업 본문 + 키워드 매칭), KIND HTML (기업가치 제고 계획 0184 fallback), treasury_share (cross-ref)]
+scope: [summary, plan, commitments, timeline, tracker, low_pbr_list, high_dividend_list]
+data_source: [DART OpenAPI list.json (I) + document.xml (밸류업 본문 + 키워드 매칭), KIND HTML (기업가치 제고 계획 0184 fallback 및 저PBR·고배당기업 공식 명단), treasury_share (cross-ref)]
 related_disclosures: [기업가치제고계획, 자기주식취득결정, 자기주식소각결정, 자기주식의무소각-2026신법]
 related_concepts: [주주환원, 배당성향]
 related_decisions: [DART-KIND-매핑-화이트리스트-2026-04]
@@ -16,6 +16,13 @@ updated: 2026-11-30
 
 ## 한 줄 요약
 기업가치제고계획(밸류업) 공시 + 핵심 commitment 문장. 주주환원 정책·미래 약속 탭. 자사주 소각 이행 교차참조 포함.
+
+## 거래소 공식 명단
+
+- “거래소가 공표한 저PBR 기업 알려줘.” → `scope="low_pbr_list"`. 회사별 공표일과 PBR 기준일, PBR, GICS 업종, 결산월을 함께 읽는다. `year`와 날짜 범위는 공표일 기준이다. [KIND 저PBR기업](https://kind.krx.co.kr/valueup/lowpbr.do?method=valueupLowpbrMain)
+- “분리과세 고배당기업 명단에 하이트진로 있어?” → `scope="high_dividend_list", company="000080"`. 최근 기업가치 제고 계획 공시의 ‘해당’ 표시와 근거 공시, 최근 종료 사업연도, 배당성향과 이익배당금 증가율을 읽는다. KIND의 사업연도와 고배당기업 해당 연도는 다를 수 있다. [KIND 고배당기업](https://kind.krx.co.kr/valueup/dividend.do?method=valueupHighDividendMain)
+
+회사명을 생략하면 전체 명단을 조회한다. `company`에는 KIND 표시 회사명 또는 종목코드를 입력한다. `market`으로 코스피·코스닥을 선택하고, `page`와 `page_size`로 나눠 받는다. JSON의 `matched_rows`는 조건에 맞는 원본 행 수이고 `next_page`는 다음 쪽 번호다.
 
 ## 사용법
 ```

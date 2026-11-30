@@ -293,14 +293,18 @@ def register_tools(mcp):
 
     @mcp.tool()
     async def value_up(
-        company: str,
+        company: str = "",
         scope: str = "summary",
         year: int = 0,
         start_date: str = "",
         end_date: str = "",
         format: str = "md",
+        market: str = "",
+        page: int = 1,
+        page_size: int = 50,
     ) -> str:
         """desc: 기업가치제고계획(밸류업) 공시 + commitment 문장. 주주환원 **정책·미래 약속**. 자사주 소각 이행 교차참조 포함.
+        list: KIND 공식 저PBR기업은 scope=low_pbr_list, 배당소득 분리과세 고배당기업 명단은 scope=high_dividend_list. company 생략 시 시장 전체. 회사명 또는 종목코드로 등재 여부를 조회한다. market=KOSPI/KOSDAQ, page는 1부터, page_size는 1~3000. 저PBR의 year/start_date/end_date는 공표일 기준, 고배당의 year는 최근 종료 사업연도.
         when: 밸류업 계획, ROE/PBR/배당성향 목표, 자사주 소각 계획 등 미래 약속. 실제 배당은 `dividend_disclosure`, 자사주 사실은 `treasury_share`.
         rule: DART I 밸류업 키워드 → 없으면 KIND 0184 fallback. 공시 카테고리: plan/progress/meta_amendment(고배당기업 재공시). 최신이 meta_amendment면 실계획 본문을 latest_plan으로 별도. summary/commitments에 24개월 자사주 이벤트 treasury_cross_ref 포함.
         scope: `summary` / `plan` 원문 발췌 / `commitments` 핵심 약속 + **수치 목표↔실적 대조표** + 이행 교차참조 / `timeline` 공시 이력 / `tracker` 밸류업 이행 추적 앱. 공시별 목표·실적, 예고·주기 변경, 보완 공정공시와 첨부 원문. 회사 공시 재원 산식·연간 컨센서스, 배당/자사주 집행·결의·잔여, 과거 배분 이력. 이행 추적 요청에는 tracker를 사용한다.
@@ -315,6 +319,12 @@ def register_tools(mcp):
           `highlights`(원문 문장)에 그대로 있으니 표만 보고 결론내지 마라.
         ref: dividend_disclosure, treasury_share, ownership_structure, financial_metrics, price_multiple_data, company, evidence
         """
+        if scope in {"low_pbr_list", "high_dividend_list"}:
+            from open_proxy_mcp.services.kind_value_up_rosters import roster, render_roster
+            result = await roster(scope, company, year, start_date, end_date, market, page, page_size)
+            return as_pretty_json(result) if format == "json" else render_roster(result)
+        if not company.strip():
+            return "회사별 밸류업 공시를 조회할 회사명이나 종목코드를 입력하세요."
         if scope == "summary" and format in {"app", "chart"}:
             scope = "tracker"
         payload = await build_value_up_payload(
