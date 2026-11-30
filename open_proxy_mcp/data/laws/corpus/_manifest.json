@@ -1,9 +1,9 @@
 {
   "source_repo": "github.com/legalize-kr/legalize-kr",
-  "source_commit_sha": "8df03e4bb52f4764903515d0bc5e42ff604c1729",
-  "source_committed_date": "2026-11-20T12:00:00+09:00",
+  "source_commit_sha": "86a0b08ca6d1b157540af598f0e156e95524ae61",
+  "source_committed_date": "2026-11-27T12:00:00+09:00",
   "source_promulgated_date": "2026-11-10",
-  "synced_at": "2026-11-23T15:12:24+00:00",
+  "synced_at": "2026-11-30T16:00:56+00:00",
   "n_articles": 3954,
   "files": [
     {
@@ -35,7 +35,7 @@
     {
       "law_key": "자본시장법",
       "rel_path": "자본시장과금융투자업에관한법률/법률.md",
-      "sha256": "3723df6cd766909ec8aaf0588dc7a8382001ac7c34bd5376bd7bdac291664762",
+      "sha256": "857c3c901ef1f4a2c8bbc9e1ec9efcbd898894a6a1e75bd3dd99a3502f2c3094",
       "frontmatter": {
         "제목": "자본시장과 금융투자업에 관한 법률",
         "법령ID": "010513",
@@ -48,7 +48,7 @@
     {
       "law_key": "자본시장법시행령",
       "rel_path": "자본시장과금융투자업에관한법률/시행령.md",
-      "sha256": "67dfe997755489b33ffc12ab4e5900eaab213ae90a96be5560cc47261a54738b",
+      "sha256": "1cca348ccee2e76c9fbdf59a29129ca14afc80adcac2d533a1242a57139d313d",
       "frontmatter": {
         "제목": "자본시장과 금융투자업에 관한 법률 시행령",
         "법령ID": "010817",
@@ -61,7 +61,7 @@
     {
       "law_key": "공정거래법",
       "rel_path": "독점규제및공정거래에관한법률/법률.md",
-      "sha256": "d8ff6f042dc3a5ca7fa7ec418cab35af54b5027d4c8a74a3e6d07b5d859414d1",
+      "sha256": "a546c1768a3caf4b820c8390c5abacf6b08877dd9e1f4ea2252307dbeddb5b97",
       "frontmatter": {
         "제목": "독점규제 및 공정거래에 관한 법률",
         "법령ID": "001591",
@@ -256,7 +256,7 @@
     {
       "law_key": "보험업법시행령",
       "rel_path": "보험업법/시행령.md",
-      "sha256": "d92e92cb565563a937568c5b05bf9ae8d75075f6092cab71b0ac0ba22fc4c12e",
+      "sha256": "6c05bdd6552cb92ef9ca372289a8270236ce52dbae1f9c56de1a207b8e7a9e20",
       "frontmatter": {
         "제목": "보험업법 시행령",
         "법령ID": "003654",
