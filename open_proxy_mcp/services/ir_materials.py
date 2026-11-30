@@ -12,7 +12,8 @@ import httpx
 from open_proxy_mcp.clock import today_kst
 from open_proxy_mcp.dart.as_of import get_as_of, publication_day
 from open_proxy_mcp.dart.client import _check_web_response, get_dart_client
-from .company import resolve_company_query
+from .company import company_ambiguous_warning, company_not_found_warning, resolve_company_query
+from .contracts import declare_weak_resolution
 from .kind_pdf_page import original_page
 from .value_up_attachments import kind_body
 
@@ -262,8 +263,11 @@ async def ir_query(company, year, quarter, start_date, end_date, source, doc_id,
     name = ARCHIVES[code][0] if code in ARCHIVES else ""
     if not re.fullmatch(r"[0-9][0-9A-Z]{5}", code):
         resolution = await resolve_company_query(company)
+        if resolution.status == "ambiguous":
+            return dict(result, status="ambiguous", message=company_ambiguous_warning(company, resolution.candidates))
         if not resolution.selected or not resolution.selected.get("stock_code"):
-            return dict(result, message="회사를 특정할 수 없습니다. 상장 종목코드로 조회하세요.")
+            return dict(result, status="not_found", message=company_not_found_warning(company, listed_only=True))
+        declare_weak_resolution(result)
         code, name = resolution.selected["stock_code"], resolution.selected["corp_name"]
     result.update(stock_code=code, event_from=start, event_to=end)
     client = get_dart_client()
