@@ -18,11 +18,11 @@ from .value_up_attachments import _kind_bytes, kind_attachments
 _slots = asyncio.Semaphore(2)
 
 
-async def _render(raw, page, *, include_cover=False):
+async def _render(raw, page, *, include_cover=False, read_mode="image"):
     # PDFium is not thread safe. Isolate each bounded page read from the serving process.
     async with _slots:
         proc = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "open_proxy_mcp.services._pdf_page_worker", str(page),
+            sys.executable, "-m", "open_proxy_mcp.services._pdf_page_worker", str(page), read_mode,
             *(["--cover"] if include_cover else []),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         try:
@@ -58,7 +58,7 @@ async def attachment_page(receipt, page, index):
     })
 
 
-async def original_page(client, item, page, viewer, notes, context, fetch=_kind_bytes, check_cover=None):
+async def original_page(client, item, page, viewer, notes, context, fetch=_kind_bytes, check_cover=None, read_mode="image"):
     """Read a file whose exact URL has already been bound to its publisher listing."""
     url = item["url"]
     try:
@@ -69,26 +69,43 @@ async def original_page(client, item, page, viewer, notes, context, fetch=_kind_
             if not raw.startswith(b"%PDF-"):
                 raise ValueError("PDF 원본을 확인하지 못했습니다.")
             client._doc_cache.put(cache_key, raw, ttl_sec=600)
-        rendered = await _render(raw, page, include_cover=check_cover is not None)
+        rendered = await _render(raw, page, include_cover=check_cover is not None, read_mode=read_mode)
     except (ValueError, asyncio.TimeoutError, httpx.HTTPError):
         return f"첨부 PDF 쪽을 판독하지 못했습니다. [PDF 원문]({url})"
     count = rendered["page_count"]
-    if "image" not in rendered:
+    if not 1 <= page <= count:
         return f"이 PDF는 총 {count}쪽입니다. 1~{count}쪽 중에서 선택하세요. [PDF 원문]({url})"
+    if read_mode == "index":
+        entries = rendered["pages"]
+        lines = [f"{item['title']} · [원본 PDF 열기]({url})"]
+        for entry in entries:
+            number = entry["page"]
+            lines.append(f"[{number}쪽]({url}#page={number}) · " + (entry["preview"] or "텍스트 미확인"))
+        last = entries[-1]["page"]
+        if last < count:
+            lines.append(f"다음 쪽 목록은 {last + 1}쪽부터입니다.")
+        return CallToolResult(content=[TextContent(type="text", text="\n".join([*lines, *notes]))],
+                              structured_content={"result": json.dumps({
+                                  **context, **rendered, "source": url, "warnings": notes,
+                                  "next_page": last + 1 if last < count else None}, ensure_ascii=False)})
     if check_cover:
         rendered["cover_period_check"], notice = check_cover(rendered["cover_text"])
         if notice:
             notes = [*notes, notice]
-    jpg = rendered.pop("image")
+    jpg = rendered.pop("image", None)
     link = url + f"#page={page}"
     result = {**rendered, **context, "page": page, "source": link, "warnings": notes, "next_page": page + 1 if page < count else None}
-    text = f"{item['title']} · {page}/{count}쪽 · [자료 출처]({viewer}) · [PDF 해당 쪽]({link})"
+    text = f"{item['title']} · {page}/{count}쪽 · [자료 출처]({viewer}) · [원본 {page}쪽 열기]({link})"
     if rendered["text"]:
         text += "\n\n" + rendered["text"]
     else:
         text += "\n\n텍스트층에서 본문을 추출할 수 없습니다. 첨부된 원본 쪽 이미지를 읽어 주세요."
+    if rendered.get("image_reason"):
+        text += "\n\n수치와 항목의 대응은 첨부된 원본 쪽 이미지에서 확인하세요."
     if notes:
         text += "\n" + "\n".join(notes)
-    return CallToolResult(content=[TextContent(type="text", text=text),
-                                   ImageContent(type="image", mime_type="image/jpeg", data=jpg)],
+    content = [TextContent(type="text", text=text)]
+    if jpg:
+        content.append(ImageContent(type="image", mime_type="image/jpeg", data=jpg))
+    return CallToolResult(content=content,
                           structured_content={"result": json.dumps(result, ensure_ascii=False)})

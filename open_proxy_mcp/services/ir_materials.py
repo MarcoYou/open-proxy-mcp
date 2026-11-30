@@ -249,8 +249,10 @@ async def notice_links(client, code, name, start, end):
              "publisher_links": result[:8]}]
 
 
-async def ir_query(company, year, quarter, start_date, end_date, source, doc_id, page):
+async def ir_query(company, year, quarter, start_date, end_date, source, doc_id, page, read_mode="auto"):
     result = {"status": "invalid", "company": company, "documents": [], "notices": [], "warnings": []}
+    if read_mode not in {"auto", "index", "table_image"}:
+        return dict(result, message="IR 판독 방식은 auto, index, table_image 중 하나입니다.")
     if get_as_of():
         return dict(result, status="unavailable", message="현재 자료실은 과거 판단 기준시각의 게시 상태를 확인할 수 없습니다.")
     if not company.strip() or source not in {"auto", "kind", "official"} or page < 1:
@@ -313,18 +315,24 @@ async def ir_query(company, year, quarter, start_date, end_date, source, doc_id,
     if not item:
         return dict(result, status="unavailable", message="같은 회사와 조회 조건에서 자료번호를 확인할 수 없습니다.")
     kwargs = {"fetch": official_bytes} if item["source"] == "official" else {}
+    fiscal_year = year or item["fiscal_year"]
+    fiscal_quarter = quarter or item["quarter"]
     return await original_page(client, item, page, item["listed_at"], result["warnings"],
                                {"document": item, "stock_code": code},
-                               check_cover=lambda text: cover_period_check(text, year, quarter), **kwargs)
+                               read_mode=read_mode, check_cover=lambda text: cover_period_check(text, fiscal_year, fiscal_quarter), **kwargs)
 
 
-def render_list(result):
-    lines = [result["message"], *result["warnings"]]
-    for row in result["documents"]:
+def render_list(result, *, latest_only=False):
+    lines = []
+    rows = result["documents"]
+    for row in (rows[:1] if latest_only else rows):
         publisher = "거래소" if row["source"] == "kind" else "회사 공식 IR"
         fiscal = f"{row['fiscal_year']}년 {row['quarter']}분기" if row["quarter"] else "분기 미확인"
         event = f" · 행사 {row['event_date']}" if row["event_date"] else ""
-        lines.append(f"- [{row['title']}]({row['url']}) · {publisher}{event} · {fiscal} · 자료번호 {row['document_id']}")
+        lines.append(f"- [원본 PDF 열기]({row['url']}) · {row['title']} · {publisher}{event} · {fiscal} · 자료번호 {row['document_id']}")
+    if not rows or not latest_only:
+        lines.append(result["message"])
+    lines.extend(result["warnings"])
     for row in result["notices"]:
         lines.append(f"- 게시처 참고(요청 자료와의 일치 미확인) · [{row['title']}]({row['filing']}) · " + " · ".join(row["publisher_links"]))
     return "\n".join(lines)

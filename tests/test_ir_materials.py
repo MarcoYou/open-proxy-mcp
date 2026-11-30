@@ -67,13 +67,21 @@ def test_official_document_is_bound_to_issuer_and_compares_cover_on_interior_pag
         listing = json.loads(call()["content"][0]["text"])
         row, = listing["documents"]
         assert row["event_date"] == "2025-10-29" and row["url"] == url
+        assert call(format="md")["content"][0]["text"].startswith(f"- [원본 PDF 열기]({url})")
+        assert fetched == [archive]
+        index = call(document_id=row["document_id"], ir_read="index")
+        assert [part["type"] for part in index["content"]] == ["text"]
+        assert "Sales 250" in index["content"][0]["text"]
         assert json.loads(call(document_id="wrong")["content"][0]["text"])["status"] == "unavailable"
         result = call(document_id=row["document_id"], page=2)
         detail = json.loads(result["structuredContent"]["result"])
         assert detail["cover_period_check"] == "mismatch" and "Q2 2025" in detail["cover_text"]
         assert "인용하지 마세요" in result["content"][0]["text"]
         assert detail["source"] == url + "#page=2" and "Sales 250" in detail["text"]
-        assert result["content"][1]["type"] == "image" and fetched == [archive, url]
+        assert [part["type"] for part in result["content"]] == ["text"]
+        assert f"[원본 2쪽 열기]({url}#page=2)" in result["content"][0]["text"]
+        retry = call(document_id=row["document_id"], page=2, ir_read="table_image")
+        assert retry["content"][1]["type"] == "image" and fetched == [archive, url]
         assert json.loads(call(quarter=5)["content"][0]["text"])["status"] == "invalid"
     import asyncio
     asyncio.run(client._http.aclose())
@@ -110,3 +118,22 @@ def test_kind_event_identity_and_unspecified_quarter(wrong):
                 assert total == len(rows) == 1 and rows[0]["quarter"] is None
                 assert rows[0]["event_date"] == "2025-05-13"
     asyncio.run(run())
+
+
+def test_ir_text_first_scan_and_detached_cells():
+    from PIL import Image
+    from open_proxy_mcp.services._pdf_page_worker import render_page
+
+    pdf = io.BytesIO()
+    Image.new("RGB", (100, 50), "white").save(pdf, format="PDF")
+    scan = render_page(pdf.getvalue(), 1, read_mode="auto")
+    assert scan["image_reason"] == "unreadable_text" and scan["image"]
+
+    pdf = io.BytesIO()
+    with PdfPages(pdf) as pages:
+        figure = Figure(figsize=(4, 3))
+        for i, line in enumerate(("Operating profit", "25", "70", "99", "110")):
+            figure.text(.1, .85 - i * .15, line)
+        pages.savefig(figure)
+    broken = render_page(pdf.getvalue(), 1, read_mode="auto")
+    assert broken["image_reason"] == "detached_cells" and broken["image"]
