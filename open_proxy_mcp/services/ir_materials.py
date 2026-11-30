@@ -252,7 +252,7 @@ async def notice_links(client, code, name, start, end):
 async def ir_query(company, year, quarter, start_date, end_date, source, doc_id, page, read_mode="auto"):
     result = {"status": "invalid", "company": company, "documents": [], "notices": [], "warnings": []}
     if read_mode not in {"auto", "index", "table_image"}:
-        return dict(result, message="IR 판독 방식은 auto, index, table_image 중 하나입니다.")
+        return dict(result, message="IR 판독 방식으로 자동 판독, 쪽 목록, 표 이미지 재확인 중 하나를 선택하세요.")
     if get_as_of():
         return dict(result, status="unavailable", message="현재 자료실은 과거 판단 기준시각의 게시 상태를 확인할 수 없습니다.")
     if not company.strip() or source not in {"auto", "kind", "official"} or page < 1:
