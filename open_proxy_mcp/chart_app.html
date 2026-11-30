@@ -80,6 +80,9 @@ td.numeric { text-align: end; white-space: nowrap; }
 .agenda-branch { border-top: 1px solid var(--rule); }
 .agenda-branch summary,.agenda-leaf-title { padding: 6px 2px; font-weight: 600; }
 .agenda-branch summary { cursor: pointer; }
+.proposal-title { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; vertical-align: top; }
+summary > .proposal-title { max-width: calc(100% - 1.4em); }
+.proposal-title > .issuer-chip { flex: none; }
 .agenda-branch summary::marker { color: var(--muted); font-size: .85em; }
 .agenda-branch .decision { float: inline-end; margin-inline-start: 9px; }
 .agenda-branch summary:after,.agenda-leaf-title:after { content: ""; display: block; clear: both; }
@@ -466,8 +469,17 @@ function agendaBranch(item) {
   const number = item.number || (item.id ? (/^제|호(?:의안)?$/.test(item.id) ? item.id : "제" + item.id + "호") : "");
   const label = [number, title].filter(Boolean).join(" · ") || "안건";
   const heading = expandable ? textNode("summary", label) : textNode("div", label, "agenda-leaf-title");
-  const proposer = item.proposer || item.source;
-  if (typeof proposer === "string" && proposer.trim()) {
+  const proposer = String(item.proposer || item.source || "").trim();
+  const isProposalLabel = value => /^(?:주주(?:제안)?|shareholder|shareholder_proposal)$/i.test(value.replace(/\s/g, ""));
+  const source = String(item.source || proposer).trim();
+  if (item.proposer_type === "shareholder_proposal" || isProposalLabel(source) || /^주주\s*제안\s*\(/.test(source)) {
+    const titleGroup = textNode("span", "", "proposal-title");
+    const chip = textNode("span", "주주제안", "issuer-chip");
+    chip.dataset.state = "yes";
+    titleGroup.append(textNode("span", label), chip);
+    heading.replaceChildren(titleGroup);
+    if (proposer && !isProposalLabel(proposer)) heading.append(" ", textNode("small", proposer, "muted"));
+  } else if (proposer) {
     heading.append(" ", textNode("small", "제안자 · " + proposer, "muted"));
   }
   if (decisionLabel) {

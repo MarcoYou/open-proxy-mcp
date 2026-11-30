@@ -36,7 +36,9 @@ def advice_view(name, text, arguments):
         draft = row if start else supplied.get(bid, {})
         listed.append({"id": bid, "title": draft.get("title") or row.get("title") or "",
                        "decision": row.get("final_decision", ""), "reason": draft.get("reason", ""),
-                       "proposer": draft.get("proposer", ""), "problems": row.get("problems", []),
+                       "proposer": draft.get("proposer") or row.get("proposer", ""),
+                       "proposer_type": row.get("proposer_type") or draft.get("proposer_type"),
+                       "source": row.get("source") or draft.get("source"), "problems": row.get("problems", []),
                        "unchecked": bool(row.get("decision_unchecked"))})
     sections = report_sections(payload.get("report_html"))
     publication = source_report(payload.get("report_html"))
@@ -174,6 +176,7 @@ def result_view(text, payload):
     for item in results.get("items", []):
         rows.append({"id": item.get("number") or "", "title": item.get("agenda") or "",
                      "decision": item.get("passed") or "", "reason": item.get("passed_raw") or "",
+                     "source": item.get("source"), "proposer_type": item.get("proposer_type"),
                      "remark": item.get("remark") or "", "voted_rate": item.get("approval_rate_voted")})
     company = data.get("canonical_name") or payload.get("subject")
     meetings = [{**meeting, "company": company} for meeting in data.get("charter_meetings", [])]
