@@ -325,11 +325,12 @@ async def ir_query(company, year, quarter, start_date, end_date, source, doc_id,
 def render_list(result, *, latest_only=False):
     lines = []
     rows = result["documents"]
+    prefix = "##" if latest_only else "-"
     for row in (rows[:1] if latest_only else rows):
         publisher = "거래소" if row["source"] == "kind" else "회사 공식 IR"
         fiscal = f"{row['fiscal_year']}년 {row['quarter']}분기" if row["quarter"] else "분기 미확인"
         event = f" · 행사 {row['event_date']}" if row["event_date"] else ""
-        lines.append(f"- [원본 PDF 열기]({row['url']}) · {row['title']} · {publisher}{event} · {fiscal} · 자료번호 {row['document_id']}")
+        lines.append(f"{prefix} [원본 PDF 열기]({row['url']}) · {row['title']} · {publisher}{event} · {fiscal} · 자료번호 {row['document_id']}")
     if not rows or not latest_only:
         lines.append(result["message"])
     lines.extend(result["warnings"])

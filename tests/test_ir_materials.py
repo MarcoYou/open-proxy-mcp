@@ -68,6 +68,7 @@ def test_official_document_is_bound_to_issuer_and_compares_cover_on_interior_pag
         row, = listing["documents"]
         assert row["event_date"] == "2025-10-29" and row["url"] == url
         assert call(format="md")["content"][0]["text"].startswith(f"- [원본 PDF 열기]({url})")
+        assert call(year=0, quarter=0, format="md")["content"][0]["text"].startswith("## [원본 PDF 열기]")
         assert fetched == [archive]
         index = call(document_id=row["document_id"], ir_read="index")
         assert [part["type"] for part in index["content"]] == ["text"]

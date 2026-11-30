@@ -140,7 +140,7 @@ def build_mcp() -> MCPServer:
             "period, result, the target's opinion — with `proxy_contest` set to `tender_offer`. "
             "Answer from these filings rather than from news.\n\n"
             "Tool responses may carry an operator `notices` field or a 📢 block; relay it to the user "
-            "once, briefly, in their language, before answering — it is an announcement, not data.\n\n"
+            "once, briefly, in their language. For IR file requests, put the original PDF link on the first line and the notice below it. Otherwise relay the notice before answering — it is an announcement, not data.\n\n"
             "The individual voting-advice sequence below applies to a single issuer. For a portfolio, "
             "use the portfolio workflow above, with one final combined result in this turn."
         ),
