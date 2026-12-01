@@ -1,11 +1,11 @@
 {
   "meta": {
-    "requestedDate": "20261030",
-    "asOf": "2026-10-30",
+    "requestedDate": "20261127",
+    "asOf": "2026-11-27",
     "sectorCount": 10,
     "industryCount": 28,
-    "tickerCount": 2455,
-    "refreshedAt": "2026-11-01T09:28:31+00:00",
+    "tickerCount": 2451,
+    "refreshedAt": "2026-12-01T19:40:38+00:00",
     "source": "external"
   },
   "data": {
@@ -771,11 +771,11 @@
       "industryCode": "G3520",
       "industry": "제약과생물공학"
     },
-    "002690": {
-      "sectorCode": "G15",
-      "sector": "소재",
-      "industryCode": "G1510",
-      "industry": "소재"
+    "002680": {
+      "sectorCode": "G30",
+      "sector": "필수소비재",
+      "industryCode": "G3020",
+      "industry": "식품,음료,담배"
     },
     "002700": {
       "sectorCode": "G25",
@@ -1076,12 +1076,6 @@
       "sector": "소재",
       "industryCode": "G1510",
       "industry": "소재"
-    },
-    "003680": {
-      "sectorCode": "G30",
-      "sector": "필수소비재",
-      "industryCode": "G3020",
-      "industry": "식품,음료,담배"
     },
     "003690": {
       "sectorCode": "G40",
@@ -1448,6 +1442,12 @@
       "sector": "필수소비재",
       "industryCode": "G3020",
       "industry": "식품,음료,담배"
+    },
+    "005320": {
+      "sectorCode": "G25",
+      "sector": "경기관련소비재",
+      "industryCode": "G2520",
+      "industry": "내구소비재와의류"
     },
     "005380": {
       "sectorCode": "G25",
@@ -2673,6 +2673,12 @@
       "industryCode": "G3520",
       "industry": "제약과생물공학"
     },
+    "0127E0": {
+      "sectorCode": "G40",
+      "sector": "금융",
+      "industryCode": "G4030",
+      "industry": "다각화된금융"
+    },
     "012800": {
       "sectorCode": "G15",
       "sector": "소재",
@@ -2883,6 +2889,12 @@
       "industryCode": "G2010",
       "industry": "자본재"
     },
+    "0147B0": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4510",
+      "industry": "소프트웨어와서비스"
+    },
     "014820": {
       "sectorCode": "G15",
       "sector": "소재",
@@ -2936,6 +2948,12 @@
       "sector": "유틸리티",
       "industryCode": "G5510",
       "industry": "유틸리티"
+    },
+    "0153R0": {
+      "sectorCode": "G35",
+      "sector": "건강관리",
+      "industryCode": "G3510",
+      "industry": "건강관리장비와서비스"
     },
     "015590": {
       "sectorCode": "G20",
@@ -3014,6 +3032,12 @@
       "sector": "산업재",
       "industryCode": "G2010",
       "industry": "자본재"
+    },
+    "0162D0": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4530",
+      "industry": "반도체와반도체장비"
     },
     "016360": {
       "sectorCode": "G40",
@@ -3315,12 +3339,6 @@
       "industryCode": "G2510",
       "industry": "자동차와부품"
     },
-    "019550": {
-      "sectorCode": "G40",
-      "sector": "금융",
-      "industryCode": "G4030",
-      "industry": "다각화된금융"
-    },
     "019570": {
       "sectorCode": "G40",
       "sector": "금융",
@@ -3488,6 +3506,12 @@
       "sector": "IT",
       "industryCode": "G4510",
       "industry": "소프트웨어와서비스"
+    },
+    "0222E0": {
+      "sectorCode": "G40",
+      "sector": "금융",
+      "industryCode": "G4030",
+      "industry": "다각화된금융"
     },
     "023000": {
       "sectorCode": "G25",
@@ -3734,12 +3758,6 @@
       "sector": "경기관련소비재",
       "industryCode": "G2520",
       "industry": "내구소비재와의류"
-    },
-    "025750": {
-      "sectorCode": "G20",
-      "sector": "산업재",
-      "industryCode": "G2010",
-      "industry": "자본재"
     },
     "025770": {
       "sectorCode": "G45",
@@ -4185,12 +4203,6 @@
       "industryCode": "G4520",
       "industry": "기술하드웨어와장비"
     },
-    "033250": {
-      "sectorCode": "G25",
-      "sector": "경기관련소비재",
-      "industryCode": "G2510",
-      "industry": "자동차와부품"
-    },
     "033270": {
       "sectorCode": "G35",
       "sector": "건강관리",
@@ -4611,6 +4623,12 @@
       "industryCode": "G1510",
       "industry": "소재"
     },
+    "037400": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4540",
+      "industry": "디스플레이"
+    },
     "037440": {
       "sectorCode": "G20",
       "sector": "산업재",
@@ -4694,12 +4712,6 @@
       "sector": "산업재",
       "industryCode": "G2010",
       "industry": "자본재"
-    },
-    "038530": {
-      "sectorCode": "G45",
-      "sector": "IT",
-      "industryCode": "G4510",
-      "industry": "소프트웨어와서비스"
     },
     "038540": {
       "sectorCode": "G40",
@@ -5319,23 +5331,11 @@
       "industryCode": "G3520",
       "industry": "제약과생물공학"
     },
-    "048550": {
-      "sectorCode": "G50",
-      "sector": "커뮤니케이션서비스",
-      "industryCode": "G5020",
-      "industry": "미디어와엔터테인먼트"
-    },
     "048770": {
       "sectorCode": "G20",
       "sector": "산업재",
       "industryCode": "G2010",
       "industry": "자본재"
-    },
-    "048830": {
-      "sectorCode": "G15",
-      "sector": "소재",
-      "industryCode": "G1510",
-      "industry": "소재"
     },
     "048870": {
       "sectorCode": "G35",
@@ -5895,12 +5895,6 @@
       "industryCode": "G4540",
       "industry": "디스플레이"
     },
-    "056730": {
-      "sectorCode": "G20",
-      "sector": "산업재",
-      "industryCode": "G2010",
-      "industry": "자본재"
-    },
     "057030": {
       "sectorCode": "G25",
       "sector": "경기관련소비재",
@@ -6086,12 +6080,6 @@
       "sector": "IT",
       "industryCode": "G4510",
       "industry": "소프트웨어와서비스"
-    },
-    "060900": {
-      "sectorCode": "G10",
-      "sector": "에너지",
-      "industryCode": "G1010",
-      "industry": "에너지"
     },
     "060980": {
       "sectorCode": "G25",
@@ -6284,12 +6272,6 @@
       "sector": "IT",
       "industryCode": "G4510",
       "industry": "소프트웨어와서비스"
-    },
-    "065420": {
-      "sectorCode": "G10",
-      "sector": "에너지",
-      "industryCode": "G1010",
-      "industry": "에너지"
     },
     "065440": {
       "sectorCode": "G45",
@@ -6639,17 +6621,17 @@
       "industryCode": "G1510",
       "industry": "소재"
     },
+    "069920": {
+      "sectorCode": "G20",
+      "sector": "산업재",
+      "industryCode": "G2010",
+      "industry": "자본재"
+    },
     "069960": {
       "sectorCode": "G25",
       "sector": "경기관련소비재",
       "industryCode": "G2550",
       "industry": "소매(유통)"
-    },
-    "070300": {
-      "sectorCode": "G45",
-      "sector": "IT",
-      "industryCode": "G4520",
-      "industry": "기술하드웨어와장비"
     },
     "070590": {
       "sectorCode": "G45",
@@ -6710,12 +6692,6 @@
       "sector": "경기관련소비재",
       "industryCode": "G2510",
       "industry": "자동차와부품"
-    },
-    "071950": {
-      "sectorCode": "G20",
-      "sector": "산업재",
-      "industryCode": "G2010",
-      "industry": "자본재"
     },
     "071970": {
       "sectorCode": "G20",
@@ -7557,12 +7533,6 @@
       "industryCode": "G4520",
       "industry": "기술하드웨어와장비"
     },
-    "090080": {
-      "sectorCode": "G25",
-      "sector": "경기관련소비재",
-      "industryCode": "G2510",
-      "industry": "자동차와부품"
-    },
     "090150": {
       "sectorCode": "G25",
       "sector": "경기관련소비재",
@@ -7965,12 +7935,6 @@
       "industryCode": "G1010",
       "industry": "에너지"
     },
-    "096870": {
-      "sectorCode": "G45",
-      "sector": "IT",
-      "industryCode": "G4540",
-      "industry": "디스플레이"
-    },
     "097230": {
       "sectorCode": "G20",
       "sector": "산업재",
@@ -7982,12 +7946,6 @@
       "sector": "IT",
       "industryCode": "G4520",
       "industry": "기술하드웨어와장비"
-    },
-    "097780": {
-      "sectorCode": "G25",
-      "sector": "경기관련소비재",
-      "industryCode": "G2510",
-      "industry": "자동차와부품"
     },
     "097800": {
       "sectorCode": "G45",
@@ -8036,6 +7994,12 @@
       "sector": "건강관리",
       "industryCode": "G3510",
       "industry": "건강관리장비와서비스"
+    },
+    "099220": {
+      "sectorCode": "G10",
+      "sector": "에너지",
+      "industryCode": "G1010",
+      "industry": "에너지"
     },
     "099320": {
       "sectorCode": "G20",
@@ -8660,12 +8624,6 @@
       "sector": "산업재",
       "industryCode": "G2010",
       "industry": "자본재"
-    },
-    "118000": {
-      "sectorCode": "G35",
-      "sector": "건강관리",
-      "industryCode": "G3520",
-      "industry": "제약과생물공학"
     },
     "118990": {
       "sectorCode": "G25",
@@ -9879,6 +9837,12 @@
       "industryCode": "G4020",
       "industry": "증권"
     },
+    "191410": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4540",
+      "industry": "디스플레이"
+    },
     "191420": {
       "sectorCode": "G35",
       "sector": "건강관리",
@@ -9987,12 +9951,6 @@
       "industryCode": "G4520",
       "industry": "기술하드웨어와장비"
     },
-    "196700": {
-      "sectorCode": "G15",
-      "sector": "소재",
-      "industryCode": "G1510",
-      "industry": "소재"
-    },
     "197140": {
       "sectorCode": "G45",
       "sector": "IT",
@@ -10100,12 +10058,6 @@
       "sector": "커뮤니케이션서비스",
       "industryCode": "G5020",
       "industry": "미디어와엔터테인먼트"
-    },
-    "203400": {
-      "sectorCode": "G35",
-      "sector": "건강관리",
-      "industryCode": "G3520",
-      "industry": "제약과생물공학"
     },
     "203450": {
       "sectorCode": "G45",
@@ -10581,12 +10533,6 @@
       "industryCode": "G3010",
       "industry": "식품과기본식료품소매"
     },
-    "224060": {
-      "sectorCode": "G45",
-      "sector": "IT",
-      "industryCode": "G4535",
-      "industry": "전자와 전기제품"
-    },
     "224110": {
       "sectorCode": "G45",
       "sector": "IT",
@@ -10690,12 +10636,6 @@
       "industry": "건강관리장비와서비스"
     },
     "228850": {
-      "sectorCode": "G35",
-      "sector": "건강관리",
-      "industryCode": "G3510",
-      "industry": "건강관리장비와서비스"
-    },
-    "229000": {
       "sectorCode": "G35",
       "sector": "건강관리",
       "industryCode": "G3510",
@@ -10952,6 +10892,12 @@
       "sector": "IT",
       "industryCode": "G4535",
       "industry": "전자와 전기제품"
+    },
+    "247660": {
+      "sectorCode": "G15",
+      "sector": "소재",
+      "industryCode": "G1510",
+      "industry": "소재"
     },
     "248070": {
       "sectorCode": "G45",
@@ -11349,12 +11295,6 @@
       "industryCode": "G1510",
       "industry": "소재"
     },
-    "270520": {
-      "sectorCode": "G10",
-      "sector": "에너지",
-      "industryCode": "G1010",
-      "industry": "에너지"
-    },
     "270660": {
       "sectorCode": "G25",
       "sector": "경기관련소비재",
@@ -11366,6 +11306,12 @@
       "sector": "건강관리",
       "industryCode": "G3510",
       "industry": "건강관리장비와서비스"
+    },
+    "271160": {
+      "sectorCode": "G20",
+      "sector": "산업재",
+      "industryCode": "G2010",
+      "industry": "자본재"
     },
     "271560": {
       "sectorCode": "G30",
@@ -11570,12 +11516,6 @@
       "sector": "IT",
       "industryCode": "G4520",
       "industry": "기술하드웨어와장비"
-    },
-    "285800": {
-      "sectorCode": "G15",
-      "sector": "소재",
-      "industryCode": "G1510",
-      "industry": "소재"
     },
     "286750": {
       "sectorCode": "G15",
@@ -11926,12 +11866,6 @@
       "industry": "제약과생물공학"
     },
     "304840": {
-      "sectorCode": "G35",
-      "sector": "건강관리",
-      "industryCode": "G3510",
-      "industry": "건강관리장비와서비스"
-    },
-    "305090": {
       "sectorCode": "G35",
       "sector": "건강관리",
       "industryCode": "G3510",
@@ -12513,6 +12447,12 @@
       "industryCode": "G2520",
       "industry": "내구소비재와의류"
     },
+    "345290": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4530",
+      "industry": "반도체와반도체장비"
+    },
     "347000": {
       "sectorCode": "G45",
       "sector": "IT",
@@ -12657,12 +12597,6 @@
       "industryCode": "G1510",
       "industry": "소재"
     },
-    "353190": {
-      "sectorCode": "G35",
-      "sector": "건강관리",
-      "industryCode": "G3510",
-      "industry": "건강관리장비와서비스"
-    },
     "353200": {
       "sectorCode": "G45",
       "sector": "IT",
@@ -12782,6 +12716,12 @@
       "sector": "건강관리",
       "industryCode": "G3520",
       "industry": "제약과생물공학"
+    },
+    "359410": {
+      "sectorCode": "G20",
+      "sector": "산업재",
+      "industryCode": "G2010",
+      "industry": "자본재"
     },
     "360070": {
       "sectorCode": "G45",
@@ -13263,6 +13203,12 @@
       "industryCode": "G3510",
       "industry": "건강관리장비와서비스"
     },
+    "389680": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4510",
+      "industry": "소프트웨어와서비스"
+    },
     "391710": {
       "sectorCode": "G45",
       "sector": "IT",
@@ -13527,12 +13473,6 @@
       "industryCode": "G4535",
       "industry": "전자와 전기제품"
     },
-    "417310": {
-      "sectorCode": "G40",
-      "sector": "금융",
-      "industryCode": "G4050",
-      "industry": "부동산"
-    },
     "417500": {
       "sectorCode": "G45",
       "sector": "IT",
@@ -13616,6 +13556,12 @@
       "sector": "경기관련소비재",
       "industryCode": "G2520",
       "industry": "내구소비재와의류"
+    },
+    "420610": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4510",
+      "industry": "소프트웨어와서비스"
     },
     "420770": {
       "sectorCode": "G45",
@@ -13742,6 +13688,12 @@
       "sector": "산업재",
       "industryCode": "G2010",
       "industry": "자본재"
+    },
+    "439270": {
+      "sectorCode": "G25",
+      "sector": "경기관련소비재",
+      "industryCode": "G2530",
+      "industry": "호텔,레스토랑,레저등"
     },
     "439580": {
       "sectorCode": "G35",
@@ -14277,6 +14229,12 @@
       "industryCode": "G4535",
       "industry": "전자와 전기제품"
     },
+    "471800": {
+      "sectorCode": "G20",
+      "sector": "산업재",
+      "industryCode": "G2010",
+      "industry": "자본재"
+    },
     "471820": {
       "sectorCode": "G35",
       "sector": "건강관리",
@@ -14410,12 +14368,6 @@
       "industry": "제약과생물공학"
     },
     "477340": {
-      "sectorCode": "G40",
-      "sector": "금융",
-      "industryCode": "G4030",
-      "industry": "다각화된금융"
-    },
-    "477380": {
       "sectorCode": "G40",
       "sector": "금융",
       "industryCode": "G4030",
@@ -14697,6 +14649,12 @@
       "industryCode": "G4030",
       "industry": "다각화된금융"
     },
+    "493260": {
+      "sectorCode": "G20",
+      "sector": "산업재",
+      "industryCode": "G2010",
+      "industry": "자본재"
+    },
     "493280": {
       "sectorCode": "G35",
       "sector": "건강관리",
@@ -14708,6 +14666,12 @@
       "sector": "IT",
       "industryCode": "G4520",
       "industry": "기술하드웨어와장비"
+    },
+    "493410": {
+      "sectorCode": "G35",
+      "sector": "건강관리",
+      "industryCode": "G3520",
+      "industry": "제약과생물공학"
     },
     "493790": {
       "sectorCode": "G40",
@@ -14721,11 +14685,23 @@
       "industryCode": "G3520",
       "industry": "제약과생물공학"
     },
+    "495910": {
+      "sectorCode": "G45",
+      "sector": "IT",
+      "industryCode": "G4540",
+      "industry": "디스플레이"
+    },
     "496070": {
       "sectorCode": "G40",
       "sector": "금융",
       "industryCode": "G4030",
       "industry": "다각화된금융"
+    },
+    "498150": {
+      "sectorCode": "G35",
+      "sector": "건강관리",
+      "industryCode": "G3520",
+      "industry": "제약과생물공학"
     },
     "498390": {
       "sectorCode": "G40",
