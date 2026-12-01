@@ -31,6 +31,7 @@ from .value_up_rate_evidence import (
     disclosed_inputs,
     rate_performance,
     reported_fcf_rates,
+    periodic_policy_terms,
 )
 
 _DART = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
@@ -58,7 +59,8 @@ def periodic_evidence(doc, filing):
         else ""
     )
     sentences = re.split(r"(?<=다)\.(?:\s*\*?\s*)|[\r\n]+", section[:22000])
-    rules = formula_rules(sentences, url)
+    terms, rates, floors = periodic_policy_terms(section, url)
+    rules = [*formula_rules(sentences, url), *terms]
     if any(
         re.search(
             r"(?:FCF|잉여현금흐름).{0,60}(?:에서|산정\s*시).{0,50}(?:차감|제외)",
@@ -81,9 +83,10 @@ def periodic_evidence(doc, filing):
         reported_inputs=disclosed_inputs(
             sentences, url, format_iso_date(filing["rcept_dt"])
         ),
-        reported_rates=reported_fcf_rates(doc.get("dividend_html", html), url)
+        dividend_floors=floors,
+        reported_rates=rates + (reported_fcf_rates(doc.get("dividend_html", html), url)
         if "조정" in section and "FCF" in section.upper()
-        else [],
+        else []),
         allocations=allocation_statements(sentences, url),
         outlooks=disclosed_outlooks(sentences, url),
     )
@@ -353,7 +356,11 @@ async def build_funding(client, company, events, start, end):
             )
 
     ledger, estimates = [], []
-    if rules or reports:
+    floors = {}
+    for event in sorted(supplemental, key=lambda e: e["date"]):
+        for floor in event.get("dividend_floors", []):
+            floors[tuple(floor["years"])] = dict(floor, date=event["date"])
+    if rules or floors or (events and reports):
 
         async def forecasts():
             if not company.get("stock_code"):
@@ -409,6 +416,7 @@ async def build_funding(client, company, events, start, end):
             row["progress"] = multiyear_progress(row, rows, ledger)
     return dict(
         policies=rows,
+        dividend_floors=list(floors.values()),
         distribution=distribution(reported, pairs, rows, ledger, estimates, end),
         warnings=list(dict.fromkeys(warnings)),
         as_of=format_iso_date(end),

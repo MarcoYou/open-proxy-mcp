@@ -268,6 +268,8 @@ def _tracker_text(payload):
                              f"{benchmark['amount']:,}원 · {rates}")
     for pair in funding.get("distribution",{}).get("historic_pairs",[]):
         lines.append(f"- 회사 공시 과거 배분 · [{pair['quote']}]({pair['source']})")
+    for floor in funding.get("dividend_floors", []):
+        lines.append(f"- {floor['years'][0]}–{floor['years'][-1]}년 주당배당금 하한 {floor['dps']:,}원 · [공시]({floor['source']})")
     for row in funding.get("distribution", {}).get("dps", []):
         basis = "시장 컨센서스" if row["estimate"] else "보고 실적"
         lines.append(f"- {row['period']} 주당배당금 {row['dps']:,}원 · {basis} · 기준일 {row['date']}")
@@ -281,7 +283,7 @@ def _tracker_text(payload):
             if obs.get("basis") in ("연결","별도","개별"):
                 lines.append(f"  - {obs['period']} {obs['basis']} 목표 [{obs['value']}]({obs['source']})")
     if not data["events"]:
-        lines.append("조회 범위에서 연결된 공시를 확인하지 못했습니다.")
+        lines.append("조회 범위에서 별도의 밸류업·공정공시를 확인하지 못했습니다.")
     for event in data["events"]:
         lines.append(f"\n**{event['date']} · {event['stage']}** [{event['title']}]({event['url']})")
         lines.extend(event["schedule"])

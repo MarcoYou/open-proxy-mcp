@@ -177,11 +177,21 @@ function flowChart(policy){
     const knownYears=flow.contribution_years.map(y=>"FY"+y).join(" · ");
     fig.append(el("p",knownYears+" 입력으로 계산한 부분 재원입니다. "+policy.reason,"warn"));
   }else if(!outlook && policy.reason)fig.append(el("p",policy.reason,"warn"));
+  if(partial){
+    for(const y of policy.progress.annual){
+      const b=y.disclosed;
+      if(b?.basis!=="annual_amount")continue;
+      const line=el("p","FY"+y.year+" 회사 목표 "+won(b.amount));
+      if(b.executed_pct!=null)line.append(" · 집행 "+pctLabel(b.executed_pct));
+      if(b.committed_pct!=null)line.append(" · 결의 포함 "+pctLabel(b.committed_pct));
+      line.append(" ",link("목표 공시",b.source));fig.append(line);
+    }
+  }
   const unit=el("small","진한 초록은 집행 완료, 빗금은 집행 증빙을 기다리는 결의입니다.");
   fig.append(unit);
   const groups=[],direction=onlyActivity?1:-1;
   let level=flow.opening??0;
-  if(!onlyActivity)groups.push({name:outlook?"예상 환원규모":partial?"확인분 재원":"기간 재원",value:level,end:level,marks:[[0,level,"pool"]]});
+  if(!onlyActivity)groups.push({name:outlook?"예상 환원규모":partial?"확인분 재원":policy.threshold==="하한"?"기간 재원 하한":"기간 재원",value:level,end:level,marks:[[0,level,"pool"]]});
   for(const x of flow.activity){
     const afterPaid=level+direction*x.executed,afterVote=afterPaid+direction*x.approved;
     const parts=[[level,afterPaid,"paid"],[afterPaid,afterVote,"voted"]];
@@ -356,6 +366,13 @@ function yearView(policy,options,onChange,notes){
     choice("year","사업연도",annual.map(y=>[y.year,"FY"+y.year]));
   }
   section.append(el("h3","연도별 이행 현황"),controls);
+  if(!quarters && !cycle){
+    for(const r of policy.rate_history||[]){
+      if(r.estimate||!policy.years.includes(r.year)||r.floor_pct==null)continue;
+      const line=el("p","FY"+r.year+" 공시 환원율 "+pctLabel(r.rate)+" · 목표 "+rateLabel(policy)+" 대비 "+pctLabel(r.floor_pct)+" ");
+      line.append(link("실적 공시",r.source));section.append(line);
+    }
+  }
   const points=periodRows(policy,options);
   const caption=cycle?fy(policy.years)+(pct?" 누적 환원 달성률":" 누적 환원금액"):quarters?"FY"+options.year+" 분기별 "+(pct?"연간 기준 대비 달성률":"환원금액"):"사업연도별 "+(pct?"환원 달성률":"환원금액");
   section.append(progressBars(points,options.unit,caption+(pct && policy.rate_high?" · 범위 하단 기준":"")));
@@ -515,7 +532,25 @@ function fundingView(f,selection,references){
       notes.append(details);
     }
     select.onchange=draw;draw();
-  }else section.append(el("p","현재 읽은 공시에서 금액으로 비교할 정책을 확인하지 못했습니다.","muted"));
+  }else if(!f.dividend_floors?.length)section.append(el("p","현재 읽은 공시에서 금액으로 비교할 정책을 확인하지 못했습니다.","muted"));
+  if(f.dividend_floors?.length){
+    section.append(el("h3","보통주 주당배당금 이행 현황"));
+    const wrap=el("div",null,"table"),table=el("table"),head=el("tr");
+    for(const h of ["사업연도","정책 하한","주당배당금","하한 대비"])head.append(el("th",h));
+    table.append(head);
+    const periods=new Map();
+    for(const floor of [...f.dividend_floors].sort((a,b)=>a.date.localeCompare(b.date))){
+      for(const year of floor.years)periods.set(year,floor);
+    }
+    for(const [year,floor] of [...periods].sort(([a],[b])=>a-b)){
+      const r=(dist.dps||[]).filter(r=>Number(r.period.slice(0,4))===year).sort((a,b)=>Number(a.estimate)-Number(b.estimate))[0];
+      const tr=el("tr"),limit=el("td");
+      limit.append(link(won(floor.dps),floor.source));
+      tr.append(el("th","FY"+year),limit,el("td",r?won(r.dps)+(r.estimate?" (예상)":""):"미확인"),
+        el("td",r&&!r.estimate&&floor.dps>0?pctLabel(100*r.dps/floor.dps):"실적 대기"));table.append(tr);
+    }
+    wrap.append(table);section.append(wrap);
+  }
   const distTitle=el("h2","배당과 자사주 배분");references.append(distTitle);
   const selector=el("select");selector.setAttribute("aria-label","배분 근거 선택");
   for(const s of ["회사 발표","과거 이력","주당배당금 컨센서스"])selector.append(el("option",s));
@@ -570,7 +605,7 @@ function render(report){
     const line=el("div",null,"refresh");const btn=el("button","지금 갱신");btn.onclick=()=>refreshView(true);
     line.append(btn,el("small","화면을 보는 동안 10분마다 확인"));header.append(line);
   }
-  const hasCharts=data.funding?.policies?.some(p=>p.progress);
+  const hasCharts=data.funding?.policies?.some(p=>p.progress)||data.funding?.dividend_floors?.length;
   const references=hasCharts?el("details"):el("section");
   if(hasCharts){
     references.id="fund-references";references.open=!!selection.references;
@@ -588,7 +623,7 @@ function render(report){
   list(references,report.warnings,"warn");
   const coverage=data.coverage;
   if(coverage?.unexamined || coverage?.fair_unresolved)references.append(el("p","확인 범위 밖 "+coverage.unexamined+"건 · 관련성 미확인 공정공시 "+coverage.fair_unresolved+"건","warn"));
-  if(!data.events.length){app.append(el("p","이 기간에 연결된 공시를 확인하지 못했습니다."));return true}
+  if(!data.events.length){app.append(el("p","이 기간에 별도의 밸류업·공정공시를 확인하지 못했습니다."));return true}
   const linkedEvents=data.events.filter(e=>e.stage!=="관련성 확인 필요");
   const rows=linkedEvents.flatMap(e=>e.observations.map(r=>({...r,date:e.date,stage:e.stage})));
   if(rows.length){

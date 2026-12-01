@@ -30,7 +30,7 @@ CHART_URI = "ui://openproxy/charts-v26.html"
 CHART_URIS = (CHART_URI, "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
-VALUE_UP_URI = "ui://openproxy/value-up-v4.html"
+VALUE_UP_URI = "ui://openproxy/value-up-v5.html"
 
 
 def chart_tool_meta(name):
@@ -52,7 +52,7 @@ def chart_apps():
     for uri in CHART_URIS:
         apps.add_html_resource(uri, html, name=uri.rsplit("/", 1)[1], title="OPM 공시 차트", prefers_border=True)
     tracker = files("open_proxy_mcp").joinpath("value_up_app.html").read_text(encoding="utf-8")
-    for uri in (VALUE_UP_URI, "ui://openproxy/value-up-v3.html", "ui://openproxy/value-up-v2.html", "ui://openproxy/value-up-v1.html"):
+    for uri in (VALUE_UP_URI, "ui://openproxy/value-up-v4.html", "ui://openproxy/value-up-v3.html", "ui://openproxy/value-up-v2.html", "ui://openproxy/value-up-v1.html"):
         apps.add_html_resource(uri, tracker, name=uri.rsplit("/", 1)[1], title="밸류업 이행 추적", prefers_border=True)
     return apps
 

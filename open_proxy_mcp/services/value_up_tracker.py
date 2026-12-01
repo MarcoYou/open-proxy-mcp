@@ -274,14 +274,15 @@ async def build_tracker(client, company, start, end, warnings, calls_start):
     for e in events:
         e.pop("_attachment_request", None)
     attached = loop.time()
-    if any(e["stage"] not in {"관련성 확인 필요", "발표 예고", "형식 재공시"} for e in events) and not quota_halt:
+    if not quota_halt:
         from .value_up_return_ledger import build_funding
 
         try:
             # Each enrichment stage respects the shared deadline. Finalize completed
             # evidence even if decoding a large filing overran one of those stages.
             funding = await build_funding(client, company, events, start, end)
-            data["funding"] = funding
+            if events or funding["policies"] or funding.get("dividend_floors"):
+                data["funding"] = funding
             problems.extend(funding["warnings"])
         except (asyncio.TimeoutError, OSError):
             problems.append("주주환원 재원·집행 추가 조회 시간 초과 또는 연결 실패")
@@ -292,7 +293,7 @@ async def build_tracker(client, company, start, end, warnings, calls_start):
     data["metrics"] = metric_history(events)
     funding_incomplete = any(p["reason"] for p in data.get("funding", {}).get("policies", []))
     incomplete = problems or warnings or funding_incomplete or any(e["notes"] or any(a["status"] != "본문 판독" for a in e["attachments"]) for e in events)
-    if events:
+    if events or data.get("funding"):
         return result(AnalysisStatus.PARTIAL if incomplete else AnalysisStatus.EXACT)
     return result(AnalysisStatus.PARTIAL if incomplete else AnalysisStatus.NO_FILING)
 

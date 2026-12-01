@@ -276,3 +276,49 @@ def test_company_outlook_reconciles_only_the_disclosed_period_at_the_cutoff():
     assert policy_outlook(dict(policy, years=[2023, 2024, 2025, 2026]), events, "20261116") is None
     assert policy_outlook(dict(policy, component="배당"), events, "20261116") is None
     assert not disclosed_outlooks(["2026년 주주환원 잔여 재원은 약 55~75조원으로 예상"], SOURCE)
+
+
+def test_periodic_cash_commitment_and_floor_apply_to_named_policy_terms():
+    from open_proxy_mcp.services.value_up_rate_evidence import periodic_policy_terms
+    from open_proxy_mcp.services.value_up_funding import years
+
+    assert years("'2024년 주주가치 제고 정책'") == [2024]
+    rules, _, floors = periodic_policy_terms(
+        "차기 3개년('23~'25년) 주주환원정책에 따라 최소 주당배당금 2,000원. "
+        "차기 3개년('26~'28년) 주주환원정책은 최소 주당 배당금은 2,000원에서 2,500원으로 상향하였습니다. "
+        "2024년부터 2027년까지 배당 2.4조원+α와 매입을 포함한 현금환원 3.7조원+α를 목표로 제시하였습니다.",
+        "filing",
+    )
+    assert [(r["years"], r["dps"]) for r in floors] == [
+        ([2023, 2024, 2025], 2000),
+        ([2026, 2027, 2028], 2500),
+    ]
+    assert [(r["amount"], r["threshold"], r["years"]) for r in rules] == [
+        (3_700_000_000_000, "하한", [2024, 2025, 2026, 2027])
+    ]
+
+
+def test_tsr_requires_filed_basis_and_completed_outcome():
+    from open_proxy_mcp.services.value_up_rate_evidence import periodic_policy_terms
+
+    statement = "'2025년 주주가치 제고 정책'에 따라, TSR 30%+ 목표를 제시했습니다. "
+    result = "TSR 32.8%를 달성하여 2025년 주주가치 제고정책 이행을 성실히 "
+    basis = "TSR은 (현금배당액 + 자기주식 매입/소각 금액) / 지배주주귀속 당기순이익으로 산출됩니다."
+    assert periodic_policy_terms(statement + result + "완료하였습니다.", "filing") == (
+        [],
+        [],
+        [],
+    )
+    unpriced, _, _ = periodic_policy_terms(
+        "차기 주주환원 정책인 " + statement, "filing"
+    )
+    assert unpriced[0]["field"] is None and unpriced[0]["reason"]
+    rules, rates, _ = periodic_policy_terms(
+        basis + statement + result + "완료할 예정입니다.", "filing"
+    )
+    assert [(r["years"], r["rate"], r["threshold"]) for r in rules] == [
+        ([2025], "30", "하한")
+    ]
+    assert rates == []
+    _, rates, _ = periodic_policy_terms(basis + result + "완료하였습니다.", "filing")
+    assert [(r["year"], r["rate"]) for r in rates] == [(2025, 32.8)]
