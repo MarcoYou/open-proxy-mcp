@@ -50,7 +50,7 @@ updated: 2026-10-24
 | [asset_holdings](asset_holdings.md) | **자산주·NAV 스크리닝** — 보유 자산(현금성·투자부동산·지분증권·관계기업) 티어 + **상장지분 시가마크** + 시총 대비 잉여자산/지분NAV 배수. "시총보다 보유 자산이 값진가"에 답함. 주석 원문을 못 읽으면 「기재 없음」이 아니라 「조회 실패」로 표시하고 지분 NAV 를 비움 |
 | [price_multiple_data](price_multiple_data.md) | 상대가치 **배수** — PER·PBR·배당수익률, 기업·시장·섹터 시계열, 시장·섹터 선행 PER·PBR (구 `valuation`) |
 | [ir_materials](ir_materials.md) | 공식 IR 발표자료 링크, 실적발표 PDF 쪽별 근거 |
-| [forward_estimates_data](forward_estimates_data.md) | **컨센서스 포워드 추정치** — 내년·내후년 예상 매출·영업이익·EPS·PER/PBR/PSR·성장률 + 대조용 최근 실적. 애널리스트 추정 스냅샷(`fwd`), DART 아님. 커버리지 735/2,648종목(2026-10-17 스냅샷) · 유니버스 리비전 스크린(`universe=`, `window=1w·4w·12w·26w·52w`) · 리비전 이력 DB 52주(구간형 저장 뒤) · 종목 0개로 해석된 유니버스는 전 종목 표 대신 자료 없음(`no_data`)으로 답함 |
+| [forward_estimates_data](forward_estimates_data.md) | **컨센서스 포워드 추정치** — 내년·내후년 예상 매출·영업이익·EPS·PER/PBR/PSR·성장률 + 대조용 최근 실적. 애널리스트 추정 스냅샷(`fwd`), DART 아님. 커버리지 735/2,648종목(2026-10-17 스냅샷) · 회계연도별 시장·업종 합산 및 종목 순위(`fiscal_year`·`group_by`) · 유니버스 리비전 스크린(`universe=`, `window=1w·4w·12w·26w·52w`) · 리비전 이력 DB 52주(구간형 저장 뒤) · 종목 0개로 해석된 유니버스는 전 종목 표 대신 자료 없음(`no_data`)으로 답함 |
 | [trading_data](trading_data.md) | 거래·**규모** — 주가·시총·상장주식수 시계열, 시장·섹터 시총 집계, 단일시점 시세(OHLC·거래량), 시총 순위 목록(`scope="universe"`), **공식 지수**(`scope="index"` — 코스피 등의 최신 포인트·전일 대비·1주~1년 수익률), **국고채 1년 금리**(`scope="rate"`), **여러 종목 시세 순위표**(`scope="quote"` + `universe` — 등락률·거래대금·거래량 정렬, 52주 고가·저가·신고가). 업종 구성은 우선주를 뺀 보통주 기준 |
 | [display_value_up](display_value_up.md) | 조회한 밸류업 이행 현황을 채팅에 표시 |
 | [display_chart](display_chart.md) | 준비된 차트·정관·주총 안건·의결권 보고서를 채팅에 표시 |

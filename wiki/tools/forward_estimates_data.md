@@ -90,6 +90,18 @@ updated: 2026-10-23
 어느 저장 모양인지는 이력 뷰의 정의로 가른다(정의는 `open_proxy_mcp/fwd_window.py` 한 곳 — 선행 집계 배치·밀림
 감시도 같은 것을 쓴다). 결정과 창의 정의: [[consensus-history-window]].
 
+## 연도별 시장·업종 합계와 종목 상향 순위
+
+| 조회 | 호출 예 |
+|---|---|
+| 모든 추정연도의 시장 합계 | `forward_estimates_data(universe="전체", group_by="market")` |
+| 지정 연도 업종별 이익 상향 순위 | `forward_estimates_data(universe="전체", fiscal_year=2027, group_by="industry", window="4w")` |
+| 지정 연도 종목 순위와 업종명 | `forward_estimates_data(universe="코스피200", fiscal_year=2028)` |
+
+연도는 스냅샷의 `fiscal_year`에서 읽는다. `market`은 선택 범위 전체와 시장별, `sector`는 대분류별, `industry`는 업종별로 합산한다. 집계에서 연도를 생략하면 최신 추정치가 있는 모든 회계연도가 나온다. `period_type="FY"`를 쓴다. 같은 종목에 같은 해 연간 표기가 둘이면 영업이익·매출·지배순이익이 있는 행을 우선해 한 번만 센다.
+
+JSON의 `op_krw`·`rev_krw`·`ni_ctrl_krw`마다 최신 합계(`current`)와 종목 수(`n_current`)를 싣는다. 이동액과 변화율은 공통 게시일에 같은 기간·회계 기준으로 값이 있는 종목(`n_matched`)의 금액 합끼리 비교한다. 적자와 0도 합산한다. 빈 값은 합계에서 제외하고, 기준 합계가 0이면 변화율은 비워 둔다. 순위는 회계연도별 영업이익 변화율 기준이다. 종목 행에는 종목코드와 두 단계의 업종 분류를 함께 싣는다.
+
 ## 유니버스 리비전 스크린 (`universe=…`, 260916)
 
 ```

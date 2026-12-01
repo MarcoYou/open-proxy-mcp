@@ -934,7 +934,8 @@ def _screen_row(code: str, hist: list[dict[str, Any]], win: str,
 
 
 async def build_revision_screen_payload(universe: str, window: str = "4w",
-                                        period_type: str = "FY", format: str = "md") -> dict[str, Any]:
+                                        period_type: str = "FY", format: str = "md",
+                                        fiscal_year: int | None = None, group_by: str = "stock") -> dict[str, Any]:
     """유니버스(「코스피 시총 상위 100」·이름 나열·「전체」) 전 종목의 컨센서스 리비전 표.
     DB 2콜(유니버스 1 + 이력 1 — 지수 「코스피200」·「코스닥150」은 구성종목 원장 1콜 더) · DART 0콜."""
     import os
@@ -951,6 +952,12 @@ async def build_revision_screen_payload(universe: str, window: str = "4w",
         return {"tool": TOOL, "status": "invalid", "subject": raw,
                 "warnings": [f"period_type '{period_type}' 없음 — FY / Q / all 중 선택."]}
 
+    annual = fiscal_year is not None or group_by != "stock"
+    if group_by not in {"stock", "market", "sector", "industry"} or (annual and pt != "FY"):
+        return {"tool": TOOL, "status": "invalid", "subject": raw,
+                "warnings": ["연도별 집계는 period_type=FY, group_by=stock/market/sector/industry로 조회하세요."]}
+    if fiscal_year is not None and not 1000 <= fiscal_year <= 9999:
+        return {"tool": TOOL, "status": "invalid", "subject": raw, "warnings": ["fiscal_year는 네 자리 회계연도입니다."]}
     ul = await list_universe(raw)
     subject = f"{ul.label or raw} — 컨센서스 리비전"
     if ul.question:
@@ -971,6 +978,9 @@ async def build_revision_screen_payload(universe: str, window: str = "4w",
         return {"tool": TOOL, "status": "no_data", "subject": subject,
                 "warnings": [ul.notice or "유니버스에 해당하는 종목이 0개다 — 조건을 바꿔 다시 부를 것.",
                              "종목 0개인 유니버스는 전 종목 표로 넘기지 않는다."]}
+    if annual:
+        from open_proxy_mcp.services.forward_year_screen import annual_screen
+        return await asyncio.to_thread(annual_screen, ul, group_by, fiscal_year, win, windows[win])
     rows = await asyncio.to_thread(_fetch_hist_many, codes, pt,
                                    _screen_span_days(windows[win]))
     if rows is None:
