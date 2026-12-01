@@ -445,7 +445,7 @@ function fundingView(f,selection,references){
     select.value=previous?.value??String(Math.max(0,initial));label.append(select);
     const box=el("div");section.append(label,box);
     const notes=el("section");references.append(notes);
-    const options={period:"year",unit:"percent",basis:"disclosed",rollup:"period",...selection.axes};
+    const options={period:"year",basis:"disclosed",rollup:"period",...selection.axes};
     section.id="fund-policy-panel";
     function update(key,value){
       options[key]=value;draw();document.getElementById("fund-"+key)?.focus();
@@ -454,7 +454,10 @@ function fundingView(f,selection,references){
       box.replaceChildren();const p=policies[Number(select.value)];
       notes.replaceChildren();
       if(p.progress){
-        box.append(flowChart(p),yearView(p,options,update,notes));
+        const hasRate=p.progress.annual.some(y=>y.disclosed?.executed_pct!=null || y.modeled?.executed_pct!=null);
+        const axes={...options,unit:options.unit??(hasRate?"percent":"money")};
+        box.append(flowChart(p),yearView(p,axes,update,notes));
+        options.year=axes.year;options.rollup=axes.rollup;
         if(p.coverage)box.append(el("small",p.coverage));
       }
       if(p.rate_high || p.rate_history?.length)notes.append(ratePolicyChart(p));
