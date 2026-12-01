@@ -24,13 +24,17 @@ def register_tools(mcp):
         전망 연도는 이행 조회 기간과 구분한다. 별도로 지정한 실적 기간만 year 또는 start_date/end_date로 제한한다.
         이미 value_up에서 화면 번호를 받았다면 view_id만 전달한다.
         """
+        query = dict(company=company, year=year, start_date=start_date, end_date=end_date)
         if view_id:
-            return open_view("display_value_up", view_id)
-        if not company.strip():
+            prepared = open_view("display_value_up", view_id)
+            query = (prepared.meta or {}).get("opm/value-up-query")
+            if not query:
+                return prepared
+        if not query["company"].strip():
             return CallToolResult(is_error=True, content=[TextContent(
                 type="text", text="이행 현황을 조회할 회사명이나 준비된 화면 번호를 입력하세요.")])
         from .value_up import _tracker_response, build_value_up_payload
 
-        report = await build_value_up_payload(company, scope="tracker", year=year or None,
-                                              start_date=start_date, end_date=end_date)
+        report = await build_value_up_payload(query["company"], scope="tracker", year=query["year"] or None,
+                                              start_date=query["start_date"], end_date=query["end_date"])
         return _tracker_response(report)

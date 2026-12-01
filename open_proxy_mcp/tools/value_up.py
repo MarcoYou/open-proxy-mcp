@@ -368,6 +368,13 @@ def register_tools(mcp):
             start_date=start_date,
             end_date=end_date,
         )
+        if scope == "commitments" and payload.get("data", {}).get("latest_plan"):
+            from ._meeting_views import MeetingText
+
+            # Keep the original disclosure response. Fetch the heavier tracker only when opened.
+            args = dict(company=company, year=year, start_date=start_date, end_date=end_date)
+            text = as_pretty_json(payload) if format == "json" else _render(payload, scope)
+            return MeetingText(text, "opm/value-up-query", args)
         if format == "json":
             return as_pretty_json(payload)
         if scope == "tracker":

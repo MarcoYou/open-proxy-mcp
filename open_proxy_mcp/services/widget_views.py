@@ -33,7 +33,7 @@ _lock = Lock()
 
 def _display_tool(meta):
     tracker = meta.get("opm/value-up", {}).get("data", {})
-    if tracker.get("events") or tracker.get("funding"):
+    if tracker.get("events") or tracker.get("funding") or meta.get("opm/value-up-query"):
         return "display_value_up"
     agenda = meta.get("opm/agenda", {})
     if (agenda.get("groups") or agenda.get("meetings") or agenda.get("companies")
@@ -51,7 +51,7 @@ def offer_view(result):
     if not tool or not key:
         return
     # Store only widget metadata, never the whole disclosure text or the API key.
-    meta = {k: v for k, v in result.meta.items() if k in {"opm/chart", "opm/value-up", "opm/agenda", "opm/charter"}}
+    meta = {k: v for k, v in result.meta.items() if k in {"opm/chart", "opm/value-up", "opm/value-up-query", "opm/agenda", "opm/charter"}}
     body = zlib.compress(json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode(), level=1)
     if len(body) > _MAX_BYTES:
         result.content.append(TextContent(type="text", text="화면 데이터가 너무 큽니다. 조회 본문을 사용하거나 기간을 줄여 주세요."))
@@ -66,6 +66,15 @@ def offer_view(result):
             total -= len(_views.popitem(last=False)[1].body)
         _views[handle] = View(hashlib.sha256(key.encode()).digest(), tool, now + _TTL, body)
     result.structured_content = {**(result.structured_content or {}), "display": {"tool": tool, "view_id": handle}}
+    if "opm/value-up-query" in meta:
+        hint = (f'이행 내역·집행률·주당배당금 질문은 이 답변에서 display_value_up(view_id="{handle}")을 '
+                '지금 호출해 회사의 이행 화면과 재원·배분 근거를 받은 뒤 답하세요.')
+        # Keep a JSON caller's first text block machine-readable.
+        if result.content and isinstance(result.content[0], TextContent) and not result.content[0].text.lstrip().startswith("{"):
+            result.content[0].text = hint + "\n\n" + result.content[0].text
+        else:
+            result.content.append(TextContent(type="text", text=hint))
+        return
     result.content.append(TextContent(type="text", text=(
         f"Open the prepared widget in this reply by calling {tool}(view_id=\"{handle}\")."
     )))
