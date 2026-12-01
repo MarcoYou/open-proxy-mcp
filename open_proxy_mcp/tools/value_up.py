@@ -243,6 +243,9 @@ def _tracker_text(payload):
             values.append(f"재원 상단 {policy['target_high']:,}원")
             if policy.get("remaining_high") is not None:
                 values.append(f"상단까지 잔여 {policy['remaining_high']:,}원")
+        if outlook := policy.get("outlook"):
+            values.append(f"정책기간 회사 전망 기준 {outlook['low']:,}~{outlook['high']:,}원 "
+                          f"· [근거 {outlook['date']}]({outlook['source']}) · 달성률은 중간값 기준")
         for row in policy.get("rate_history", []):
             values.append(f"FY{row['year']} 환원율 {row['rate']:g}% ({row['position']}, {'예상' if row['estimate'] else '실적'})")
         if policy["estimate"]:
@@ -256,7 +259,7 @@ def _tracker_text(payload):
                 benchmark = annual[key]
                 if benchmark is None:
                     continue
-                label = {"annual_amount": "회사 연간 목표", "annual_formula": "회사 연간 산식",
+                label = {"annual_outlook": "회사 연간 전망 중간값", "annual_amount": "회사 연간 목표", "annual_formula": "회사 연간 산식",
                          "policy_formula": "누적 산식의 연도 환산", "equal_pace": "총재원 균등 배분",
                          "balance_pace": "연간 목표 차감 후 균등 배분"}[benchmark["basis"]]
                 paid, committed = benchmark["executed_pct"], benchmark["committed_pct"]

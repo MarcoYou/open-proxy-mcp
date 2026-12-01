@@ -22,6 +22,7 @@ from .value_up_funding import (
     policies,
     reported_allocations,
 )
+from .value_up_outlook import disclosed_outlooks, policy_outlook
 from .value_up_progress import multiyear_progress
 from .value_up_report_sections import periodic_receipt
 from . import forward_estimates
@@ -84,6 +85,7 @@ def periodic_evidence(doc, filing):
         if "조정" in section and "FCF" in section.upper()
         else [],
         allocations=allocation_statements(sentences, url),
+        outlooks=disclosed_outlooks(sentences, url),
     )
     references = re.finditer(
         _DATE
@@ -399,6 +401,10 @@ async def build_funding(client, company, events, start, end):
         if row.get("rate"):
             row["rate_history"] = rate_performance(row, source_events)
         if row["years"]:
+            if row["target"] is None or row["estimate"]:
+                outlook = policy_outlook(row, source_events, end)
+                if outlook:
+                    row["outlook"] = outlook
             row["progress"] = multiyear_progress(row, rows, ledger)
     return dict(
         policies=rows,

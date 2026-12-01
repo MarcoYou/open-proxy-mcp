@@ -10,6 +10,7 @@ from open_proxy_mcp.dart.client import DART_BATCH_HALT_STATUSES, DartClientError
 from .amendment_table import parse_amendment_table
 from .contracts import AnalysisStatus, ToolEnvelope, build_usage
 from .date_utils import format_iso_date
+from .value_up_outlook import disclosed_outlooks
 from .value_up_rate_evidence import disclosed_inputs
 from .value_up_funding import allocation_statements, formula_rules, funding_adjustments
 from .filing_search import search_filings_by_report_name
@@ -30,6 +31,7 @@ def _append_rows(event, lines, source, page=None):
     if event.get("date"):
         event.setdefault("reported_inputs", []).extend(disclosed_inputs(lines, source, event["date"]))
     event.setdefault("funding_adjustments", []).extend(funding_adjustments(lines, source))
+    event.setdefault("outlooks", []).extend(disclosed_outlooks(lines, source, page))
     event.setdefault("allocations", []).extend(allocation_statements(lines, source, page))
     event.setdefault("formulas", []).extend(formula_rules(lines, source, page))
     notes = event.setdefault("qualitative", [])

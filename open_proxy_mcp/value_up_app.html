@@ -153,23 +153,35 @@ function won(n){
   return new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2}).format(n/scale[0])+scale[1];
 }
 const fy=ys=>ys?.length?(ys.length===1?"FY"+ys[0]:ys[0]+"–"+ys.at(-1)+"년"):"기간 미확인";
+const outlookRange=g=>g.low===g.high?won(g.low):won(g.low)+" – "+won(g.high);
+const pctLabel=n=>n.toLocaleString("ko-KR",{maximumFractionDigits:1})+"%";
 function flowChart(policy){
   const flow=policy.progress.waterfall,onlyActivity=flow.basis==="activity_only",partial=flow.basis==="known_inputs";
   const fig=el("figure",null,"fund-chart");
   const title=fy(policy.years)+" 환원재원 워터폴";
   fig.append(el("figcaption",title));
   if(onlyActivity)fig.append(el("p","총재원이 확인되지 않아 공시에 나온 환원액만 누적했습니다.","muted"));
-  if(policy.estimate)fig.append(el("small","재원에 컨센서스 추정치 포함"));
-  if(policy.target_high!=null)fig.append(el("p","재원 범위 "+won(policy.target)+" – "+won(policy.target_high)+" · 하단 기준","muted"));
+  const outlook=policy.outlook;
+  if(outlook){
+    const line=el("p","정책기간 예상 규모 "+outlookRange(outlook)+" · 막대는 중간값 기준 ");
+    line.append(link(outlook.date+" 공시",outlook.source));fig.append(line);
+    if(outlook.annual){
+      const basis=el("small",fy(outlook.prior_years)+" 기집행 "+won(outlook.prior_amount)+" + "+fy(outlook.annual.years)+" 회사 전망 "+outlookRange(outlook.annual));
+      if(outlook.bridge_source!==outlook.source)basis.append(" ",link("기집행 근거",outlook.bridge_source));
+      fig.append(basis);
+    }
+  }
+  if(!outlook && policy.estimate)fig.append(el("small","재원에 컨센서스 추정치 포함"));
+  if(!outlook && policy.target_high!=null)fig.append(el("p","재원 범위 "+won(policy.target)+" – "+won(policy.target_high)+" · 하단 기준","muted"));
   if(partial){
     const knownYears=flow.contribution_years.map(y=>"FY"+y).join(" · ");
     fig.append(el("p",knownYears+" 입력으로 계산한 부분 재원입니다. "+policy.reason,"warn"));
-  }else if(policy.reason)fig.append(el("p",policy.reason,"warn"));
+  }else if(!outlook && policy.reason)fig.append(el("p",policy.reason,"warn"));
   const unit=el("small","진한 초록은 집행 완료, 빗금은 집행 증빙을 기다리는 결의입니다.");
   fig.append(unit);
   const groups=[],direction=onlyActivity?1:-1;
   let level=flow.opening??0;
-  if(!onlyActivity)groups.push({name:partial?"확인분 재원":"기간 재원",value:level,end:level,marks:[[0,level,"pool"]]});
+  if(!onlyActivity)groups.push({name:outlook?"예상 환원규모":partial?"확인분 재원":"기간 재원",value:level,end:level,marks:[[0,level,"pool"]]});
   for(const x of flow.activity){
     const afterPaid=level+direction*x.executed,afterVote=afterPaid+direction*x.approved;
     const parts=[[level,afterPaid,"paid"],[afterPaid,afterVote,"voted"]];
@@ -202,12 +214,18 @@ function flowChart(policy){
     col.append(label,rail,el("span",g.name));if(g.hint)col.title=g.hint;plot.append(col);
   });
   scroll.append(plot);fig.append(scroll);
+  if(outlook && flow.closing!=null){
+    const used=policy.executed+policy.approved;
+    fig.append(el("p","결의 포함 달성률 "+pctLabel(100*used/flow.opening)+" · 예상 범위 양 끝을 적용하면 "+
+      pctLabel(100*used/outlook.high)+" – "+pctLabel(100*used/outlook.low)+" · 예상액과의 차액 "+
+      won(outlook.low-used)+" – "+won(outlook.high-used)));
+  }
   if(!flow.activity.length)fig.append(el("p","집행·결의를 확인할 자료가 없어 잔여액 계산을 보류합니다.","muted"));
   else if(partial)fig.append(el("p","확인분 차액은 위 부분 재원에서 현재까지 확인한 환원액을 차감한 값입니다.","muted"));
   if(flow.activity.some(g=>g.years.length>1))fig.append(el("p","회사가 여러 해의 합계로 공시한 실적은 한 막대에 표시했습니다.","muted"));
   return fig;
 }
-const benchmarkNames={policy_total:"정책기간 전체 재원",annual_amount:"회사 연간 목표",annual_formula:"회사 연간 산식",policy_formula:"누적 산식의 연도 환산",
+const benchmarkNames={annual_outlook:"회사 연간 전망 중간값",policy_total:"정책기간 전체 재원",annual_amount:"회사 연간 목표",annual_formula:"회사 연간 산식",policy_formula:"누적 산식의 연도 환산",
   equal_pace:"총재원 균등 배분",balance_pace:"연간 목표 차감 후 균등 배분"};
 // Count closed multi-year totals once. Until their final year, use only individually attributed amounts.
 function cycleBalance(progress,endYear){
@@ -227,7 +245,7 @@ function cycleBalance(progress,endYear){
 }
 function periodRows(policy,options){
   const progress=policy.progress,years=progress.annual,cycle=options.rollup==="policy";
-  const full={basis:"policy_total",amount:policy.target,estimate:policy.estimate,threshold:policy.threshold,source:policy.source};
+  const full={basis:"policy_total",amount:policy.outlook?progress.waterfall.opening:policy.target,estimate:!!policy.outlook||policy.estimate,threshold:policy.threshold,source:policy.outlook?.source||policy.source};
   const basis=y=>options.basis==="modeled"?(y.modeled||y.disclosed):(y.disclosed||y.modeled);
   if(options.period==="year")return years.map(y=>{
     const point={...y,label:"FY"+y.year,benchmark:cycle?full:basis(y)};
@@ -343,7 +361,8 @@ function yearView(policy,options,onChange,notes){
   section.append(progressBars(points,options.unit,caption+(pct && policy.rate_high?" · 범위 하단 기준":"")));
   if(cycle){
     section.append(el("p","정책 종료 기준은 "+fy(policy.years)+" 전체 재원입니다. 집행 완료 막대가 100%에 닿으면 집행 기준을 채웁니다. 결의 포함 막대에는 아직 집행이 확인되지 않은 금액도 들어갑니다.","muted"));
-    if(policy.target==null)section.append(el("p","최종 기준액 산정 보류 · "+(policy.reason||"전체 기간 재원을 확인할 수 없습니다."),"warn"));
+    if(policy.outlook)section.append(el("p","회사 전망 "+outlookRange(policy.outlook)+" · 중간값 "+won(policy.progress.waterfall.opening)+" 기준","muted"));
+    else if(policy.target==null)section.append(el("p","최종 기준액 산정 보류 · "+(policy.reason||"전체 기간 재원을 확인할 수 없습니다."),"warn"));
     else section.append(el("p",(policy.estimate?"컨센서스 추정 재원 ":"정책 재원 ")+won(policy.target)+(policy.threshold==="하한"?" 하한 기준":""),"muted"));
   }
   if(quarters){
@@ -370,6 +389,7 @@ function yearView(policy,options,onChange,notes){
     for(const v of [p.label,won(p.executed),won(p.executed==null?null:p.executed+p.approved),won(b?.amount)])row.append(el("td",v));
     const cell=el("td");
     if(b){
+      if(b.basis==="annual_outlook")cell.append(el("div",outlookRange(b)+" · "+b.date));
       cell.append(link(benchmarkNames[b.basis]+(b.threshold==="하한"?" 하한":""),b.source));
       if(b.basis==="policy_formula")cell.append(el("div",b.field_label+" "+won(b.input)+" × "+b.rate+"% · "+(b.estimate?"컨센서스":"실적")+" "+b.date));
       else if(b.basis==="annual_formula"&&b.estimate)cell.append(el("div","컨센서스 추정"));
@@ -445,7 +465,7 @@ function fundingView(f,selection,references){
     select.value=previous?.value??String(Math.max(0,initial));label.append(select);
     const box=el("div");section.append(label,box);
     const notes=el("section");references.append(notes);
-    const options={period:"year",basis:"disclosed",rollup:"period",...selection.axes};
+    const options={period:"year",basis:"disclosed",...selection.axes};
     section.id="fund-policy-panel";
     function update(key,value){
       options[key]=value;draw();document.getElementById("fund-"+key)?.focus();
@@ -455,9 +475,9 @@ function fundingView(f,selection,references){
       notes.replaceChildren();
       if(p.progress){
         const hasRate=p.progress.annual.some(y=>y.disclosed?.executed_pct!=null || y.modeled?.executed_pct!=null);
-        const axes={...options,unit:options.unit??(hasRate?"percent":"money")};
+        const axes={...options,rollup:options.rollup??(p.outlook&&p.years.length>1?"policy":"period"),unit:options.unit??(hasRate||p.outlook?"percent":"money")};
         box.append(flowChart(p),yearView(p,axes,update,notes));
-        options.year=axes.year;options.rollup=axes.rollup;
+        options.year=axes.year;if(options.rollup)options.rollup=axes.rollup;
         if(p.coverage)box.append(el("small",p.coverage));
       }
       if(p.rate_high || p.rate_history?.length)notes.append(ratePolicyChart(p));
@@ -482,6 +502,7 @@ function fundingView(f,selection,references){
       box.append(fig);
       }
       const details=el("section");details.append(el("h3","산식·근거와 집행 내역"),el("p",p.quote),link(p.date+" 공시"+(p.page?" · "+p.page+"쪽":""),p.source));
+      if(p.outlook && p.reason)details.append(el("p","별도 산식 검증 · "+p.reason));
       if(p.adjustment_source)details.append(link("재원 조정 조건 공시",p.adjustment_source));
       for(const x of p.inputs){
         const line=el("p","FY"+x.year+" "+p.label+" · "+won(x.value)+(x.as_of?" · "+(x.estimate?"컨센서스 추정":"보고 실적")+" · "+x.as_of+" · "+x.basis:""));

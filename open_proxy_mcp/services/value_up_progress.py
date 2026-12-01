@@ -170,11 +170,24 @@ def multiyear_progress(policy, policies, ledger=()):
             )
         )
 
+    outlook = policy.get("outlook")
+    guidance = (outlook.get("annual") or (outlook if len(years) == 1 else None)) if outlook else None
+    if guidance:
+        for point in annual:
+            if guidance["years"] == [point["year"]] and not point["disclosed"]:
+                point["disclosed"] = _benchmark(
+                    (guidance["low"] + guidance["high"]) // 2, "annual_outlook", guidance["source"],
+                    point["executed"], point["approved"], estimate=True, date=guidance["date"],
+                    low=guidance["low"], high=guidance["high"],
+                )
     grouped = sorted(activity.values(), key=lambda r: r["years"])
     # A missing last-year consensus does not invalidate the amounts known for earlier years.
     opening = policy["target"]
     basis = "policy"
-    if opening is None:
+    if outlook:
+        opening = (outlook["low"] + outlook["high"]) // 2
+        basis = "issuer_outlook"
+    elif opening is None:
         missing = set(years) - contributions.keys()
         if contributions and missing:
             opening, basis = sum(contributions.values()), "known_inputs"

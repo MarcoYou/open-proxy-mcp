@@ -250,3 +250,26 @@ def test_raw_report_uses_main_xml_and_completes_after_one_waiter_times_out(monke
         await client._http.aclose()
 
     asyncio.run(run())
+
+
+def test_company_outlook_reconciles_only_the_disclosed_period_at_the_cutoff():
+    from open_proxy_mcp.services.value_up_outlook import disclosed_outlooks, policy_outlook
+
+    def event(date, text):
+        return dict(date=date, stage="본계획", outlooks=disclosed_outlooks([text], SOURCE))
+
+    prior = event("2026-08-21", "2026년 주주환원 잔여 재원(3년간 총 FCF 50%에서 "
+                  "2024~2025년에 시행한 29.3조원 차감)은 약 90~110조원 규모로 예상")
+    revision = event("2026-11-16", "2026년 총 주주환원 규모는 약 95조원~115조원으로 예상")
+    policy = dict(component="전체", years=[2024, 2025, 2026])
+    events = [revision, prior]
+    trillion = 10**12
+    assert policy_outlook(policy, events, "20260820") is None
+    earlier = policy_outlook(policy, events, "20261031")
+    assert (earlier["low"], earlier["high"]) == (1193*trillion//10, 1393*trillion//10)
+    updated = policy_outlook(policy, events, "20261116")
+    assert updated["high"] == 1443*trillion//10
+    assert updated["annual"]["low"] == 95*trillion
+    assert policy_outlook(dict(policy, years=[2023, 2024, 2025, 2026]), events, "20261116") is None
+    assert policy_outlook(dict(policy, component="배당"), events, "20261116") is None
+    assert not disclosed_outlooks(["2026년 주주환원 잔여 재원은 약 55~75조원으로 예상"], SOURCE)
