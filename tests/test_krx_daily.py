@@ -52,17 +52,17 @@ def test_daily_records_tolerate_blank_dash_and_missing_ids():
     assert krx_daily.daily_records("20261016", None, None) == []
 
 
-# ── 보관 창 (최신 거래일 − 달력 5년 − 1주) ───────────────────────────────────────
+# ── 보관 창 (최신 거래일 − 달력 10년 − 1주) ───────────────────────────────────────
 
 @pytest.mark.parametrize("latest,lo", [
-    ("20261016", "20211009"),       # 달력 5년과 일주일
-    ("20261019", "20211012"),
-    ("20280229", "20230221"),       # 윤일 → 평년 2월 28일에서 7일
-    ("20270105", "20211229"),       # 연초 — 해를 넘는다
+    ("20261016", "20161009"),       # 달력 10년과 일주일
+    ("20261019", "20161012"),
+    ("20280229", "20180221"),       # 윤일 → 평년 2월 28일에서 7일
+    ("20270105", "20161229"),       # 연초 — 해를 넘는다
 ])
-def test_window_lo_is_five_calendar_years_and_one_week_back(latest, lo):
+def test_window_lo_is_ten_calendar_years_and_one_week_back(latest, lo):
     assert krx_daily.window_lo(latest) == lo
-    assert krx_daily.KEEP_YEARS == 5 and krx_daily.KEEP_EXTRA_DAYS == 7
+    assert krx_daily.KEEP_YEARS == 10 and krx_daily.KEEP_EXTRA_DAYS == 7
 
 
 @pytest.mark.parametrize("dd,today,n", [
@@ -262,27 +262,27 @@ def test_write_daily_same_ticker_twice_keeps_the_last_row():
 
 def test_prune_deletes_only_closed_or_cold_days_and_warns_about_the_rest(caplog):
     """보관 창 밖의 날 — 휴장일·콜드 보관본에 들어간 날만 지운다. 들어가지 않은 거래일은 남기고 경고한다(지운 뒤에는 되살릴 곳이 없다)."""
-    cands = [("20251008", 0, True, False),        # 휴장(행 없음)
-             ("20251010", 2764, False, True),     # 콜드에 있음
-             ("20251013", 2765, False, False),    # 콜드에 없음 → 남긴다
-             ("20251014", 2765, False, False)]
-    c = FakeConn(latest="20261021", cands=cands)                       # 창 첫날 20251014 미만이 후보(대역은 그대로 돌려준다)
+    cands = [("20161008", 0, True, False),        # 휴장(행 없음)
+             ("20161010", 2764, False, True),     # 콜드에 있음
+             ("20161013", 2765, False, False),    # 콜드에 없음 → 남긴다
+             ("20161014", 2765, False, False)]
+    c = FakeConn(latest="20261021", cands=cands)                       # 창 첫날 20161014 미만이 후보(대역은 그대로 돌려준다)
     with caplog.at_level("WARNING"):
         ok, n, pruned = krx_daily.write_daily(c, "20261021", [_row("005930")], [])
     assert ok and pruned == 10                                         # 대역: 지운 날 × 5행
     px = _entry(c, krx_daily.PRUNE_PX_SQL)
-    assert [str(d) for d in px[2][0]] == ["2025-10-08", "2025-10-10"]
+    assert [str(d) for d in px[2][0]] == ["2016-10-08", "2016-10-10"]
     day = _entry(c, krx_daily.PRUNE_DAY_SQL)
-    assert [str(d) for d in day[2][0]] == ["2025-10-08", "2025-10-10"]
+    assert [str(d) for d in day[2][0]] == ["2016-10-08", "2016-10-10"]
     cand = _entry(c, krx_daily.PRUNE_CANDIDATES_SQL)
-    assert str(cand[2][0]) == "2021-10-14"                             # window_lo(20261021)
+    assert str(cand[2][0]) == "2016-10-14"                             # window_lo(20261021)
     # 행이 있는 날(콜드)만, 지우기 직전에, 자기 SAVEPOINT 안에서 BRIN 요약을 지운다(휴장일은 행이 없어 뺀다)
     des = _entry(c, krx_daily.PRUNE_DESUMMARIZE_SQL)
-    assert des[2][:3] == ("krx_px_dd_brin", 16, 16) and [str(d) for d in des[2][3]] == ["2025-10-10"]
+    assert des[2][:3] == ("krx_px_dd_brin", 16, 16) and [str(d) for d in des[2][3]] == ["2016-10-10"]
     i = c.log.index(des)
     j = c.log.index(_entry(c, krx_daily.PRUNE_DESUMMARIZE_FN_EXISTS_SQL))     # 소유자 함수가 없는 DB — 직접 부른다
     assert c.log[j - 1] == ("savepoint",) and j + 1 == i and c.log[i + 1] == ("release",) and c.log.index(px) > i
-    assert any("콜드 보관본에 없어 지우지 않았다" in r.message and "20251013~20251014" in r.message for r in caplog.records)
+    assert any("콜드 보관본에 없어 지우지 않았다" in r.message and "20161013~20161014" in r.message for r in caplog.records)
 
 
 def test_prune_with_nothing_outside_the_window_deletes_nothing():

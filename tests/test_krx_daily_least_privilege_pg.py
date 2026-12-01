@@ -152,11 +152,11 @@ def test_writer_writes_a_day_with_new_tickers_and_reads_it_back_through_the_view
 def test_writer_prunes_cold_days_and_desummarizes_through_the_owner_function(ldb, caplog):
     owner, w = ldb
     with psycopg.connect(owner) as c:                       # 창 밖 옛 날 둘(콜드) — 소유자가 넣는다(백필·이관 몫)
-        put_daily(c, [(d, f"K{i:05d}", "KS", 100 + i, 1_000) for d in ("20200106", "20200107") for i in range(4)])
-        c.execute("UPDATE krx_day SET cold = true WHERE dd IN ('20200106', '20200107')")
+        put_daily(c, [(d, f"K{i:05d}", "KS", 100 + i, 1_000) for d in ("20150106", "20150107") for i in range(4)])
+        c.execute("UPDATE krx_day SET cold = true WHERE dd IN ('20150106', '20150107')")
         c.commit()
     with psycopg.connect(w) as c:                           # 함수가 실제로 요약을 지운다(행이 있는 범위 수)
-        assert c.execute(f"SELECT {krx_daily.PRUNE_DESUMMARIZE_FN}(%s::date[])", ([date(2020, 1, 6)],)).fetchone()[0] >= 1
+        assert c.execute(f"SELECT {krx_daily.PRUNE_DESUMMARIZE_FN}(%s::date[])", ([date(2015, 1, 6)],)).fetchone()[0] >= 1
         c.rollback()
     with caplog.at_level(logging.WARNING, logger="open_proxy_mcp.krx_daily"):
         with psycopg.connect(w) as c:
@@ -164,13 +164,13 @@ def test_writer_prunes_cold_days_and_desummarizes_through_the_owner_function(ldb
             c.commit()
     assert (ok, pruned) == (True, 8)
     assert not [r for r in caplog.records if "BRIN 요약 지우기 실패" in r.getMessage()]
-    assert _q(owner, "SELECT count(*) FROM krx_day WHERE dd IN ('20200106','20200107')") == [(0,)]
+    assert _q(owner, "SELECT count(*) FROM krx_day WHERE dd IN ('20150106','20150107')") == [(0,)]
     # 대조군: 함수 실행 권한이 없으면 직접 부르는 길로 떨어져 「소유자가 아님」으로 실패한다 — 그래도 지우기는 계속한다
     with psycopg.connect(owner, autocommit=True) as c:
         c.execute(f"REVOKE EXECUTE ON FUNCTION {FN} FROM {WRITER}")
     with psycopg.connect(owner) as c:
-        put_daily(c, [("20200108", f"K{i:05d}", "KS", 100 + i, 1_000) for i in range(4)])
-        c.execute("UPDATE krx_day SET cold = true WHERE dd = '20200108'")
+        put_daily(c, [("20150108", f"K{i:05d}", "KS", 100 + i, 1_000) for i in range(4)])
+        c.execute("UPDATE krx_day SET cold = true WHERE dd = '20150108'")
         c.commit()
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger="open_proxy_mcp.krx_daily"):

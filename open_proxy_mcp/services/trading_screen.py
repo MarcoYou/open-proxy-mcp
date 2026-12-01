@@ -3,7 +3,7 @@
 저장분에 이미 있는 자료만 읽는다(새 표·새 적재·외부 호출 없음 — DART 0콜, KRX 0콜):
   · 공식 지수 일별 종가 `krx_idx` + 계열 사전 `krx_idx_series`        → scope=index
   · 국고채 1년 금리 `ecos_rate`(series '1')                          → scope=rate
-  · 일별 시세 저장분 `krx_daily_v`(최근 약 5년) + 수정계수 원장 `krx_adj_events` → scope=quote 순위표·52주 고가/저가
+  · 일별 시세 저장분 `krx_daily_v`(최근 약 10년) + 수정계수 원장 `krx_adj_events` → scope=quote 순위표·52주 고가/저가
 
 ★ 52주 고가·저가는 **원 시세**(수정주가가 아니다)의 고가·저가 칸에서 읽는다. 52주 창 안에 액면분할·병합 같은 기준가 조정이 있으면 창 앞쪽 가격이
   다른 기준이라 고가·저가·대비가 틀린다(분할 0.1 이면 52주 고가가 현재가의 10배로 나온다). 그런 종목은 값을 만들지 않고 「조정 이벤트로 산출 불가」로 비운다.
@@ -360,7 +360,7 @@ _ADJ_SQL = ("SELECT ticker, event_dd, adj_factor, prev_close, base_price, market
             "AND COALESCE(event_type, '') <> 'tick_rounding' AND left(COALESCE(label_confidence, ''), 8) <> 'excluded'")
 _CAL_SQL = "SELECT min(dd), max(dd), max(dd) FILTER (WHERE dd <= %s) FROM krx_day WHERE n > 0"
 
-_RANK_METHOD = ("일별 시세 저장분(KRX 일별매매정보 원본, 최근 약 5년)의 기준일 단면. 종가·거래량·거래대금·시가총액은 그 날 실제 값이고 "
+_RANK_METHOD = ("일별 시세 저장분(KRX 일별매매정보 원본, 최근 약 10년)의 기준일 단면. 종가·거래량·거래대금·시가총액은 그 날 실제 값이고 "
                 "등락률은 KRX 공표값(기준가 대비)이다. 52주 고가·저가 = 기준일 −364일 이후 보관 행의 고가·저가 칸 최댓값·최솟값(거래 없는 날의 0 은 뺀다), "
                 "대비 = 종가 ÷ 52주 고가(저가) − 1, 신고가 = 기준일 고가가 52주 고가와 같음. 원 시세는 수정주가가 아니라서 52주 창 안에 "
                 "액면분할·병합 같은 기준가 조정이 있는 종목은 52주 칸을 비운다(조정 이벤트로 산출 불가).")

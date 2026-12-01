@@ -11,7 +11,7 @@
 ■ 이름 맞추기(`resolve` — 순수 함수): ① 정확(공백·쉼표·대소문자 무시, 업종 코드 G4530 포함) ② 별칭(바이오·헬스케어) ③ 부분 일치(두 글자 이상).
   하나로 정해지면 쓰고, 여럿이면 **추측하지 않고 후보를 보여 되묻는다**. 대분류와 중분류에 이름이 같고 그 날 구성도 같으면(에너지·소재·유틸리티)
   중분류로 풀고 밝힌다 — 구성이 다르면 되묻는다. KSIC(한국표준산업분류)는 이 서버의 업종 구성 축이 아니다 — 그렇게 안내한다.
-■ 날짜(`_pick_day`): 그 날 이하 가장 가까운 앞 거래일. 일별 보관 창(약 5년) 안이면 일별 시세(`krx_daily_v`), 더 오래되면 주간 시세(`krx_weekly`,
+■ 날짜(`_pick_day`): 그 날 이하 가장 가까운 앞 거래일. 일별 보관 창(약 10년) 안이면 일별 시세(`krx_daily_v`), 더 오래되면 주간 시세(`krx_weekly`,
   주 마지막 거래일 한 점 — 주간 해상도), 주간 구간보다 이르면 제공하지 않는다(그 앞은 종목별 연말 행뿐이라 구성이 불완전하다).
 ■ 분류: 그 날 이하 가장 최근 분류 스냅샷, 없으면 가장 이른 스냅샷을 **소급**(`scripts/krx_cap_agg.py` 와 같은 규칙). 소급 구간은 경고한다.
   스냅샷에 없는 종목(신규 상장·공급처가 분류를 안 준 종목)은 미분류로 밝히고 어느 업종에도 넣지 않는다.
@@ -269,7 +269,7 @@ async def _pick_day(as_of: str) -> DayPick:
     if req >= lo and pick:
         note = "" if pick == req else f"요청일 {req} 은 거래일이 아니어서(휴장·주말) 그 앞 거래일 {pick} 로 풀었다."
         return DayPick(dd=pick, daily_lo=lo, note=note)
-    # 일별 보관 창(약 5년)보다 오래됨 → 주간 시세
+    # 일별 보관 창(약 10년)보다 오래됨 → 주간 시세
     from open_proxy_mcp.services.price_multiple_data import _weekly_bounds
     _latest_wk, floor = await _weekly_bounds()
     if req < floor:

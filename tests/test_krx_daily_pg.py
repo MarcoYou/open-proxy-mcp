@@ -275,29 +275,29 @@ def test_write_daily_is_idempotent_for_the_same_day(pg17):
         assert c.execute("SELECT close FROM krx_daily WHERE ticker='005930'").fetchone()[0] == 72_000
 
 
-def test_rolling_window_is_five_years_and_only_cold_archived_days_are_deleted(pg17, caplog):
-    """보관 창 = 최신 거래일 − 달력 5년 − 1주. 그보다 오래된 날은 휴장일·콜드 보관본에 들어간 날(cold)만 지우고, 나머지는 남긴 채 경고한다."""
+def test_rolling_window_is_ten_years_and_only_cold_archived_days_are_deleted(pg17, caplog):
+    """보관 창 = 최신 거래일 − 달력 10년 − 1주. 그보다 오래된 날은 휴장일·콜드 보관본에 들어간 날(cold)만 지우고, 나머지는 남긴 채 경고한다."""
     _apply(pg17)
-    for d in ("20211001", "20211002", "20211010", "20211013"):
+    for d in ("20161001", "20161002", "20161010", "20161013"):
         _write(pg17, d, [_row("005930", 100), _row("000660", 200)], [_row("247540", 300)])
     with psycopg.connect(pg17, autocommit=True) as c:
-        c.execute("INSERT INTO krx_day (trd_dd, dd, n, closed) VALUES ('2021-10-03', '20211003', 0, true)")   # 개천절 휴장
-        c.execute("UPDATE krx_day SET cold = true WHERE dd = '20211001'")                                     # 2021년 보관본에 들어감
+        c.execute("INSERT INTO krx_day (trd_dd, dd, n, closed) VALUES ('2016-10-03', '20161003', 0, true)")   # 개천절 휴장
+        c.execute("UPDATE krx_day SET cold = true WHERE dd = '20161001'")                                     # 2016년 보관본에 들어감
     with caplog.at_level("WARNING"):
-        ok, n, pruned = _write(pg17, "20261016", [_row("005930", 101)], [])                                  # 창 첫날 20211009
-    assert ok and n == 1 and pruned == 3                                     # 20211001(콜드) 3행만 — 20211003 은 행 없는 휴장
+        ok, n, pruned = _write(pg17, "20261016", [_row("005930", 101)], [])                                  # 창 첫날 20161009
+    assert ok and n == 1 and pruned == 3                                     # 20161001(콜드) 3행만 — 20161003 은 행 없는 휴장
     with psycopg.connect(pg17) as c:
-        assert [r[0] for r in c.execute("SELECT dd FROM krx_day ORDER BY 1").fetchall()] == ["20211002", "20211010", "20211013", "20261016"]
-        assert c.execute("SELECT count(*) FROM krx_daily WHERE trd_dd = '20211002'").fetchone()[0] == 3        # 콜드에 없어 남았다
-    assert any("콜드 보관본에 없어 지우지 않았다" in r.message and "20211002" in r.message for r in caplog.records)
+        assert [r[0] for r in c.execute("SELECT dd FROM krx_day ORDER BY 1").fetchall()] == ["20161002", "20161010", "20161013", "20261016"]
+        assert c.execute("SELECT count(*) FROM krx_daily WHERE trd_dd = '20161002'").fetchone()[0] == 3        # 콜드에 없어 남았다
+    assert any("콜드 보관본에 없어 지우지 않았다" in r.message and "20161002" in r.message for r in caplog.records)
     with psycopg.connect(pg17, autocommit=True) as c:
-        c.execute("UPDATE krx_day SET cold = true WHERE trd_dd < '2026-01-01'")                              # 2021년 보관본을 올린 쪽이 켠다
+        c.execute("UPDATE krx_day SET cold = true WHERE trd_dd < '2026-01-01'")                              # 2016년 보관본을 올린 쪽이 켠다
     caplog.clear()
     with caplog.at_level("WARNING"):
-        assert _write(pg17, "20261019", [_row("005930", 102)], [])[2] == 6                                   # 다음 기록 때 창 밖(< 20211012) 둘을 지운다
+        assert _write(pg17, "20261019", [_row("005930", 102)], [])[2] == 6                                   # 다음 기록 때 창 밖(< 20161012) 둘을 지운다
     assert not any("콜드" in r.message for r in caplog.records)
     with psycopg.connect(pg17) as c:
-        assert [r[0] for r in c.execute("SELECT dd FROM krx_day ORDER BY 1").fetchall()] == ["20211013", "20261016", "20261019"]
+        assert [r[0] for r in c.execute("SELECT dd FROM krx_day ORDER BY 1").fetchall()] == ["20161013", "20261016", "20261019"]
         assert c.execute("SELECT count(*) FROM krx_px").fetchone()[0] == 3 + 1 + 1                           # 창 안의 날은 콜드여도 남는다
 
 

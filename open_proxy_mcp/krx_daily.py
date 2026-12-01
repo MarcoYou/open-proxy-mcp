@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""`krx_daily` — 최근 약 5년(최신 거래일 − 달력 5년 − 1주) 일별 시세(KRX 응답 전종목·전 필드) 저장·조회.
+"""`krx_daily` — 최근 약 10년(최신 거래일 − 달력 10년 − 1주) 일별 시세(KRX 응답 전종목·전 필드) 저장·조회.
 
 261018 신설(Supabase 재설계 3단계). 배경: `trading_data(scope="quote")` 가 하루 약 400번 KRX 를 불러 전종목 응답을
 버리고 한 줄만 캐시했고, 하루 첫 시세 질문은 KRX 갱신을 떠안아 2~12초를 기다렸다. KRX `stk_bydd_trd`·`ksq_bydd_trd`
@@ -12,7 +12,7 @@
   옛 이름 `krx_daily`(표)·`krx_daily_v`·`price_latest` 는 같은 칸의 **뷰**다 — 읽는 쪽은 그대로 읽는다.
   시가총액(= close × list_shrs)과 등락률은 **뷰**가 읽을 때 계산한다. `krx_daily_v` 는 직전 보관 행 대비(`chg`·`chg_pct`)와
   KRX 공표 대비(`krx_chg`·`krx_chg_pct` = 기준가 대비 — 휴장 다음 날·권리락일에도 공표값과 같다)를 함께 낸다.
-■ 보관: 최신 거래일 − 달력 5년 − 1주(그 날 포함) 이후. 거래일로 약 1,230일. 그보다 오래된 날은 **콜드 보관본에 들어간 날만**
+■ 보관: 최신 거래일 − 달력 10년 − 1주(그 날 포함) 이후. 거래일로 약 2,450일. 그보다 오래된 날은 **콜드 보관본에 들어간 날만**
   지운다(`krx_day.cold` — 보관본 연도 파일을 올린 쪽이 켠다). 들어가지 않은 날은 남기고 경고한다(지운 뒤에는 되살릴 곳이 없다).
 ■ 주간 닫기(261018, 재설계 5-1 쓰는 쪽): 이 저장분이 시세 기록의 **주(主)** 다. `krx_weekly` 는 **닫힌 주만** 담는다.
   종전에는 매 거래일 이번 주 `krx_weekly` 행을 지우고 다시 넣어 하루 약 2.2천 행의 죽은 행이 생겼다.
@@ -56,8 +56,8 @@ from open_proxy_mcp.market_codes import KS as MKT_KS
 
 logger = logging.getLogger(__name__)
 
-#: 보관 창 — 최신 거래일에서 달력으로 이만큼 전까지(그 날 포함). 거래일로 약 1,230일. 바꾸려면 이 두 값만.
-KEEP_YEARS = 5
+#: 보관 창 — 최신 거래일에서 달력으로 이만큼 전까지(그 날 포함). 거래일로 약 2,450일. 바꾸려면 이 두 값만.
+KEEP_YEARS = 10
 KEEP_EXTRA_DAYS = 7
 
 #: 갱신 담당 하나만 돌게 하는 `pg_try_advisory_lock` 키(고정). ASCII "OPMKRXD1" — 다른 용도와 겹치지 않는 값.
@@ -82,7 +82,7 @@ def _dd(d: date) -> str:
 def window_lo(latest: str) -> str:
     """보관 창의 첫날(YYYYMMDD, 그 날 포함) = 최신 거래일 − 달력 `KEEP_YEARS` 년 − `KEEP_EXTRA_DAYS` 일.
     같은 월·일이 없으면(2월 29일) 2월 28일에서 뺀다(`krx_retention.krx_weekly_cutoff` 와 같은 규칙).
-    예) 20261016 → 20211009. SQL 판(`MISSING_SQL` 안의 interval 계산)과 같은 값이다(시험이 대조)."""
+    예) 20261016 → 20161009. SQL 판(`MISSING_SQL` 안의 interval 계산)과 같은 값이다(시험이 대조)."""
     d = _d(latest)
     try:
         y = d.replace(year=d.year - KEEP_YEARS)
@@ -419,8 +419,8 @@ def closed_verdict(kospi_empty: bool, kosdaq_empty: bool, weekdays_since: int,
 # ── 갱신기가 읽는 달력 상태 ─────────────────────────────────────────────────
 
 #: 한 왕복으로 (저장된 최신 거래일, 메워야 할 평일들 — 최근 날부터). 메울 범위는 [max(보관 창 첫날, 달력 첫날), exp] —
-#: 저장분 **사이**와 그 뒤만 메운다(빈 DB 가 5년치를 스스로 받아 오지 않는다 — 과거 백필은 따로 한다).
-#: 보관 창 첫날 = 최신 − 5년 − 7일(`window_lo` 와 같은 규칙: PostgreSQL 의 date − interval '1 year' 도 2월 29일 → 2월 28일).
+#: 저장분 **사이**와 그 뒤만 메운다(빈 DB 가 10년치를 스스로 받아 오지 않는다 — 과거 백필은 따로 한다).
+#: 보관 창 첫날 = 최신 − 10년 − 7일(`window_lo` 와 같은 규칙: PostgreSQL 의 date − interval '1 year' 도 2월 29일 → 2월 28일).
 MISSING_SQL = f"""\
 WITH b AS (SELECT max(trd_dd) FILTER (WHERE n > 0) AS latest, min(trd_dd) AS first FROM krx_day)
 SELECT to_char(b.latest, 'YYYYMMDD'),

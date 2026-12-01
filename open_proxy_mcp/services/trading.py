@@ -9,7 +9,7 @@
   **전 종목**(우선주 포함) 합이다 — KRX 공표 시총과 같은 모집단. 표를 아예 나눠 뒀다(krx_cap_agg).
 
 ★ 주간 저장 시계열(`krx_weekly`)에는 OHLC·거래량·거래대금이 없다 — 종가·시총·상장주식수 3개뿐이다.
-  그 넷은 `scope=quote` 가 준다. **최근 약 5년(최신 거래일 − 5년 − 1주)은 DB**(일별 시세 저장분, 서버 백그라운드 갱신기가 매 거래일 채운다 — KRX 0콜),
+  그 넷은 `scope=quote` 가 준다. **최근 약 10년(최신 거래일 − 10년 − 1주)은 DB**(일별 시세 저장분, 서버 백그라운드 갱신기가 매 거래일 채운다 — KRX 0콜),
   그보다 오래된 날짜만 KRX 를 직접 불러 그 날짜만 준다(2콜, 전종목 응답은 날짜별 소형 LRU 에 2일치 보관).
   `scope=firm` 시계열의 **끝점**은 일별 저장분의 그 종목 최신 한 줄(`price_latest`)이다(261018) — 주간 표는 닫힌 주만 갖게 될 것이라
   「이번 주 최신값」을 주간 표에 기대지 않는다(`_with_daily_tail`).
@@ -61,7 +61,7 @@ _SCHEMES = {
     MID: "업종 중분류 28",
 }
 
-#: 과거일 시세의 **전종목 응답**을 날짜별로 2일치까지 보관하는 작은 LRU. 보관 창(최근 약 5년) 밖의 날짜를 조회하면 KRX 를
+#: 과거일 시세의 **전종목 응답**을 날짜별로 2일치까지 보관하는 작은 LRU. 보관 창(최근 약 10년) 밖의 날짜를 조회하면 KRX 를
 #: 2콜 부르는데, 종전에는 그 응답을 버리고 한 줄만 기억했다 — 한 사용자가 650종목을 훑으면 같은 날짜를 650번 불렀다(10/17 실제 사례).
 #: 이제 날짜당 1회다. 구조 {basDd: {단축코드: 줄인 행}}, 가장 오래 안 쓴 날짜부터 밀려난다. 줄인 행의 모양은 `_KRX_CACHE` 와 같다(`krx_api.ROW_KEYS`).
 #: `_KRX_CACHE`(32MB, 오늘 스냅샷)에는 넣지 않는다 — 임의 과거일 조회가 오늘 스냅샷을 밀어내면 `_market_for`(배수 산출)가
@@ -89,7 +89,7 @@ _FREQ_ALIASES = {
     "monthly": "monthly", "month": "monthly", "m": "monthly", "월간": "monthly", "월별": "monthly", "월": "monthly",
     "월말": "monthly", "월봉": "monthly",
 }
-#: 스코프마다 저장분이 줄 수 있는 해상도. 종목은 최근 약 5년이 일별 저장분에 있다. 시장·섹터 시총 집계는 주간 저장분뿐이다.
+#: 스코프마다 저장분이 줄 수 있는 해상도. 종목은 최근 약 10년이 일별 저장분에 있다. 시장·섹터 시총 집계는 주간 저장분뿐이다.
 _FREQ_SUPPORTED = {"firm": ("daily", "weekly", "monthly"), "market": ("weekly", "monthly"), "sector": ("weekly", "monthly")}
 
 
@@ -250,12 +250,12 @@ _FIRM_METHOD_TAIL = ("KRX 정보데이터시스템 → 주간 시세 저장분(�
                      "마지막 점은 주간 저장분보다 늦은 일별 시세 저장분의 그 종목 최신 거래일(매 거래일 갱신). "
                      "mktcap=상장주식수×종가(우선주는 별도 종목). "
                      "이 시계열에는 OHLC·거래량·거래대금이 없습니다 — `scope=quote` 참조.")
-#: 261031 일간 곡선(freq=daily) — 일별 시세 저장분(최근 약 5년)의 그 종목 전 거래일. 그보다 이른 요청 구간은 주간 점으로 앞에 잇는다.
-_FIRM_METHOD_DAILY = ("KRX 정보데이터시스템 → 일별 시세 저장분(최근 약 5년 — 최신 거래일 − 5년 − 1주, 매 거래일 갱신)의 그 종목 전 거래일. "
+#: 261031 일간 곡선(freq=daily) — 일별 시세 저장분(최근 약 10년)의 그 종목 전 거래일. 그보다 이른 요청 구간은 주간 점으로 앞에 잇는다.
+_FIRM_METHOD_DAILY = ("KRX 정보데이터시스템 → 일별 시세 저장분(최근 약 10년 — 최신 거래일 − 10년 − 1주, 매 거래일 갱신)의 그 종목 전 거래일. "
                       "그보다 이른 요청 구간은 주간 시세 저장분(주마다 그 주 마지막 거래일 한 점)으로 앞에 잇고 이음매는 `data.daily_from`. "
                       "mktcap=상장주식수×종가(우선주는 별도 종목). "
                       "이 시계열에는 OHLC·거래량·거래대금이 없습니다 — `scope=quote` 참조.")
-#: 일간 곡선 — 일별 저장분(`krx_daily` 뷰, 보관 창 약 5년)에서 그 종목의 요청 구간 전 거래일. 칸은 주간 질의와 같은 순서다.
+#: 일간 곡선 — 일별 저장분(`krx_daily` 뷰, 보관 창 약 10년)에서 그 종목의 요청 구간 전 거래일. 칸은 주간 질의와 같은 순서다.
 _FIRM_DAILY_SQL = ("SELECT trd_dd, market, close, close * list_shrs, list_shrs FROM krx_daily "
                    "WHERE ticker=%s AND trd_dd>=%s ORDER BY trd_dd")
 
@@ -379,9 +379,9 @@ async def build_firm_series_payload(company: str, format: str = "md",
         warns.append(weekly_cold_note(cold.first_cold, cold.seam))
     if want_daily and daily_from is None:
         warns.append("⚠ 일간 곡선을 요청했지만 일별 시세 저장분에서 이 종목 행을 읽지 못해 **주간**으로 답했습니다"
-                     "(`data.freq` = 실제 해상도). 일별 저장분은 최근 약 5년만 있습니다.")
+                     "(`data.freq` = 실제 해상도). 일별 저장분은 최근 약 10년만 있습니다.")
     elif daily_from and full[0]["asof"] < daily_from:
-        warns.append(f"일간은 {daily_from} 부터입니다(일별 시세 저장분 = 최근 약 5년). 그보다 이른 구간은 주마다 그 주 마지막 거래일 "
+        warns.append(f"일간은 {daily_from} 부터입니다(일별 시세 저장분 = 최근 약 10년). 그보다 이른 구간은 주마다 그 주 마지막 거래일 "
                      "한 점(주간)으로 앞에 이었습니다 — 이음매 `data.daily_from`.")
     if ev:
         warns.append(f"⚠ 구간 내 기준가 조정 {len(ev)}회 "
@@ -571,7 +571,7 @@ async def build_cap_agg_payload(scheme: str = "market", format: str = "md",
             "warnings": warns}
 
 
-# ── 3. 단일시점 시세 (OHLC·거래량·거래대금·등락률) — 최근 약 5년은 DB, 그 이전은 KRX 라이브 ──────────────
+# ── 3. 단일시점 시세 (OHLC·거래량·거래대금·등락률) — 최근 약 10년은 DB, 그 이전은 KRX 라이브 ──────────────
 _QUOTE_FIELDS = (
     ("TDD_CLSPRC", "close_krw", "종가"), ("TDD_OPNPRC", "open_krw", "시가"),
     ("TDD_HGPRC", "high_krw", "고가"), ("TDD_LWPRC", "low_krw", "저가"),
@@ -586,7 +586,7 @@ _QUOTE_KEEP_KEYS = krx_api.ROW_KEYS
 _METHOD_LIVE = ("KRX 정보데이터시스템 일별매매정보(stk/ksq_bydd_trd) 원본. "
                 "그 날짜 실제 체결가 — 수정주가가 아닙니다. "
                 "시가(TDD_OPNPRC)는 첫 체결가라 기준가와 다릅니다.")
-_METHOD_DB = ("KRX 정보데이터시스템 일별매매정보(stk/ksq_bydd_trd) 원본을 서버가 매 거래일 보관한 최근 약 5년(최신 거래일 − 5년 − 1주) 저장분. "
+_METHOD_DB = ("KRX 정보데이터시스템 일별매매정보(stk/ksq_bydd_trd) 원본을 서버가 매 거래일 보관한 최근 약 10년(최신 거래일 − 10년 − 1주) 저장분. "
               "그 날짜 실제 체결가 — 수정주가가 아닙니다. 시가는 첫 체결가라 기준가와 다릅니다. "
               "시가총액 = 종가 × 상장주식수. 대비·등락률 = KRX 공표값(기준가 대비 — 휴장 다음 날·권리락일에도 KRX 와 같습니다)을 함께 보관해 씁니다. "
               "공표값이 보관되지 않은 날만 직전 평일 종가 대비로 계산하고, 직전 평일 행이 없거나(휴장 다음 날·빠진 날) "
@@ -749,7 +749,7 @@ async def build_quote_payload(company: str, format: str = "md",
                               as_of: str = "") -> dict[str, Any]:
     """특정 거래일 전체 시세 — OHLC·거래량·거래대금·등락률.
 
-    ① `as_of` 가 비었거나 **보관 창(최근 약 5년) 안**이면 DB 한 왕복(KRX 0콜).
+    ① `as_of` 가 비었거나 **보관 창(최근 약 10년) 안**이면 DB 한 왕복(KRX 0콜).
     ② 더 오래된 날짜·휴장일·보관 구멍·DB 미연결이면 KRX 라이브(최대 2콜, 날짜별 LRU 라 같은 날짜는 1회)."""
     if not (company or "").strip():
         return _err(company, "invalid", "company 가 필요합니다 — 종목명 또는 6자리 코드.")
