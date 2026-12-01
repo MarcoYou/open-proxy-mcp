@@ -47,8 +47,24 @@ def disclosed_outlooks(lines, source, page=None):
                 prior_amount = money(previous["used"])
             records.append(dict(years=term, low=low, high=high, prior_years=prior_years,
                                 prior_amount=prior_amount, source=source, page=page,
-                                quote=text[match.start():match.end()+len(tail)].strip()))
+                                bridge=match["bridge"], quote=text[match.start():match.end()+len(tail)].strip()))
     return records
+
+
+def confirms_policy(event, rules):
+    """A fair disclosure can identify an existing policy before a periodic report cites it."""
+    for record in event.get("outlooks", []):
+        if not record["prior_years"]:
+            continue
+        rate = re.search(r"(?:FCF|잉여\s*현금\s*흐름|Free Cash Flow)\s*(?:의)?\s*(\d+(?:\.\d+)?)\s*%", record.get("bridge") or "", re.I)
+        if rate and any(
+            rule["component"] == "전체" and rule.get("field") == "fcf_krw"
+            and rule.get("rate") == rate[1] and not rule.get("rate_high")
+            and rule["years"] == record["prior_years"] + record["years"]
+            for rule in rules
+        ):
+            return True
+    return False
 
 
 def policy_outlook(policy, events, end):

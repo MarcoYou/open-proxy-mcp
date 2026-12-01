@@ -22,7 +22,7 @@ from .value_up_funding import (
     policies,
     reported_allocations,
 )
-from .value_up_outlook import disclosed_outlooks, policy_outlook
+from .value_up_outlook import confirms_policy, disclosed_outlooks, policy_outlook
 from .value_up_progress import multiyear_progress
 from .value_up_report_sections import periodic_receipt
 from . import forward_estimates
@@ -321,11 +321,12 @@ async def build_funding(client, company, events, start, end):
     reports, supplemental, paid, cancellations = [], [], set(), set()
     await bounded(collect_periodic(), 18, "정기보고서", None)
     cited = {date for e in supplemental for date in e["return_disclosure_dates"]}
+    confirmed_rules = policies([*events, *supplemental])
     for event in events:
         if (
             event["stage"] == "관련성 확인 필요"
-            and event["date"] in cited
-            and (event.get("formulas") or event.get("allocations"))
+            and ((event["date"] in cited and (event.get("formulas") or event.get("allocations")))
+                 or confirms_policy(event, confirmed_rules))
         ):
             event["stage"] = "보완 공정공시"
             event["notes"] = [n for n in event["notes"] if "연결 근거 미확인" not in n]

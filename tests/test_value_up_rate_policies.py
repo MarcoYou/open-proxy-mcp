@@ -253,7 +253,7 @@ def test_raw_report_uses_main_xml_and_completes_after_one_waiter_times_out(monke
 
 
 def test_company_outlook_reconciles_only_the_disclosed_period_at_the_cutoff():
-    from open_proxy_mcp.services.value_up_outlook import disclosed_outlooks, policy_outlook
+    from open_proxy_mcp.services.value_up_outlook import confirms_policy, disclosed_outlooks, policy_outlook
 
     def event(date, text):
         return dict(date=date, stage="본계획", outlooks=disclosed_outlooks([text], SOURCE))
@@ -263,6 +263,9 @@ def test_company_outlook_reconciles_only_the_disclosed_period_at_the_cutoff():
     revision = event("2026-11-16", "2026년 총 주주환원 규모는 약 95조원~115조원으로 예상")
     policy = dict(component="전체", years=[2024, 2025, 2026])
     events = [revision, prior]
+    rule = dict(policy, field="fcf_krw", rate="50")
+    assert confirms_policy(prior, [rule])
+    assert not confirms_policy(prior, [dict(rule, rate="30")])
     trillion = 10**12
     assert policy_outlook(policy, events, "20260820") is None
     earlier = policy_outlook(policy, events, "20261031")
