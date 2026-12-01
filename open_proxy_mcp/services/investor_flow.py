@@ -4,6 +4,7 @@ import asyncio
 import re
 
 from open_proxy_mcp import db
+from open_proxy_mcp.services.company import COMPANY_LOOKUP_NEXT_ACTION, company_not_found_warning
 from open_proxy_mcp.services.trading import _quoted_ticker, _resolve_listed
 from open_proxy_mcp.services.trading_screen import _norm_dd, _to_date
 
@@ -75,7 +76,9 @@ async def build_flow(
         if early:
             return {**early, "tool": "trading_data"}
         if not corp:
-            return error("not_found", "종목명을 찾지 못했습니다. 종목코드로도 조회할 수 있습니다.")
+            payload = error("not_found", company_not_found_warning(ticker, listed_only=True))
+            payload["next_actions"] = [COMPANY_LOOKUP_NEXT_ACTION]
+            return payload
         ticker = _quoted_ticker(corp)[0]
         if not ticker:
             return error("not_found", "이 회사의 거래소 종목코드를 확인할 수 없습니다.")
