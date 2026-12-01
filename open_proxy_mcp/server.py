@@ -816,6 +816,7 @@ class ApiKeyMiddleware:
         if opendart and scope.get("path", "").startswith("/mcp"):
             import time as _t
             start = _t.monotonic()
+            started_ns = _t.time_ns()
             buffered = []
             body = b""
             more = True
@@ -889,7 +890,10 @@ class ApiKeyMiddleware:
                 if message["type"] == "http.response.start":
                     rec["latency"] = int((_t.monotonic() - start) * 1000)
                     rec["status"] = message.get("status", 0)
-                    if not is_call:
+                    if not is_call and tool == "initialize" and scope.get("method") == "POST":
+                        usage.record(opendart, rec["status"], tool, rec["latency"],
+                                     initialize_started_ns=started_ns)
+                    elif not is_call:
                         usage.record(opendart, rec["status"], tool, rec["latency"])
                 elif message["type"] == "http.response.body" and is_call and not rec["done"]:
                     chunk = message.get("body", b"") or b""

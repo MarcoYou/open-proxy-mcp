@@ -724,3 +724,23 @@ def test_chart_widget_can_load_its_public_template_without_a_dart_key(client):
         r = _keyless(client, {"jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": {"uri": uri}})
         item = r.json()["result"]["contents"][0]
         assert item["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in item["text"]
+
+
+def test_only_keyed_initialization_provides_request_arrival(client, monkeypatch):
+    import time
+    from open_proxy_mcp import usage
+
+    starts = []
+    def capture(key, status, tool, *args, **kwargs):
+        if status == 200 and "initialize_started_ns" in kwargs:
+            starts.append((tool, kwargs["initialize_started_ns"]))
+
+    monkeypatch.setattr(usage, "record", capture)
+    before = time.time_ns()
+    assert _post(client, _INIT).status_code == 200
+    after = time.time_ns()
+    assert _post(client, _INIT, key="").status_code == 200
+    assert _post(client, {"jsonrpc": "2.0", "id": 5, "method": "ping"}).status_code == 200
+    assert len(starts) == 1
+    tool, started = starts[0]
+    assert tool == "initialize" and before <= started <= after

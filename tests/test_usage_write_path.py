@@ -414,3 +414,34 @@ def test_a_tripping_gatekeeper_keeps_the_rest_of_the_row(load_usage, monkeypatch
     assert _wait(lambda: len(_rows(seen)) == 1)
     row = dict(zip(usage._EVENT_COLUMNS, _rows(seen)[0]))
     assert row["tool"] == "trading_data" and row["scope"] is None and row["as_of"] is None
+
+
+def test_initialize_observer_runs_separately_from_tool_calls(pg17, load_usage):
+    import hashlib
+
+    _apply_ddl(pg17)
+    with _admin(pg17) as con:
+        con.execute("CREATE TABLE first_start(digest text PRIMARY KEY, stamp bigint NOT NULL)")
+        con.execute("CREATE TABLE observations(stamp bigint PRIMARY KEY)")
+        con.execute("""
+            CREATE FUNCTION public.on_start(text, bigint) RETURNS void LANGUAGE sql AS $$
+                INSERT INTO observations VALUES ($2) ON CONFLICT DO NOTHING;
+                INSERT INTO first_start VALUES ($1, $2) ON CONFLICT (digest)
+                DO UPDATE SET stamp = LEAST(first_start.stamp, excluded.stamp)
+            $$""")
+    usage = load_usage(pg17, _INITIALIZE_HOOK="public.on_start", _FLUSH_SEC=0.02)
+    usage.record("client", 200, "initialize", initialize_started_ns=50)
+    usage.record("CLIENT", 200, "company")
+    assert _wait(lambda: usage._telemetry["delivered"] == 2)
+    # Verify retries, later reconnects, out-of-order arrival, and a tool named initialize.
+    for stamp in (50, 90, 25):
+        usage.record("CLIENT", 200, "initialize", initialize_started_ns=stamp)
+    usage.record("tool-name", 200, "initialize")
+    usage.record("other-client", 406, "initialize", initialize_started_ns=10)
+    usage.record("ping-client", 200, "ping", initialize_started_ns=10)
+    usage.flush(timeout=5)
+    digest = hashlib.sha256(b"client").hexdigest()
+    with _admin(pg17) as con:
+        assert con.execute("SELECT * FROM first_start").fetchall() == [(digest, 25)]
+        assert con.execute("SELECT stamp FROM observations ORDER BY stamp").fetchall() == [(25,), (50,), (90,)]
+        assert con.execute("SELECT tool FROM ops_tool_calls").fetchall() == [("company",)]

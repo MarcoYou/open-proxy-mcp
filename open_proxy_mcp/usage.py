@@ -46,6 +46,8 @@ DB_PATH = os.environ.get("OPM_USAGE_DB_PATH", "/data/usage.db")
 OUTBOX_PATH = os.environ.get("OPM_USAGE_OUTBOX_PATH", DB_PATH + ".outbox")
 MACHINE = os.environ.get("FLY_MACHINE_ID", "local")
 _USE_PG = bool(DATABASE_URL)
+# 운영자가 설정하는 선택 훅. 스키마를 포함한 PostgreSQL 함수명이며 (키 해시, 요청 시작 ns)를 받는다.
+_INITIALIZE_HOOK = os.environ.get("OPM_INITIALIZE_HOOK", "")
 
 # 본인(운영자) 키 — 아예 기록하지 않음. 평문 미보관, SHA-256 해시로만 비교.
 #   6f02e8… = 운영자 opendart 키 1번 · fa30e2… = 2번 (평문·프리픽스는 주석에도 남기지 않음)
@@ -285,6 +287,24 @@ def _pg_write(con, batch):
     """
     # 컬럼명 명시 — 위치 의존 INSERT 는 ADD COLUMN 후 조용히 어긋난다(260704 사고).
     cur = con.cursor()
+    # 연결 관측과 도구 호출은 같은 송신함을 쓴다. 연결 관측은 전용 훅에만 전달한다.
+    starts = []
+    calls = []
+    for row in batch:
+        if row[0].startswith("init:"):
+            stamp, key = row[1:3]
+            starts.append((key, stamp))
+        else:
+            calls.append(row)
+    if starts:
+        from psycopg import sql
+        schema, function = _INITIALIZE_HOOK.split(".")
+        observe = sql.SQL("SELECT {}(%s, %s)").format(sql.Identifier(schema, function))
+        cur.executemany(observe, sorted(starts))
+    if not calls:
+        con.commit()
+        return
+    batch = calls
     cur.executemany(
         _insert_sql("ops_tool_calls", "%s") + " ON CONFLICT (event_id) DO NOTHING RETURNING event_id",
         batch, returning=True)
@@ -732,7 +752,7 @@ def record(opendart_key: str, status: int, tool=None, latency_ms=None, is_error=
            doc_mem_hits=None, doc_disk_hits=None, doc_misses=None, corp_codes=None,
            fetch_viewer=None, fetch_kind=None, web_wait_ms=None, weak_kinds=None,
            degraded=None, inflight=None, cpu_ms=None, lag_ms=None,
-           scope=None, as_of=None) -> None:
+           scope=None, as_of=None, *, initialize_started_ns=None) -> None:
     """요청 1건 기록. 요청 경로에서 호출 — 절대 예외를 던지지 않음, 절대 블록하지 않음(디스크도 안 만진다 — 송신함은 워커 몫).
     tool=호출한 MCP method/tool명, latency_ms=처리 시간(ms),
     is_error=tools/call 응답의 isError(툴 내부 실패; HTTP 200이어도 True 가능),
@@ -762,18 +782,22 @@ def record(opendart_key: str, status: int, tool=None, latency_ms=None, is_error=
     260810 에 그 연결을 끊었다가 260817 에 되돌렸다(모듈 상단 주석에 조건 셋)."""
     if not _RECORDING:
         return  # 로컬(pytest·pilot·스크립트)은 운영 통계를 오염시키지 않는다
-    # 핸드셰이크는 **쓰지 않는다**(260918). 읽는 쪽(통계 스크립트의 `is_protocol`)이 이미 전부
-    # 버리고 있었는데 쓰는 쪽은 그대로여서, 5일간 57,092행 중 83.6% 가 적히자마자 버려졌다.
-    # 계측할 것도 없다 — 이 경로는 status·latency 만 채우고 나머지 15개 컬럼이 NULL 이다.
-    if is_protocol(tool):
+    # 도구 사용 통계는 프로토콜 요청을 제외한다. 키를 보낸 초기화는 선택 훅이 있을 때만 전달한다.
+    observe_start = (
+        tool == "initialize" and initialize_started_ns is not None
+        and status == 200 and _USE_PG and bool(_INITIALIZE_HOOK)
+    )
+    if not observe_start and is_protocol(tool):
         return
     try:
         khash = hashlib.sha256(opendart_key.lower().encode()).hexdigest()
         if khash in SELF_HASHES:
             return  # 본인 키는 기록하지 않음
         _ensure_worker()
-        ts_ns = time.time_ns()
+        ts_ns = initialize_started_ns if observe_start else time.time_ns()
         ev_id = f"{ts_ns}-{MACHINE}-{next(_counter)}"
+        if observe_start:
+            ev_id = f"init:{ev_id}"
         codes = ",".join(corp_codes) if corp_codes else None
         try:
             scope_v, as_of_v = _call_dims(scope, as_of)
