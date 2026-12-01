@@ -123,7 +123,7 @@ def build_mcp() -> MCPServer:
             "in portfolio finish using the same batch_id and continue_analysis=true for large lists. That call checkpoints the issuer and returns the next issuer’s evidence. Submit the next judgments in this turn until all issuers are accounted for. "
             "If the receipts are known, finish needs no prior records. Use compare for completed reports: if the user gives a comparison number, pass it as batch_id and open the full roster directly. "
             "Show the final native portfolio widget before answering. Never count a prepared meeting as a recommendation.\n\n"
-            "Use the source tool for ordinary lookups and request format=chart on it for charts. If the result includes display, call its tool with its view_id in this same answer to open the prepared view. When a result has no display, answer in chat. Never invent a view_id. "
+            "Use the source tool for ordinary lookups and request format=chart on it for charts. If the result includes display, call its tool with its view_id in this same answer to open the prepared view. Reuse a value-up view already opened for the same company and period in this answer. When a result has no display, answer in chat. Never invent a view_id. "
             "Display the returned MCP App in the conversation. "
             "For ownership before and after a share transfer, request the transfer donut. "
             "Find the filing from the company and period yourself. If several different agreements fit, "

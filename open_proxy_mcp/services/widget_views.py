@@ -67,7 +67,7 @@ def offer_view(result):
         _views[handle] = View(hashlib.sha256(key.encode()).digest(), tool, now + _TTL, body)
     result.structured_content = {**(result.structured_content or {}), "display": {"tool": tool, "view_id": handle}}
     if "opm/value-up-query" in meta:
-        hint = (f'이행 내역·집행률·주당배당금 질문은 이 답변에서 display_value_up(view_id="{handle}")을 '
+        hint = (f'이행 내역·집행률·주당배당금 질문에 같은 회사·기간의 화면을 아직 열지 않았다면 display_value_up(view_id="{handle}")을 '
                 '지금 호출해 회사의 이행 화면과 재원·배분 근거를 받은 뒤 답하세요.')
         # Keep a JSON caller's first text block machine-readable.
         if result.content and isinstance(result.content[0], TextContent) and not result.content[0].text.lstrip().startswith("{"):
@@ -76,7 +76,8 @@ def offer_view(result):
             result.content.append(TextContent(type="text", text=hint))
         return
     result.content.append(TextContent(type="text", text=(
-        f"Open the prepared widget in this reply by calling {tool}(view_id=\"{handle}\")."
+        ("If this company and period are already displayed in this reply, reuse that view. Otherwise: " if tool == "display_value_up" else "")
+        + f"Open the prepared widget in this reply by calling {tool}(view_id=\"{handle}\")."
     )))
 
 

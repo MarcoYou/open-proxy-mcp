@@ -265,6 +265,9 @@ def _tracker_text(payload):
                              f"{benchmark['amount']:,}원 · {rates}")
     for pair in funding.get("distribution",{}).get("historic_pairs",[]):
         lines.append(f"- 회사 공시 과거 배분 · [{pair['quote']}]({pair['source']})")
+    for row in funding.get("distribution", {}).get("dps", []):
+        basis = "시장 컨센서스" if row["estimate"] else "보고 실적"
+        lines.append(f"- {row['period']} 주당배당금 {row['dps']:,}원 · {basis} · 기준일 {row['date']}")
     category = None
     for item in data.get("metrics", []):
         if item.get("category") != category:

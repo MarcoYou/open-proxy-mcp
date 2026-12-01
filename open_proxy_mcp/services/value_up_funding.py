@@ -188,6 +188,12 @@ def formula_rules(lines, source, page=None):
                 if explicit_return or (total_return and not cash_only)
                 else "배당"
             )
+            # A fixed annual dividend can be paid from a multi-year FCF pool.
+            # Bind the accumulation period to the input immediately before the percentage.
+            pooled_input = matched and re.search(
+                r"(?:\d+\s*년\s*간|정책\s*기간\s*동안)\s*(?:발생(?:하는|한|할)\s*)?(?:총\s*)?$",
+                clause[:match.start()],
+            )
             rules.append(
                 dict(
                     kind="formula",
@@ -203,7 +209,7 @@ def formula_rules(lines, source, page=None):
                     if upper
                     else ("하한" if "이상" in clause or "최소" in clause else "기준"),
                     annual=bool(re.search(r"연간|매년|매\s*사업연도|각\s*연도", clause))
-                    and "누적" not in clause,
+                    and "누적" not in clause and not pooled_input,
                     reason=reason,
                     quote=clause[:750],
                     source=source,

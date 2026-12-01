@@ -170,6 +170,15 @@ def test_cumulative_return_applies_to_all_returns_when_dividend_is_also_mentione
     assert not rule["annual"]
 
 
+def test_annual_fixed_dividend_does_not_split_a_multi_year_fcf_pool():
+    (rule,) = formula_rules([
+        "2024년부터 2026년까지 3년간 발생하는 잉여현금흐름의 50%를 재원으로 활용하여 "
+        "연간 9.8조원 수준의 정규배당을 유지하되 잔여 재원은 추가로 환원할 계획입니다"
+    ], SOURCE)
+    event = dict(date="2026-11-16", stage="본계획", formulas=[rule])
+    assert [p["years"] for p in policies([event])] == [[2024, 2025, 2026]]
+
+
 def test_named_metric_with_dated_target_excludes_prior_and_conditional_figures():
     rows = observations(
         [
