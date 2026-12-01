@@ -153,3 +153,15 @@ def test_read_only_ir_discovery_in_mcp():
         assert tool["inputSchema"]["required"] == ["company"]
         result = rpc("tools/call", {"name": "ir_materials", "arguments": {"company": "삼성전자", "page": 2}})
         assert "자료를 먼저 선택" in result["content"][0]["text"]
+
+
+def test_kakao_earnings_links_use_quarter_row_and_exclude_fact_sheet():
+    from bs4 import BeautifulSoup
+    html = """<table><tr><td>2026년도 3분기 실적발표</td><td>
+        <a href="/6111.pdf">실적보고서 PT<span>다운로드</span></a>
+        <a href="/6112.pdf">Fact Sheet(PDF)<span>다운로드</span></a></td></tr>
+        <tr><td>2026년도 2분기 실적발표</td><td><a href="/6030.pdf">실적보고서 PT</a></td></tr></table>"""
+    assert list(ir_materials.archive_entries(BeautifulSoup(html, "html.parser"), "035720")) == [
+        ("/6111.pdf", "2026년도 3분기 실적발표", ""),
+        ("/6030.pdf", "2026년도 2분기 실적발표", ""),
+    ]

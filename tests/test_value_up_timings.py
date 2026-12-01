@@ -70,7 +70,7 @@ def test_value_up_payload_exposes_plan_status_and_nullable_result(monkeypatch):
         2. 주요 내용 1) 2025년 이행현황 - ROE 8.5%로 개선
         3. 결정일자 2025-11-27
         """,
-        "202411270001": """
+        "20241127800001": """
         1. 계획서 명칭 2024년 테스트 기업가치 제고 계획
         2. 주요 내용 1) 중장기 목표 - ROE 10% 이상 목표
         3. 결정일자 2024-11-27
@@ -84,7 +84,7 @@ def test_value_up_payload_exposes_plan_status_and_nullable_result(monkeypatch):
             "flr_nm": "테스트",
         },
         {
-            "rcept_no": "202411270001",
+            "rcept_no": "20241127800001",
             "rcept_dt": "20241127",
             "report_nm": "기업가치제고계획(자율공시)",
             "flr_nm": "테스트",
@@ -99,14 +99,24 @@ def test_value_up_payload_exposes_plan_status_and_nullable_result(monkeypatch):
     monkeypatch.setattr(vu, "_search_value_up_items", fake_search)
     monkeypatch.setattr(vu, "_search_kind_value_up_items", _fake_search_kind_value_up_items)
 
+    async def attachments(_client, receipt, cutoff):
+        assert receipt == "20241127000001" and cutoff >= receipt[:8]
+        return [{"title": "CEO Investor Day", "url": "https://example.org/day.pdf"},
+                {"title": "Value-up Program", "url": "https://example.org/plan.pdf"}], []
+
+    monkeypatch.setattr(vu, "kind_pdf_files", attachments)
     payload = asyncio.run(vu.build_value_up_payload("삼성전자", scope="summary", year=2025))
     data = payload["data"]
 
     assert data["latest"]["category"] == "progress"
-    assert data["latest_plan"]["rcept_no"] == "202411270001"
+    assert data["latest_plan"]["rcept_no"] == "20241127800001"
     assert data["latest_status"]["rcept_no"] == "202511270001"
     assert data["latest_status"]["implementation_sections"][0]["tag"] == "implementation_status"
     assert data["latest_result"] is None
+    assert data["latest_plan"]["acptno"] == "20241127000001"
+    assert [(item["title"], item["pdf_index"]) for item in data["latest_plan"]["pdf_attachments"]] == [
+        ("Value-up Program", 2), ("CEO Investor Day", 1),
+    ]
 
 
 def test_value_up_payload_promotes_explicit_result_when_found(monkeypatch):

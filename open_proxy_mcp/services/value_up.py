@@ -10,6 +10,11 @@ import re
 import time
 from typing import Any
 
+import httpx
+
+from open_proxy_mcp.dart.as_of import get_strict_as_of
+from open_proxy_mcp.services.rcept_channel import kind_acptno_for
+from open_proxy_mcp.services.value_up_attachments import kind_pdf_files
 from open_proxy_mcp.dart.client import DartClientError, get_dart_client
 from open_proxy_mcp.services.company import _company_id, resolve_company_query
 from open_proxy_mcp.services.company import company_not_found_warning
@@ -1055,6 +1060,23 @@ async def build_value_up_payload(
             plan_title=latest_plan_info["plan_title"],
             note="가장 최신 본계획/개정계획. 무엇을 하겠다는 계획인지 확인하는 기준 문서.",
         )
+        plan = data["latest_plan"]
+        receipt = plan["acptno"] or kind_acptno_for(plan["rcept_no"])
+        if scope in {"plan", "summary"} and receipt and not get_strict_as_of():
+            try:
+                files, notes = await asyncio.wait_for(kind_pdf_files(client, receipt, requested_end), timeout=12)
+            except (ValueError, httpx.HTTPError, asyncio.TimeoutError):
+                warnings.append("밸류업 본계획의 첨부 목록을 확인하지 못했습니다.")
+            else:
+                # Keep the viewer index even when a companion presentation is listed first.
+                attachments = [{**item, "pdf_index": i} for i, item in enumerate(files, 1)]
+                plan["pdf_attachments"] = sorted(
+                    attachments, key=lambda item: not re.search(
+                        r"밸류\s*업|기업\s*가치\s*제고|value[\s_-]*up", item["title"], re.I
+                    )
+                )
+                plan["acptno"] = receipt
+                warnings.extend(notes)
         if latest_plan_info["implementation_sections"]:
             data["latest_plan"]["implementation_sections"] = latest_plan_info["implementation_sections"]
     else:

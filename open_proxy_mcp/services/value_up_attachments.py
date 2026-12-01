@@ -120,6 +120,13 @@ async def kind_attachments(client, receipt, cutoff, remaining, *, read=True):
     return attachments, warnings
 
 
+async def kind_pdf_files(client, receipt, cutoff):
+    records, notes = await kind_attachments(client, receipt, cutoff, 8, read=False)
+    files = [{"title": item["title"], "url": item["source_url"]} for item in records
+             if urlsplit(item["source_url"]).path.lower().endswith(".pdf")]
+    return files, notes
+
+
 async def filing_attachments(client, item, cutoff, budget, mentioned):
     rc = item.get("rcept_no")
     attachments, warnings = [], []

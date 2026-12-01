@@ -3,7 +3,6 @@ import asyncio
 import json
 import re
 import sys
-from urllib.parse import urlsplit
 
 import httpx
 from mcp.types import CallToolResult, ImageContent, TextContent
@@ -12,7 +11,7 @@ from open_proxy_mcp.clock import today_kst
 from open_proxy_mcp.dart.as_of import get_as_of, get_strict_as_of, publication_day
 from open_proxy_mcp.dart.client import get_dart_client
 from .charter_documents import MAX_DOCUMENT_BYTES
-from .value_up_attachments import _kind_bytes, kind_attachments
+from .value_up_attachments import _kind_bytes, kind_pdf_files
 
 
 _slots = asyncio.Semaphore(2)
@@ -46,11 +45,9 @@ async def attachment_page(receipt, page, index):
     client = get_dart_client()
     viewer = f"https://kind.krx.co.kr/common/disclsviewer.do?method=search&acptno={receipt}"
     try:
-        records, notes = await kind_attachments(client, receipt, cutoff, 8, read=False)
+        files, notes = await kind_pdf_files(client, receipt, cutoff)
     except (ValueError, httpx.HTTPError):
         return f"첨부 목록을 읽지 못했습니다. [KIND 공시]({viewer})"
-    files = [{"title": r["title"], "url": r["source_url"]} for r in records
-             if urlsplit(r["source_url"]).path.lower().endswith(".pdf")]
     if not 1 <= index <= len(files):
         return f"KIND 접수번호 {receipt}에서 확인된 PDF {len(files)}건. [첨부 목록]({viewer}) " + " ".join(notes)
     return await original_page(client, files[index - 1], page, viewer, notes, {

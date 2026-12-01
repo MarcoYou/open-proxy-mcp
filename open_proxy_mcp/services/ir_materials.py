@@ -21,6 +21,8 @@ KIND = "https://kind.krx.co.kr/corpgeneral/irschedule.do"
 LIBRARY = KIND + "?method=searchIRScheduleMain&gubun=iRMaterials"
 # Only fetch links published on these archives, within the corresponding file host and path.
 ARCHIVES = {
+    "035720": ("카카오", "https://www.kakaocorp.com/ir/referenceRoom/earningsAnnouncement?lang=ko",
+               "t1.kakaocdn.net", r"/kakaocorp/admin/ir/results-announcement/\d+\.pdf"),
     "005930": ("삼성전자", "https://www.samsung.com/sec/ir/financial-information/earnings-release/",
                "images.samsung.com", r"/kdp/ir/events/[\w./%-]+\.pdf"),
     "028260": ("삼성물산", "https://www.samsungcnt.com/ir/event-earnings/ir-event.do",
@@ -94,6 +96,13 @@ async def official_bytes(client, url, limit):
 
 
 def archive_entries(soup, code):
+    if code == "035720":
+        for row in soup.select("tr"):
+            title = row.find("td")
+            for anchor in row.select("a[href]"):
+                if title and "실적보고서 PT" in anchor.get_text(" ", strip=True):
+                    yield anchor["href"], title.get_text(strip=True), ""
+        return
     if code == "005380":
         for item in soup.select(".announce-block-box"):
             title = item.select_one(".title")
