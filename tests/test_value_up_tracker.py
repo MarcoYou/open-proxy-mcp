@@ -254,6 +254,13 @@ def test_app_prioritises_return_metrics_and_preserves_qualitative_sources(monkey
         assert display["tool"] == "display_value_up"
         shown = rpc("tools/call", {"name": display["tool"], "arguments": {"view_id": display["view_id"]}})
         assert shown["_meta"] == reply["_meta"]
+        direct = rpc("tools/call", {"name": "display_value_up", "arguments": {
+            "company": "예시", "start_date": "20250101", "end_date": "20261231"}})
+        assert not direct.get("isError")
+        assert "display" not in direct.get("structuredContent", {})
+        assert direct["_meta"]["opm/value-up"]["data"]["metrics"] == reply["_meta"]["opm/value-up"]["data"]["metrics"]
+        assert action in direct["content"][0]["text"]
+        assert rpc("tools/call", {"name": "display_value_up", "arguments": {}})["isError"]
         data = reply["_meta"]["opm/value-up"]["data"]
         assert list(dict.fromkeys(m["category"] for m in data["metrics"])) == [
             "주주환원", "실적", "환원재원", "자본구조", "투자", "기타 정량지표"]

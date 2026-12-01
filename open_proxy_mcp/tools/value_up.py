@@ -294,6 +294,16 @@ def _tracker_text(payload):
     return "\n".join(lines)
 
 
+def _tracker_response(payload):
+    from ._meeting_views import MeetingText
+
+    if payload.get("status") == "ambiguous":
+        return _render_ambiguous(payload)
+    if "events" not in payload.get("data", {}):
+        return _render_error(payload)
+    return MeetingText(_tracker_text(payload), "opm/value-up", payload)
+
+
 def register_tools(mcp):
 
     @mcp.tool()
@@ -315,14 +325,15 @@ def register_tools(mcp):
         ir_read: str = "auto",
     ) -> str:
         """desc: 기업 IR 실적발표 자료 및 기업가치제고계획(밸류업) 공시. 주주환원 **정책·미래 약속**. 자사주 소각 이행 교차참조 포함.
+        밸류업 플랜 이행 내역·목표 대비 진척·주주환원 집행과 예상 DPS를 함께 물으면 display_value_up에 회사명을 보내 이행 화면과 근거를 먼저 받는다. IR·첨부·명단은 아래 범위를 사용한다.
         ir: IR·실적발표는 scope=ir_materials. 자료만 요청하면 company로 목록을 조회해 최신 일치 자료의 [원본 PDF 열기](url)를 첫 줄에 표시한다. 공지가 있으면 링크 다음에 전달한다. year·quarter는 지정된 경우 사용. 내용 질문은 같은 조건·document_id와 ir_read=index로 쪽 목록을 보고, 근거 쪽을 page와 ir_read=auto로 읽는다. 표지의 분기와 행·열·단위를 대조해 금액과 [원본 N쪽 열기](source)를 함께 답한다. 텍스트가 깨지면 함께 온 이미지를 읽고, 금액과 열의 대응이 여전히 불분명하고 이미지가 없을 때만 같은 쪽을 ir_read=table_image로 재확인한다. 분기 미확인·불일치와 공시 게재처를 구분한다. ir_source=auto/kind/official, 행사일은 start_date/end_date.
         밸류업 자료 요청은 summary/plan의 latest_plan.pdf_attachments 원본 링크를 먼저 제시한다. 쪽을 읽을 때 선택한 첨부의 pdf_index와 본계획의 acptno를 사용한다. IR도 요청하면 ir_materials를 함께 조회한다.
         attachment: 첨부 PDF 내용·도표를 보려면 scope=attachment, kind_acptno=KIND 접수번호, page=원본 쪽(1부터). 고배당기업 명단의 kind_acptno로 바로 이어간다. pdf_index로 같은 공시의 다른 PDF를 선택한다. 이미지형 자료는 반환된 쪽 이미지를 직접 읽고 출처 쪽을 인용한다.
         list: KIND 공식 저PBR기업은 scope=low_pbr_list, 배당소득 분리과세 고배당기업 명단은 scope=high_dividend_list. company 생략 시 시장 전체. 회사명 또는 종목코드로 등재 여부를 조회한다. market=KOSPI/KOSDAQ, page는 1부터, page_size는 1~3000. 저PBR의 year/start_date/end_date는 공표일 기준, 고배당의 year는 최근 종료 사업연도.
         when: 밸류업 계획, ROE/PBR/배당성향 목표, 자사주 소각 계획 등 미래 약속. 실제 배당은 `dividend_disclosure`, 자사주 사실은 `treasury_share`.
         rule: DART I 밸류업 키워드 → 없으면 KIND 0184 fallback. 공시 카테고리: plan/progress/meta_amendment(고배당기업 재공시). 최신이 meta_amendment면 실계획 본문을 latest_plan으로 별도. summary/commitments에 24개월 자사주 이벤트 treasury_cross_ref 포함.
-        scope: `summary` / `plan` 원문 발췌 / `commitments` 핵심 약속 + **수치 목표↔실적 대조표** + 이행 교차참조 / `timeline` 공시 이력 / `tracker` 밸류업 이행 추적 앱. 공시별 목표·실적, 예고·주기 변경, 보완 공정공시와 첨부 원문. 회사 공시 재원 산식·연간 컨센서스, 배당/자사주 집행·결의·잔여, 과거 배분 이력. 이행 추적 요청에는 tracker를 사용한다.
-        commitments: 「목표 대비 어디까지 왔나」는 여기서 본다. `numeric_targets` 는 회사 원문에서 뽑은
+        scope: `summary` / `plan` 원문 발췌 / `commitments` 핵심 약속 + **수치 목표↔실적 대조표** + 이행 교차참조 / `timeline` 공시 이력 / `tracker` 밸류업 이행 추적 앱. 공시별 목표·실적, 예고·주기 변경, 보완 공정공시와 첨부 원문. 회사 공시 재원 산식·연간 컨센서스, 배당/자사주 집행·결의·잔여, 과거 배분 이력. 화면을 열 때는 display_value_up(company), 데이터만 필요하면 tracker를 사용한다.
+        commitments: 수치 목표의 상세 판정 근거를 조회한다. `numeric_targets` 는 회사 원문에서 뽑은
           수치 목표(`target_text` = 원문 조각)에 최신 실적을 붙인 것이다. 실적값은 이 도구가 새로
           계산하지 않고 `financial_metrics`(재무비율) · `price_multiple_data`(PER/PBR·배당수익률)가
           내는 값을 그대로 가져온다 — **`actual_basis`(사업연도·연결·확정/정정·주가 기준일)를 반드시
@@ -359,12 +370,10 @@ def register_tools(mcp):
         )
         if format == "json":
             return as_pretty_json(payload)
+        if scope == "tracker":
+            return _tracker_response(payload)
         if payload.get("status") == "ambiguous":
             return _render_ambiguous(payload)
         if payload.get("status") == "error" and "events" not in payload.get("data", {}):
             return _render_error(payload)
-        if scope == "tracker":
-            from ._meeting_views import MeetingText
-
-            return MeetingText(_tracker_text(payload), "opm/value-up", payload)
         return _render(payload, scope)
