@@ -251,7 +251,7 @@ _RATE_SQL = (
 _RATE_NOT_IN_DB = ("기준금리",)
 _RATE_SERIES_WORDS = ("국고채", "국채", "1년", "금리")      # 이 말이 들어 있으면(또는 비었으면) 국고채 1년으로 읽는다
 _RATE_OTHER_WORDS = ("기준금리", "환율", "달러", "usd", "cd", "콜", "회사채", "3년", "5년", "10년")
-_RATE_METHOD = ("한국은행 ECOS 국고채 1년 금리(연 %, 일별). 다른 경제지표는 scope=macro에서 조회합니다.")
+_RATE_METHOD = ("한국은행 ECOS 국고채 1년 금리(연 %, 일별). 다른 경제지표는 매크로 지표에서 조회합니다.")
 _RATE_MD_MONTHS = 13
 
 
@@ -279,7 +279,7 @@ async def build_rate_payload(name: str = "", since: str = "", as_of: str = "", f
     low = nm.lower().replace(" ", "")
     if nm and any(w in low for w in _RATE_OTHER_WORDS) and "국고채1년" not in low:
         return _err(nm, "no_data",
-                    f"「{nm}」은 이 서버 DB 에 없습니다 — 지원하는 다른 금리·환율은 scope=macro 목록에서 확인하세요. "
+                    f"「{nm}」은 이 서버 DB 에 없습니다 — 지원하는 다른 금리·환율은 매크로 지표 목록에서 확인하세요. "
                     "값을 지어내지 않습니다. 국고채 1년이면 이름 없이 `scope=\"rate\"` 로 부르세요.")
     if nm and not any(w in low for w in _RATE_SERIES_WORDS):
         return _err(nm, "no_data", f"「{nm}」을 금리 계열로 읽지 못했습니다 — 이 서버 DB 의 금리는 국고채 1년(일별)뿐입니다.")
@@ -313,7 +313,7 @@ async def build_rate_payload(name: str = "", since: str = "", as_of: str = "", f
     fq = _rate_freq(freq, len(view))
     series = _rate_downsample([{"asof": d, "rate": round(v, 3)} for d, v in view], fq)
     warns = [f"기준일 {hi_dd} — 보관된 최신 값입니다.",
-             "원/달러 환율과 다른 만기 금리는 scope=macro에서 조회합니다."]
+             "원/달러 환율과 다른 만기 금리는 매크로 지표에서 조회합니다."]
     if ad and ad != hi_dd:
         warns.append(f"요청한 as_of {ad} 는 관측이 없는 날이거나 보관된 최신일보다 늦어, 그 이하 가장 늦은 관측일 {hi_dd} 로 답했습니다.")
     if sd and sd < obs[0][0]:

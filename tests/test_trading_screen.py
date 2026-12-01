@@ -300,7 +300,7 @@ def test_rate_latest_and_changes(fdb):
     assert d["range"]["from"] == "20251021" and d["range"]["max"]["rate"] == 3.71        # 기본 구간 = 최근 1년
     assert d["not_in_db"] == ["기준금리"]
     md = _call(scope="rate")
-    assert "국고채 1년 금리 — 연 3.688%" in md and "scope=macro" in md
+    assert "국고채 1년 금리 — 연 3.688%" in md and "매크로 지표" in md
 
 
 def test_rate_since_widens_the_series(fdb):
