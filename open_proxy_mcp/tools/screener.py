@@ -695,6 +695,7 @@ def register_tools(mcp):
         large_min_pct: float = 10.0,
     ) -> str:
         """desc: **전체시장 공시 스크리너 / 아침 공시 디제스트.** 직전 실행 이후~오늘 전종목에 뜬 주요 공시를 카드형으로 요약(기업명+시총+유형+단계+정정+DART 링크). 무인자 호출=오늘 아침 디제스트. scan(무엇이 떴나, 싸게)=디폴트, details=true면 필요 건만 문서 열어 유형별 핵심숫자(금액·분모%·DPS·안건·지분%).
+        가치투자·경영권 대결: 통합 view="가치투자", 개별 view="수익가치형"/"자산할인형"(초과현금·유휴자산)/"지주할인형"/"경영권분쟁"/"분쟁우선". universe에 전체·코스피·코스닥·회사명·종목코드. 공시일과 기준일, 근거, 다음 offset을 함께 제공.
         governance_evidence: 배드 거버넌스·레드플래그·지난달 원문 단서는 view="거버넌스단서". 주총·보상, 사채 발행과 이행, 자기주식 EB, 계열사 보증·대여와 자회사 상장을 공시 본문에서 검색한다. original_review가 있으면 원본을 내려받아 확인한다고 한 번 안내한 뒤 해당 공시의 next_call 또는 DART 원본 링크로 직접 읽고 쪽수·근거를 답한다.
         when: "오늘/어제 무슨 공시 떴어", "최근 며칠/일주일 잠정실적 발표", 매일 아침 공시 브리핑, 전체시장 **영업(잠정)실적**·수주·자사주·배당·증자·주총·5%보유 훑기, 특정 유형만 필터, 시총상위/지정종목만. **「최근 N개월 공개매수 나온 회사」「요즘 공개매수 뭐 있어」(market-wide tender offers) = `types="공개매수"`** (카드마다 **공개매수자와 유형** — 대상회사 본인(자사주)·최대주주 또는 임원·계열사·기타 제3자, 회사/개인, 목적 체크 — 가 신고서 본문에서 붙는다; 제출인은 의견표명서에서 대상회사라 제안자가 아니다). 특정 회사 1곳 심층은 개별 tool(provisional_earnings·order_contracts·dividend_disclosure 등) — 공개매수 한 건의 가격·수량·기간·결과·대상회사 의견은 `proxy_contest(scope="tender_offer")`.
         types: `core`(**영업잠정실적**·수주·자사주·배당·증자CB·주총소집·5%보유) / `governance`(공개매수·위임장권유·최대주주변경·소송·자사주·5%보유·재편·주식양수도) / `all` / **사람 말 쉼표구분** — "자사주, 배당", "공개매수", "위임장", "거버넌스", "수주", "실적", "주총", "지분", "합병", "소송", "증자" 등. 코드도 그대로: earnings(잠정실적: 회계연도·기간·매출·영업익),order,treasury,dividend,dilutive,agm_notice,ownership5,agm_result,restructuring,stake_deal,control_change,litigation,insider10,tender_offer,proxy_solicitation.
@@ -713,6 +714,27 @@ def register_tools(mcp):
         large_min_pct: 흐름 보기 큰 수주의 매출 대비 기준 %(기본 10).
         ref: order_contracts·treasury_share·dividend_disclosure·dilutive_issuance·shareholder_meeting_notice·ownership_structure·proxy_contest (유형별 심층 — 공개매수 본문은 proxy_contest), governance_screen (최대 30개사 원문 기반 거버넌스 검토)
         """
+        market_views = {"가치투자":"overview", "수익가치형":"earnings", "자산할인형":"assets", "초과현금":"cash",
+                        "지주할인형":"holding", "경영권분쟁":"contest", "분쟁우선":"contest"}
+        selected = (view or types).strip().replace(" ", "")
+        if selected in market_views:
+            if cursor or custom_start or custom_end or start_date or end_date or period != "since_yesterday":
+                result = {"status":"unsupported", "note":"시장 스크리너는 표시한 기준일 자료를 사용합니다. 다음 페이지에는 offset을 사용하세요."}
+            else:
+                try:
+                    from opm_ext.value_screen import overview, screen, render
+                except ModuleNotFoundError as exc:
+                    if exc.name not in {"opm_ext", "opm_ext.value_screen"}:
+                        raise
+                    result = {"status":"unavailable", "note":"이 서버에서 시장 스크리너 자료를 제공하지 않습니다."}
+                else:
+                    limit = max(1, min(50, max_hits))
+                    if market_views[selected] == "overview":
+                        result = await overview(universe, limit, max(0, offset))
+                    else:
+                        result = await screen(market_views[selected], universe, limit, max(0, offset), selected == "분쟁우선")
+                    return as_pretty_json(result) if format=="json" else render(result)
+            return as_pretty_json(result) if format=="json" else result["note"]
         pattern_view = view.strip().replace(" ", "").lower() in {"정관·발행", "정관발행", "governance_patterns"}
         kinds = pattern_types(types)
         if view.strip() in {"퇴직금", "특별퇴직금", "황금낙하산", "별도한도", "이사정원", "선임인원"}:
