@@ -8,7 +8,7 @@ data_source: [일별 시세 저장분(공표 전일대비 포함), 주간 시세
 related_disclosures: []
 related_concepts: [시가총액, 배당수익률, 단위-표기-규약]
 created: 2026-10-22
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 # performance_analysis
@@ -46,7 +46,7 @@ performance_analysis(target="005930, 000660", scope="series", format="json")    
 | basis | str | no | `price`(가격 수익률) / `total`(세전 총수익 — 배당 재투자) | "price" |
 | rebalance | str | no | `none`(시작 비중에서 표류) / `monthly` / `quarterly`(새 달·분기 첫 거래일에 목표 비중으로) | "none" |
 | rf | str | no | 무위험 금리. 비우면 ECOS 국고채 1년, 숫자(연 %)를 주면 고정 금리 | "" |
-| freq | str | no | `daily` / `weekly`. 비우면 자동 — 기간 전체가 일별 보관 창(약 1년) 안이면 daily, 아니면 weekly. 창 밖에서 daily 를 요구하면 `invalid` | "" |
+| freq | str | no | `daily` / `weekly`. 비우면 자동 — 기간 전체가 일별 보관 창(약 5년) 안이면 daily, 아니면 weekly. 창 밖에서 daily 를 요구하면 `invalid` | "" |
 | format | str | no | `md` / `json` / `chart` | "md" |
 
 ## 출력 schema (json)

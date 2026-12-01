@@ -150,3 +150,11 @@ def test_market_daily_answers_weekly_and_says_so(monkeypatch):
     assert "주간으로 답했습니다" in p["warnings"][0]
     p = asyncio.run(T.build_cap_agg_payload("market", freq="분봉"))
     assert p["status"] == "invalid"
+
+
+def test_daily_history_uses_prices_older_than_the_weekly_window(monkeypatch):
+    daily = [_r("20220103", 72000), _r("20220104", 73000), *DAILY]
+    _route(monkeypatch, daily=daily)
+    result = asyncio.run(T.build_firm_series_payload("삼성전자", since="20220101", freq="daily"))
+    assert result["data"]["daily_from"] == "20220103"
+    assert result["data"]["series"][1]["asof"] == "20220104"

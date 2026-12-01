@@ -11,7 +11,7 @@
 ■ 구성은 시작일 시점으로 고정한다 — 나중에 편입·상장한 종목이 과거로 들어가지 않게. 업종 문구는 시작일의 분류 스냅샷으로 풀리고, 시총 순위·지수 문구는 이 서버가
   보관한 **최신 거래일** 구성이라(`membership_lookahead`) 시작일에 아직 없던 종목은 가격이 없어 빠진다. 기간 중 상장폐지는 마지막 거래일 뒤 0% 현금이다.
 ■ 비중: 구성요소 안 가중은 `weights`(시총 = 시작일 기준 시총 / 동일), 바스켓은 적은 비중. 이후 비중은 표류하고 `rebalance` 로 되돌린다.
-■ 해상도: 기간이 일별 보관 창(약 1년) 안이면 일별, 아니면 주간(주 마지막 거래일 한 점). 3년 밖 주간은 콜드 서빙본에서 잇고 못 읽으면 DB 하한으로 자른다(부분 곡선 없음).
+■ 해상도: 기간이 일별 보관 창(약 5년) 안이면 일별, 아니면 주간(주 마지막 거래일 한 점). 3년 밖 주간은 콜드 서빙본에서 잇고 못 읽으면 DB 하한으로 자른다(부분 곡선 없음).
 ■ 벤치마크: 공식 지수(`krx_idx_series` 이름 — 외국주 제외, 가격지수) 또는 계산 벤치마크(유니버스 문구). 「코스피 전체」·「코스닥 전체」는 **우선주를 뺀** 보통주 시총 가중이고(261023 — 업종 구성·시총 순위 유니버스 「코스피 전체」와 같은 모집단. 우선주는 성과 분석 대상이 아니다)
   전일 기준가 시총으로 매일 비중을 잡는다(DB 집계 한 질의). 그 밖의 유니버스 문구는 시작일 구성을 고정해 시총 가중으로 표류시킨다. Brinson 업종 분해는 구성 이력이 있는 계산
   벤치마크만 된다.
@@ -811,7 +811,11 @@ async def _build_index_portfolio(ctx: Ctx, spec: str, name: str) -> tuple[Portfo
         if got is None:
             raise _db_fail()
         levels = dict(got)
-        dates = [d for d in (ctx.dates or []) if d in levels]
+        grid = ctx.dates or []
+        # 오래된 주말 종가만 있는 구간을 일간 변동성·낙폭의 입력으로 쓰지 않는다.
+        last = max((i for i, d in enumerate(grid) if d in levels), default=-1)
+        first = 1 + max((i for i in range(last) if grid[i] not in levels), default=-1)
+        dates = grid[first:last + 1]
         truncated = bool(dates) and dates[0] != ctx.base
     else:
         await _weekly_bounds_once(ctx)
@@ -830,10 +834,9 @@ async def _build_index_portfolio(ctx: Ctx, spec: str, name: str) -> tuple[Portfo
         dates = [base] + [d for d in grid if base < d <= ctx.end] if base else []
         truncated = bool(base) and not on_or_before
     if len(dates) < 2:
-        raise Invalid("no_data", f"공식 지수 「{hit.name}」의 그 기간 종가가 둘 이상 없습니다 — 기간을 넓히거나 시작일을 늦춰 보세요(지수 이력은 최근 3년뿐입니다).")
+        raise Invalid("no_data", f"공식 지수 「{hit.name}」의 그 기간 종가가 둘 이상 없습니다 — 주간 해상도를 선택하거나 최근 기간으로 조회하세요.")
     if truncated:
-        ctx.warn("index_truncated", f"요청한 시작일 {_ymd(plan.since_req)} 은 공식 지수 「{hit.name}」의 DB 이력(첫 관측 {_ymd(dates[0])}) 앞이라 시작을 {_ymd(dates[0])} 로 잘랐다 — "
-                                    "그 앞 지수 값은 DB 에 없다.")
+        ctx.warn("index_truncated", f"요청한 시작일 {_ymd(plan.since_req)} 은 공식 지수 「{hit.name}」의 요청 해상도에서 연속 관측을 확보한 시작일보다 일러 {_ymd(dates[0])} 부터 계산했다.")
     ctx.base, ctx.dates = dates[0], dates
     lv = {d: levels[d] for d in dates}
     if any(v <= 0 for v in lv.values()):
@@ -845,7 +848,7 @@ async def _build_index_portfolio(ctx: Ctx, spec: str, name: str) -> tuple[Portfo
     pf = Portfolio([comp], [], {}, pm.Simulation([], rp), [info], dates, plan.freq, levels=lv)
     if plan.freq == "weekly":
         ctx.warn("index_weekly_resolution", "주간 계산이다 — 지수의 주 마지막 거래일 종가 한 점씩만 써서 변동성·최대낙폭이 주간 종가 기준이다. 그 주 안에서 일어난 낙폭과 변동은 놓칠 수 있다"
-                                            "(그 사이 낙폭을 보려면 시작일을 일별 보관 창(약 1년) 안으로).")
+                                            "(그 사이 낙폭을 보려면 시작일을 일별 보관 창(약 5년) 안으로).")
     return pf, hit, series
 
 

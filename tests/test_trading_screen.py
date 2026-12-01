@@ -298,9 +298,9 @@ def test_rate_latest_and_changes(fdb):
     assert ch["1w"]["base_dd"] == "20261014" and ch["1w"]["change_bp"] == -1.2          # 3.688 − 3.700
     assert ch["ytd"]["base_dd"] == "20251230" and ch["ytd"]["change_bp"] == 63.8        # 3.688 − 3.05
     assert d["range"]["from"] == "20251021" and d["range"]["max"]["rate"] == 3.71        # 기본 구간 = 최근 1년
-    assert d["not_in_db"] == ["기준금리", "원/달러 환율"]
+    assert d["not_in_db"] == ["기준금리"]
     md = _call(scope="rate")
-    assert "국고채 1년 금리 — 연 3.688%" in md and "기준금리와 원/달러 환율은 이 서버 DB 에 없습니다" in md
+    assert "국고채 1년 금리 — 연 3.688%" in md and "scope=macro" in md
 
 
 def test_rate_since_widens_the_series(fdb):
@@ -308,7 +308,7 @@ def test_rate_since_widens_the_series(fdb):
     assert r["data"]["range"]["from"] == "20250102" and r["data"]["range"]["min"]["rate"] == 2.9
 
 
-@pytest.mark.parametrize("ask", ["기준금리", "원달러 환율", "USD/KRW", "회사채", "국고채 3년", "CD금리"])
+@pytest.mark.parametrize("ask", ["기준금리", "국고채 5년", "CD금리"])
 def test_rate_other_series_are_not_in_db_and_no_value_is_made(fdb, ask):
     r = json.loads(_call(company=ask, scope="rate", format="json"))
     assert r["status"] == "no_data" and "data" not in r
@@ -546,7 +546,7 @@ def test_single_company_quote_response_is_unchanged(fdb, monkeypatch):
 
 def test_unknown_scope_message_lists_index_and_rate(fdb):
     r = json.loads(_call(scope="nope", format="json"))
-    assert r["status"] == "invalid" and "`firm / quote / market / sector / universe / index / rate` 중 선택" in r["warnings"][0]
+    assert r["status"] == "invalid" and "`firm / quote / market / sector / universe / index / rate / macro` 중 선택" in r["warnings"][0]
 
 
 # ── ④ 지수 구성종목 표의 시총 비중 ────────────────────────────────────────────

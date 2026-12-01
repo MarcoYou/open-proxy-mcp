@@ -1,4 +1,4 @@
-"""trading_data(scope=quote) — 최근 약 1년은 DB, 그 이전은 KRX 라이브(날짜별 LRU) · 요청 경로는 KRX 를 부르지 않는다.
+"""trading_data(scope=quote) — 최근 약 5년은 DB, 그 이전은 KRX 라이브(날짜별 LRU) · 요청 경로는 KRX 를 부르지 않는다.
 
 네트워크 0 · 운영 DB 0 — `read_quote`·KRX 호출을 가짜로 바꿔 끼워 갈림길과 호출 수를 검사한다.
 """
@@ -80,7 +80,7 @@ def test_recent_day_is_answered_from_db_with_zero_krx_calls(monkeypatch):
                           "mktcap_krw": 420_294_092_462_000, "list_shrs": 5_919_637_922, "change_pct": 1.43}
     assert isinstance(d["quote"]["change_pct"], float)                       # Decimal 이 JSON 으로 새지 않는다
     assert d["price_adjusted"] is False and p["warnings"] == []
-    assert "최근 약 1년" in d["method"] and "실제 체결가" in d["method"] and "KRX 공표값" in d["method"]
+    assert "최근 약 5년" in d["method"] and "실제 체결가" in d["method"] and "KRX 공표값" in d["method"]
 
 
 def test_db_and_live_payloads_have_the_same_shape_and_values():

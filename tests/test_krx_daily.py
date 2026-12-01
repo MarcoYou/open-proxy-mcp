@@ -52,17 +52,17 @@ def test_daily_records_tolerate_blank_dash_and_missing_ids():
     assert krx_daily.daily_records("20261016", None, None) == []
 
 
-# ── 보관 창 (최신 거래일 − 달력 1년 − 1주) ───────────────────────────────────────
+# ── 보관 창 (최신 거래일 − 달력 5년 − 1주) ───────────────────────────────────────
 
 @pytest.mark.parametrize("latest,lo", [
-    ("20261016", "20251009"),       # 운영 실측: 이 창에 거래일 249일
-    ("20261019", "20251012"),
-    ("20280229", "20270221"),       # 윤일 → 평년 2월 28일에서 7일
-    ("20270105", "20251229"),       # 연초 — 해를 넘는다
+    ("20261016", "20211009"),       # 달력 5년과 일주일
+    ("20261019", "20211012"),
+    ("20280229", "20230221"),       # 윤일 → 평년 2월 28일에서 7일
+    ("20270105", "20211229"),       # 연초 — 해를 넘는다
 ])
-def test_window_lo_is_one_calendar_year_and_one_week_back(latest, lo):
+def test_window_lo_is_five_calendar_years_and_one_week_back(latest, lo):
     assert krx_daily.window_lo(latest) == lo
-    assert krx_daily.KEEP_YEARS == 1 and krx_daily.KEEP_EXTRA_DAYS == 7
+    assert krx_daily.KEEP_YEARS == 5 and krx_daily.KEEP_EXTRA_DAYS == 7
 
 
 @pytest.mark.parametrize("dd,today,n", [
@@ -275,7 +275,7 @@ def test_prune_deletes_only_closed_or_cold_days_and_warns_about_the_rest(caplog)
     day = _entry(c, krx_daily.PRUNE_DAY_SQL)
     assert [str(d) for d in day[2][0]] == ["2025-10-08", "2025-10-10"]
     cand = _entry(c, krx_daily.PRUNE_CANDIDATES_SQL)
-    assert str(cand[2][0]) == "2025-10-14"                             # window_lo(20261021)
+    assert str(cand[2][0]) == "2021-10-14"                             # window_lo(20261021)
     # 행이 있는 날(콜드)만, 지우기 직전에, 자기 SAVEPOINT 안에서 BRIN 요약을 지운다(휴장일은 행이 없어 뺀다)
     des = _entry(c, krx_daily.PRUNE_DESUMMARIZE_SQL)
     assert des[2][:3] == ("krx_px_dd_brin", 16, 16) and [str(d) for d in des[2][3]] == ["2025-10-10"]

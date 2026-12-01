@@ -30,8 +30,7 @@
       20191227 은 [20191223, 20191229] 주의 보통 주간 점이다 — 5-1(10-18)에서 실제 마지막 거래일 12/30 을 되살린 뒤 20191227 2,324행이
       롤링 대상으로 바뀐 것은 술어 결함이 아니라 정의대로다(그 행은 콜드 서빙본에 같은 값으로 있다 — 지우는 쪽은 서빙 가드 S7 를 거친다).
       옛 정의(ISO 주 그대로)였다면 12/30 이 다음 해 첫 주에 섞여 지워졌고 12/27 이 연말 행으로 남았다 — 그 결함은 5-1 에서 고쳤다.
-    ■ 일별 보관 창(약 1년 — `krx_daily.window_lo`)은 3년보다 짧아, 하한보다 이른 행은 전부 닫힌 주 압축 표 `krx_wk` 에 있다
-      (261019 재설계 v03 C4 — `krx_weekly` 가 뷰일 때). 그래서 롤링 대상은 `krx_wk` 만으로 정확히 셀 수 있다(`prune_where_wk`).
+    ■ 일별 시세는 5년 보관하므로 오래된 주 닫는 값도 일별 표에 남는다. 아래 주간 정리는 압축 표에 실제로 있는 행만 다룬다.
 
 순수 함수만 둔다 — DB·시계·네트워크를 부르지 않는다. 호출부가 **그 시점 표의 `max(price_dd)`**
 를 `latest_dd` 로 넘긴다(서버도 오늘 날짜가 아니라 저장된 최신 주를 넘겨야 표를 자르는 쪽과 어긋나지 않는다).
@@ -325,9 +324,7 @@ def prune_statement(latest_dd: str, *, table: str = "krx_weekly") -> tuple[str, 
 
 def prune_where_wk(latest_dd: str, *, alias: str = "w") -> tuple[str, tuple]:
     """**지울 행** 조건의 압축 표 판 — `krx_weekly` 가 뷰일 때(261019 재설계 v03 C4) 실제 행이 있는 `krx_wk`(tid, wk_dd date)에 건다.
-    반환 (SQL 조각, 파라미터 (하한, 하한)). `prune_where` 와 같은 (종목, 날짜) 집합이다(번호 ↔ 종목은 1:1, 날짜는 같은 날 —
-    시험 `test_prune_where_wk_matches_the_view_predicate`). 하한보다 이른 행은 전부 `krx_wk` 에 있으므로(일별 보관 창 약 1년 < 3년)
-    연말 행 묶음도 `krx_wk` 만으로 정확하다. 실제로 지우는 쪽(D6 롤링)은 이 술어에 서빙 가드(S7)를 더해 쓴다."""
+    압축 표 자체에서 종목별 연말 행을 보존한다. 일별 표의 주 닫는 행은 일별 보관 기준을 따른다."""
     a = _ident(alias)
     sql = (f"{a}.wk_dd < to_date(%s, 'YYYYMMDD') AND NOT EXISTS (SELECT 1 FROM ("
            "SELECT tid, max(wk_dd) AS wk_dd FROM krx_wk GROUP BY tid, extract(year FROM wk_dd) "

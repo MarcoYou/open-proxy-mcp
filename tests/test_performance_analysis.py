@@ -1014,3 +1014,11 @@ def test_series_benchmark_starts_at_zero_where_the_benchmark_starts_not_at_the_t
     assert [r["bench_cum_pct"] for r in ser] == [None, 0.0, pytest.approx(5.0, abs=1e-6), pytest.approx(10.0, abs=1e-6)]     # 대상 첫 행에 0% 를 위장하지 않는다
     assert [r["bench_point"] for r in ser] == [None, 1000.0, 1050.0, 1100.0]
     assert ser[-1]["cum_pct"] == pytest.approx(120.0, abs=1e-6)
+
+
+def test_sparse_index_week_close_points_are_not_counted_as_daily_returns(world):
+    world.index_by_sid[1] = [(d, 1000 + i) for i, d in enumerate(DAYS) if i != 1]
+    p = run(target="코스피", since=DAYS[0], freq="daily")
+    assert p["status"] == "ok"
+    assert p["data"]["period"]["start"] == DAYS[2]
+    assert "index_truncated" in p["warning_codes"]

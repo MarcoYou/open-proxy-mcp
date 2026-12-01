@@ -174,7 +174,7 @@ def test_a_closed_day_never_overwrites_a_trading_day_and_writing_rows_reopens_it
 def test_sql_window_start_matches_the_python_definition(db, latest):
     url, _ = db
     with psycopg.connect(url) as c:
-        got = c.execute("SELECT to_char((to_date(%s, 'YYYYMMDD') - interval '1 year' - interval '7 days')::date, 'YYYYMMDD')",
+        got = c.execute("SELECT to_char((to_date(%s, 'YYYYMMDD') - interval '5 years' - interval '7 days')::date, 'YYYYMMDD')",
                         (latest,)).fetchone()[0]
     assert got == krx_daily.window_lo(latest)
 
@@ -203,10 +203,10 @@ def test_missing_days_never_reach_before_the_window_or_backfill_an_empty_table(d
         with psycopg.connect(url, autocommit=True) as c:
             return c.execute(sql, params).fetchall()
     assert krx_daily.missing_days(read, "20261016") == (None, ["20261016"])          # 빈 달력 — 기대 거래일만(1년치를 스스로 받지 않는다)
-    _write(url, "20250901", [_row("005930", 1)], [])                                 # 아주 오래된 날 하나 + 최근
+    _write(url, "20210901", [_row("005930", 1)], [])                                 # 아주 오래된 날 하나 + 최근
     _write(url, "20261014", [_row("005930", 1)], [])
     latest, missing = krx_daily.missing_days(read, "20261016")
-    assert latest == "20261014" and min(missing) >= krx_daily.window_lo("20261014")   # 창 첫날(20251007) 이전은 메우지 않는다
+    assert latest == "20261014" and min(missing) >= krx_daily.window_lo("20261014")   # 창 첫날(20211007) 이전은 메우지 않는다
     assert missing[:2] == ["20261016", "20261015"]
 
 
@@ -359,14 +359,14 @@ def test_pruned_space_reused_by_new_days_does_not_widen_the_brin_for_older_slice
         _write(url, dd, [_row(t, 1_000 + i, cmp=0) for i, t in enumerate(tickers)], [])
         with psycopg.connect(url, autocommit=True) as c:
             c.execute("VACUUM (ANALYZE) krx_px, krx_day")
-    old = ["20250106", "20250107", "20250108"]
+    old = ["20210106", "20210107", "20210108"]
     for dd in old + ["20251201"]:
         put(dd)
     with psycopg.connect(url, autocommit=True) as c:
         c.execute("UPDATE krx_day SET cold = true WHERE dd = ANY(%s)", (old,))
         base = _lossy(c, date(2025, 12, 1))
-        old_last = c.execute("SELECT max((ctid::text::point)[0]) FROM krx_px WHERE trd_dd < '2025-02-01'").fetchone()[0]
-    put("20260116")                                                              # 창 첫날 20250109 — 콜드 세 날을 지운다
+        old_last = c.execute("SELECT max((ctid::text::point)[0]) FROM krx_px WHERE trd_dd < '2021-02-01'").fetchone()[0]
+    put("20260116")                                                              # 창 첫날 20210109 — 콜드 세 날을 지운다
     with psycopg.connect(url, autocommit=True) as c:
         assert c.execute("SELECT count(*) FROM krx_day WHERE dd = ANY(%s)", (old,)).fetchone()[0] == 0
     for dd in ("20260119", "20260120", "20260121"):                              # 지운 자리를 다시 쓴다
