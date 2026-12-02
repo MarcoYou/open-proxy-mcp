@@ -10,6 +10,8 @@ related: [order_contracts, treasury_share, dividend_disclosure, dilutive_issuanc
 
 # screener — 전체시장 공시 스크리너 / 아침 디제스트
 
+감사위원 사임 후 분리선출 사례는 `officer_change` 공시로 후보를 좁히고 회사별로 종전 임기·사임·선출 공시를 대조한다. 후보 목록은 해당 기간의 조회 범위에 한정된다.
+
 전체시장에 뜬 주요 공시를 **한 번의 호출로 훑어** 카드형으로 요약하는 **Action Tool**. 1순위 유즈는
 **매일 아침 출근길 공시 알람 디제스트** — "직전 실행 이후~오늘 전종목에 뭐가 떴나"를 폰에서 훑기 좋게
 (기업명 + 시총 + 유형 + 단계 + 정정 프리픽스 + 분모% + DART 링크). 벤치마크는 텔레그램 AWAKE.

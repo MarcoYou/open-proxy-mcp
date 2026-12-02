@@ -14,6 +14,8 @@ updated: 2026-10-25
 
 # financial_metrics
 
+분기 추이 기본 응답은 비교 가능한 수치가 있으면 매출과 영업이익률 차트를 함께 준비한다.
+
 ## 한 줄 요약
 DART 재무 4 endpoint 통합 — 수익성/안정성/현금흐름/운전자본 회전일수/회계 risk 지표. 한국 표준(연결, 지배주주 귀속). 듀퐁 3단 분해, FCF, NWC, CCC, accruals_gap, 감사의견 추이 자동 산출.
 
@@ -76,7 +78,7 @@ financial_metrics(
 | years | int | no | yearly/audit_opinion 누적 연수 (**상한 10** — 초과 요청은 줄이고 그 사실을 warning 으로 알린다) | 3 |
 | consolidated | bool | no | True=CFS(연결, 한국 표준), False=OFS(별도) | True |
 | sj_div | list[str] | no | `accounts` 전용 — 재무제표 종류 필터(`BS`·`IS`·`CIS`·`CF`·`SCE`). 미지정이면 전부 | - |
-| format | str | no | "md" / "json" | "md" |
+| format | str | no | `auto` / `md` / `json` / `chart` | "auto" |
 
 scope:
 - `summary`: 1 사업연도 56개 핵심 지표 (수익성/듀퐁/안정성/현금흐름/운전자본/회계risk/배당유보/NAV)

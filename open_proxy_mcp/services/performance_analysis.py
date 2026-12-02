@@ -1408,6 +1408,10 @@ def _assemble(subject: str, ctx: Ctx, pf: Portfolio, bench: Bench | None, rf_acc
     metrics = _risk_metrics(rp, dates, rf_acc)
     relative = _relative(rp, bench, dates, rf_acc) if bench is not None else None
     label = " + ".join(c.label for c in pf.comps) if parsed.blend else pf.comp_info[0].get("label_resolved") or pf.comps[0].label
+    if not parsed.blend and len(pf.positions) == 1:
+        position = pf.positions[0]
+        if len(pf.comps[0].basket or {}) == 1 or subject in {position.name, position.ticker}:
+            label = (position.name + " · " + position.ticker) if position.name not in ("", "-") else position.ticker
     asof_all = [i.get("membership_asof") for i in pf.comp_info if i.get("membership_asof")]
     lookahead = [i for i in pf.comp_info if i.get("kind") == "universe" and (i.get("membership_asof") or "") > dates[0]]
     extras: dict[str, Any] = {}

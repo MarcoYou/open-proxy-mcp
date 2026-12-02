@@ -718,9 +718,17 @@ def test_failure_axis_is_separate_from_retry_axis():
 
 
 def test_chart_widget_can_load_its_public_template_without_a_dart_key(client):
-    from open_proxy_mcp.tools._charts import CHART_URIS
+    from open_proxy_mcp.tools._charts import CHART_URIS, VALUE_UP_URIS
 
-    for uri in CHART_URIS:
+    tools = _keyless(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+    for tool in tools.json()["result"]["tools"]:
+        meta = tool.get("_meta", {})
+        if tool["name"] in {"display_chart", "display_value_up"}:
+            assert meta["ui/resourceUri"] == meta["ui"]["resourceUri"] == meta["openai/outputTemplate"]
+        else:
+            assert "ui/resourceUri" not in meta
+
+    for uri in (*CHART_URIS, *VALUE_UP_URIS):
         r = _keyless(client, {"jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": {"uri": uri}})
         item = r.json()["result"]["contents"][0]
         assert item["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in item["text"]

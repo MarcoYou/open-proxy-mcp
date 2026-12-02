@@ -242,7 +242,7 @@ def test_only_display_requests_mount_financial_widget(monkeypatch):
         return {"corp_name": company, "corp_code": "00126380", "stock_code": "005930"}, None
 
     monkeypatch.setattr(price_multiple_data, "_resolve_listed", resolve)
-    monkeypatch.setattr(dd, "year_range", lambda market: (2025, 2025))
+    monkeypatch.setattr(dd, "year_range", lambda market: (2024, 2025))
     rows = [{"bsns_year": 2025, "row_status": "확정", "stock_kind": "보통", "dps_krw": 100}]
     monkeypatch.setattr(dd, "firm_history", lambda *args: {"status": "ok", "annual": rows})
     monkeypatch.setattr(dd, "payment_counts", lambda *args: {"rows": []})
@@ -277,6 +277,21 @@ def test_only_display_requests_mount_financial_widget(monkeypatch):
         assert shown["_meta"] == result["_meta"]
         assert "<svg" in shown["_meta"]["opm/chart"]["svg"]
         assert shown["_meta"]["opm/chart"]["table"]
+
+        def firm(**options):
+            return rpc("tools/call", {"name": "dividend_data", "arguments": {"company": "삼성전자", **options}})
+
+        assert "display" not in firm().get("structuredContent", {})
+        rows.append({**rows[0], "bsns_year": 2024, "dps_krw": 90})
+        history = firm()
+        handoff = history["structuredContent"]["display"]
+        assert handoff["tool"] == "display_chart"
+        assert handoff["view_id"] in history["content"][0]["text"].splitlines()[0]
+        plain = firm(format="md")
+        assert plain["content"][0]["text"] in history["content"][0]["text"]
+        assert "display" not in plain.get("structuredContent", {})
+        opened = rpc("tools/call", {"name": "display_chart", "arguments": {"view_id": handoff["view_id"]}})
+        assert opened["_meta"]["opm/chart"]["table"] == history["_meta"]["opm/chart"]["table"]
         wrong = rpc("tools/call", {"name": "display_value_up", "arguments": {"view_id": display["view_id"]}})
         assert wrong["isError"]
         result = rpc("tools/call", {"name": "dividend_data", "arguments": {"scope": "market", "format": "chart"}})

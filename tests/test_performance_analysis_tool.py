@@ -75,7 +75,7 @@ def test_registered_in_runtime_with_catalog_style_description():
     assert list(props)[:1] == ["target"] and mine.input_schema["required"] == ["target"]
     assert {"weights", "since", "as_of", "benchmark", "scope", "group_by", "basis", "rebalance", "rf", "freq", "format"} <= set(props)
     assert props["weights"]["default"] == "시총" and props["scope"]["default"] == "summary" and props["group_by"]["default"] == "중분류"
-    assert props["basis"]["default"] == "price" and props["rebalance"]["default"] == "none" and props["format"]["default"] == "md"
+    assert props["basis"]["default"] == "price" and props["rebalance"]["default"] == "none" and props["format"]["default"] == "auto"
 
 
 def test_catalog_check_script_passes_with_the_new_tool():
@@ -97,6 +97,24 @@ def test_summary_markdown_has_the_tables_and_numbers(world, tool):
     assert "무위험 금리: 국고채 1년" in md and "ACT/365" in md
     assert "## 커버리지" in md and "가격 수익률" in md
     assert "## 기여 분해" not in md and "## 업종 분해" not in md and "## 누적 수익률 추이" not in md
+
+
+def test_direct_performance_view_renders_on_first_mcp_call(world):
+    from starlette.testclient import TestClient
+    from open_proxy_mcp.server import build_app
+
+    with TestClient(build_app()) as app:
+        def display(query):
+            reply = app.post("/mcp?opendart=test", headers={"Host": "open-proxy-mcp.fly.dev",
+                "Accept": "application/json, text/event-stream"}, json={"jsonrpc": "2.0", "id": 1,
+                "method": "tools/call", "params": {"name": "display_chart", "arguments": {"query": query}}})
+            return reply.json()["result"]
+        result = display({"kind": "performance", "company": X, "since": "20260105", "benchmark": "코스피"})
+        chart = result["_meta"]["opm/chart"]
+        assert chart["shapes"] and chart["table"]["rows"] and chart["svg"]
+        assert X in chart["title"] and X in chart["table"]["columns"][1]
+        assert "display" not in (result.get("structuredContent") or {})
+        assert display({"kind": "unknown", "company": X})["isError"]
 
 
 def test_contribution_attribution_series_markdown(world, tool):

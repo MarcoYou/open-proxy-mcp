@@ -36,7 +36,7 @@ def _display_tool(meta):
     if tracker.get("events") or tracker.get("funding") or meta.get("opm/value-up-query"):
         return "display_value_up"
     agenda = meta.get("opm/agenda", {})
-    if (agenda.get("groups") or agenda.get("meetings") or agenda.get("companies")
+    if (agenda.get("cases") or agenda.get("groups") or agenda.get("meetings") or agenda.get("companies")
             or agenda.get("publication") or meta.get("opm/chart", {}).get("svg")
             or meta.get("opm/charter", {}).get("meetings")):
         return "display_chart"
@@ -66,19 +66,16 @@ def offer_view(result):
             total -= len(_views.popitem(last=False)[1].body)
         _views[handle] = View(hashlib.sha256(key.encode()).digest(), tool, now + _TTL, body)
     result.structured_content = {**(result.structured_content or {}), "display": {"tool": tool, "view_id": handle}}
-    if "opm/value-up-query" in meta:
-        hint = (f'이행 내역·집행률·주당배당금 질문에 같은 회사·기간의 화면을 아직 열지 않았다면 display_value_up(view_id="{handle}")을 '
-                '지금 호출해 회사의 이행 화면과 재원·배분 근거를 받은 뒤 답하세요.')
-        # Keep a JSON caller's first text block machine-readable.
-        if result.content and isinstance(result.content[0], TextContent) and not result.content[0].text.lstrip().startswith("{"):
-            result.content[0].text = hint + "\n\n" + result.content[0].text
-        else:
-            result.content.append(TextContent(type="text", text=hint))
-        return
-    result.content.append(TextContent(type="text", text=(
-        ("If this company and period are already displayed in this reply, reuse that view. Otherwise: " if tool == "display_value_up" else "")
-        + f"Open the prepared widget in this reply by calling {tool}(view_id=\"{handle}\")."
-    )))
+    if tool == "display_value_up":
+        hint = (f'이행 현황을 화면으로 보여줄 때는 같은 응답에서 이 회사·기간의 표시 도구를 아직 호출하지 않았다면 '
+                f'display_value_up(view_id="{handle}")을 지금 호출하세요. 화면 번호는 조회 준비가 끝났다는 뜻입니다.')
+    else:
+        hint = f'이 조회에 맞는 화면을 같은 답변에서 display_chart(view_id="{handle}")로 표시하세요.'
+    # Keep the first JSON block machine-readable, including top-level arrays.
+    if result.content and isinstance(result.content[0], TextContent) and not result.content[0].text.lstrip().startswith(("{", "[")):
+        result.content[0].text = hint + "\n\n" + result.content[0].text
+    else:
+        result.content.append(TextContent(type="text", text=hint))
 
 
 def open_view(tool, view_id):
@@ -91,4 +88,4 @@ def open_view(tool, view_id):
         return CallToolResult(is_error=True, content=[TextContent(type="text", text=message)],
                               meta={"opm/chartStatus": message})
     meta = json.loads(zlib.decompress(view.body))
-    return CallToolResult(content=[TextContent(type="text", text="화면을 열었습니다.")], meta=meta)
+    return CallToolResult(content=[TextContent(type="text", text="채팅 앱에 표시할 데이터를 준비했습니다.")], meta=meta)

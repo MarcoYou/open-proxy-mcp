@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any, Literal
+from urllib.parse import parse_qs, urlsplit
 
 from open_proxy_mcp.services.contracts import as_pretty_json
 from open_proxy_mcp.services.control_severance import provision_lines
@@ -30,6 +31,31 @@ _REELECTION_STAGE = {"proposed": "상정", "passed": "가결"}
 
 def _details(label: str) -> str:
     return "<details><summary>" + label + "</summary>"
+
+
+def audit_reelection_view(payload):
+    cases = []
+    for row in payload["companies"]:
+        assessment = row.get("assessment") or {}
+        if assessment.get("status") != "accepted_unreviewed":
+            continue
+        sources = {s["source_id"]: s for s in row["assessment_task"]["sources"]}
+        for finding in assessment["findings"]:
+            case = finding.get("early_audit_reelection")
+            if not case:
+                continue
+            evidence = []
+            for key, label in (("prior_term_refs", "종전 재직·임기"), ("resignation_refs", "사임"), ("election_refs", "분리선출")):
+                for ref in case[key]:
+                    url = urlsplit(sources[ref["source_id"]]["source_url"])
+                    receipt = parse_qs(url.query).get("rcpNo", [""])[0]
+                    evidence.append({"label": label, "receipt": receipt, "quote": ref["quote"]})
+            cases.append({"company": (row.get("company") or {}).get("corp_name") or row["query"],
+                          "candidate": finding["candidate_name"], "stage": _REELECTION_STAGE[case["stage"]],
+                          "meeting": finding["event_date"], "evidence": evidence})
+    if cases:
+        return {"kind": "audit_reelection", "cases": cases, "company_count": len(payload["companies"]),
+                "as_of": payload["as_of"]}
 
 
 def render_governance_screen(payload: dict[str, Any]) -> str:
@@ -142,7 +168,7 @@ def register_tools(mcp):
         since: str = "", known_receipts: list[str] | None = None, format: str = "md", pattern_review: bool | Literal["퇴직금", "이사정원", "정관"] = False,
     ) -> str:
         """desc: 명시한 최대 30개사의 공시 원문을 모아 호출 LLM이 거버넌스 우려를 검토하고 중요도별 검토 순서를 반환. 사람 미검토 파일럿.
-        when: 소수주주 대우·이해상충·이사회 책임·공시 신뢰성·경영권 절차, 잔여 임기 중 감사위원 분리선출 재선임, 근로복지기금에 자사주를 출연한 사유·주주 영향을 공시로 검토하거나 새 공시를 증분 조회할 때. 시장 전체의 출연 결정·실제 수령 공시 찾기는 screener의 기금출연 보기.
+        when: 소수주주 대우·이해상충·이사회 책임·공시 신뢰성·경영권 절차, 감사위원 자진사임 후 같은 사람을 분리선출했는지 확인할 때는 후보 회사별 종전 재직·사임·상정 또는 가결 원문을 대조해 평가를 제출한다. 근로복지기금에 자사주를 출연한 사유와 주주 영향도 회사별 공시로 검토한다. 시장 전체의 출연 결정·실제 수령 공시 찾기는 screener의 기금출연 보기.
         pattern_review: 정관·주총의 조건부 상정·묶음 표결·선임 인원 상한과 허용 문구·임기 분산·제3자배정 확대, 경영권 변동 특별퇴직금(황금낙하산)·퇴직금 별도 한도, 전환사채(CB)·교환사채(EB)의 발행조건을 검토할 때 true. 전체시장 후보는 screener의 정관·발행 보기.
             "이사정원"이면 주총 소집공고·결과·소집결의·위임장 권유 공시를 먼저 읽는다. "퇴직금"이면 회사 주총 공고, 지분증권 증권신고서와 사업보고서를 우선 읽는다.
         format: md/json/chart. 정관 신구대조·조항 선택·같이 표결한 안건은 format=chart로 조회. "정관" 검토는 소집공고·결과 공시의 같은 회의일과 의안번호를 대조.
@@ -164,4 +190,8 @@ def register_tools(mcp):
                         for r in payload["companies"] for m in r.get("charter_meetings", [])]
             if meetings:
                 return MeetingText(text, "opm/charter", {"meetings": meetings, "notes": payload.get("warnings", [])})
+        audit = audit_reelection_view(payload)
+        if audit:
+            from ._meeting_views import MeetingText
+            return MeetingText(text, "opm/agenda", audit)
         return text

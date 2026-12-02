@@ -1087,8 +1087,38 @@ function renderPortfolio(root, view) {
   update();
 }
 
+function renderAuditReelections(root, view) {
+  root.replaceChildren(textNode("h2", "임기 중 감사위원 사임과 분리선출"));
+  root.append(textNode("p", view.as_of + " 기준 · 조회 대상 " + view.company_count + "개사 · 인용 근거 대조 · 사람 미검토", "muted"));
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const title of ["회사", "후보", "주총일", "안건", "근거"]) {
+    const th = textNode("th", title);
+    th.scope = "col";
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const item of view.cases) {
+    const row = body.insertRow();
+    for (const value of [item.company, item.candidate, item.meeting, item.stage]) row.insertCell().textContent = value;
+    const details = textNode("details", "");
+    details.append(textNode("summary", "공시 대조"));
+    for (const ref of item.evidence) {
+      const p = textNode("p", ref.quote + " ");
+      p.append(filingLink(ref.label + " 원문", ref.receipt));
+      details.append(p);
+    }
+    row.insertCell().append(details);
+  }
+  const scroll = textNode("div", "");
+  scroll.style.overflowX = "auto";
+  scroll.append(table);
+  root.append(scroll);
+}
+
 function renderAgenda(view) {
   const root = el("agenda");
+  if (view.kind === "audit_reelection") { renderAuditReelections(root, view); return; }
   if (view.kind === "portfolio") { renderPortfolio(root,view); return; }
   if (view.kind === "advice" && view.publication?.html) {
     root.replaceChildren(publicationFrame(view.publication));
@@ -1228,12 +1258,13 @@ function render(result) {
 }
 // ChatGPT can supply widget metadata at mount or in a later globals event.
 function renderChatGPT(globals) {
-  const metadata = globals?.toolResponseMetadata;
-  if (!metadata) return;
-  for (const candidate of [metadata, metadata.mcp_tool_result?._meta, metadata.call_tool_result?._meta]) {
-    if (candidate?.["opm/chart"] || candidate?.["opm/chartStatus"] || candidate?.["opm/charter"] || candidate?.["opm/agenda"]) {
-      render({_meta:candidate});
-      return;
+  for (const envelope of [globals?.toolResponseMetadata, globals?.toolOutput]) {
+    if (!envelope) continue;
+    for (const meta of [envelope, envelope._meta, envelope.mcp_tool_result?._meta, envelope.call_tool_result?._meta]) {
+      if (meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
+        render({_meta:meta});
+        return;
+      }
     }
   }
 }
@@ -1276,15 +1307,6 @@ window.addEventListener("message", event => {
   else if (msg.method === "ui/resource-teardown") { samplingClosed=true; clearTimeout(watchTimer); watchRequest=null; post({id:msg.id,result:{}}); }
 });
 new ResizeObserver(resize).observe(document.querySelector("main"));
-function openaiResult(globals) {
-  if (!globals) return;
-  const metadata = globals.toolResponseMetadata;
-  if (metadata?.["opm/chart"]) render({_meta:metadata});
-  else if (metadata?._meta || metadata?.content) render(metadata);
-  else if (!groups.length && globals.toolOutput) render({structuredContent:globals.toolOutput});
-}
-window.addEventListener("openai:set_globals", event => openaiResult(event.detail?.globals));
-openaiResult(window.openai);
 post({id:1, method:"ui/initialize", params:{appInfo:{name:"OPM 공시 차트",version:"1.0.0"},appCapabilities:{},protocolVersion:"2026-01-26"}});
 </script>
 </html>

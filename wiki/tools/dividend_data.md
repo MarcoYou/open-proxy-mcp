@@ -258,4 +258,6 @@ dividend_data(scope="sector", sector="금융", year_from=2020, year_to=2025)
 
 ## 차트 출력 (2026-11-28)
 
+회사별 기본 조회는 주당배당금 확정치가 여러 해에 있으면 원장 본문과 함께 채팅용 차트를 준비한다. 본문만 받으려면 `format="md"`를 쓴다.
+
 `dividend_data(company="삼성전자", year_from=2022, year_to=2025, scope="firm", format="chart")`는 같은 조회의 대화형 차트와 수치 표를 제공한다. 전체 JSON은 `structuredContent.result`에 있다. 그릴 수 있는 값이 없으면 조회 결과를 글로 제공한다.

@@ -143,6 +143,14 @@ def early_reelection():
 def test_early_reelection_marks_procedure_without_raising_adverse_vote(early_reelection):
     task, assessment = early_reelection
     accepted = accept(task, assessment)
+    from open_proxy_mcp.tools.governance_screen import audit_reelection_view
+
+    packet = {"as_of": "20260319", "companies": [{"query": "합성회사", "assessment_task": task}]}
+    assert audit_reelection_view(packet) is None
+    packet["companies"][0]["assessment"] = accepted
+    shown = audit_reelection_view(packet)["cases"][0]
+    assert (shown["candidate"], shown["stage"]) == ("김후보", "가결")
+    assert [ref["receipt"] for ref in shown["evidence"]] == ["20250602000001", "20260318000001", "20260319000001"]
     case = accepted["findings"][0]["early_audit_reelection"]
     assert case["remaining_days_at_meeting"] == 732
     assert case["voting_cap_change"]["between_meeting_and_prior_term_end"] is True

@@ -17,7 +17,7 @@ from open_proxy_mcp.prompts import register_all_prompts
 from open_proxy_mcp.extensions import load_extensions
 from open_proxy_mcp.resources import register_all_resources
 from open_proxy_mcp.tools import register_all_tools
-from open_proxy_mcp.tools._charts import CHART_URIS, VALUE_UP_URI, chart_apps
+from open_proxy_mcp.tools._charts import CHART_URIS, VALUE_UP_URIS, chart_apps
 from open_proxy_mcp.services.widget_views import DISPLAY_TOOLS, offer_view
 
 
@@ -115,15 +115,14 @@ def build_mcp() -> MCPServer:
             "For Korean listed companies' IR materials, investor presentations, earnings release PDFs, and follow-up "
             "questions about segment results in those slides, use ir_materials. For a follow-up carry forward the "
             "same issuer and document, inspect the relevant page, and cite its page-specific URL.\n\n"
-            "For questions about changes to a company charter, use "
-            "shareholder_meeting_notice in its aoi_change view. For a meeting agenda call it with the company name. "
+            "For questions about a meeting agenda or charter changes, use display_chart with the company name and query kind agenda or charter. "
             "Display the returned interactive view directly, even when the user does not mention a widget or chart. "
             "Use the voting advice tools for a voting analysis. For voting advice on two or more issuers, start with proxy_advice_portfolio for the whole list. "
             "Apply the requested stance and firmness to the whole portfolio in the first call. Leave batch_id unset on the first call so a matching unfinished portfolio can resume. For a long roster, if this host offers parallel model tasks, assign disjoint issuer offsets to those tasks using the same batch_id and continue_analysis=false, then compare. When parallel work is unavailable, proceed sequentially in roster order. A request for the whole list already chooses the scope. Do not ask whether to continue, how to divide the list, or which company to do next. Respect explicit stops and host approval prompts. For extraordinary meetings set meeting_type=extraordinary and omit year unless the user gave one. Read the evidence and rules returned for each issuer. Continue in the same turn. As soon as one issuer is ready, submit that issuer's ballots, filing receipt and reasoning "
             "in portfolio finish using the same batch_id and continue_analysis=true for large lists. That call checkpoints the issuer and returns the next issuer’s evidence. Submit the next judgments in this turn until all issuers are accounted for. "
             "If the receipts are known, finish needs no prior records. Use compare for completed reports: if the user gives a comparison number, pass it as batch_id and open the full roster directly. "
             "Show the final native portfolio widget before answering. Never count a prepared meeting as a recommendation.\n\n"
-            "Use the source tool for ordinary lookups and request format=chart on it for charts. If the result includes display, call its tool with its view_id in this same answer to open the prepared view. Reuse a value-up view already opened for the same company and period in this answer. When a result has no display, answer in chat. Never invent a view_id. "
+            "For meeting agendas, charter changes, historical stock returns versus an index, quarterly margins, cash flow or net cash trends, call display_chart with the matching query to show the data in one call. For individual stock comparisons use each company separately with the same benchmark, not a blended portfolio. For files return their source link directly. If the result includes display, call its tool with its view_id in this same answer to open the prepared view. Reuse a value-up view already opened for the same company and period in this answer. When a result has no display, answer in chat. Never invent a view_id. "
             "Display the returned MCP App in the conversation. "
             "For ownership before and after a share transfer, request the transfer donut. "
             "Find the filing from the company and period yourself. If several different agreements fit, "
@@ -725,7 +724,7 @@ def _keyless_allowed(body: bytes) -> bool:
         return False                  # 응답 메시지 등 — 키 없이 보낼 일이 없다
     if method == "resources/read":
         params = d.get("params")
-        return isinstance(params, dict) and params.get("uri") in (*CHART_URIS, VALUE_UP_URI)
+        return isinstance(params, dict) and params.get("uri") in (*CHART_URIS, *VALUE_UP_URIS)
     return method in _KEYLESS_METHODS or method.startswith("notifications/")
 
 

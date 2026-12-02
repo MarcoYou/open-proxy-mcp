@@ -26,17 +26,18 @@ _FINANCIAL_SCOPES = {
     "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v26.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v27.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 VALUE_UP_URI = "ui://openproxy/value-up-v5.html"
+VALUE_UP_URIS = (VALUE_UP_URI, "ui://openproxy/value-up-v4.html", "ui://openproxy/value-up-v3.html", "ui://openproxy/value-up-v2.html", "ui://openproxy/value-up-v1.html")
 
 
 def chart_tool_meta(name):
     if name in {"display_chart", "display_value_up"}:
         uri = VALUE_UP_URI if name == "display_value_up" else CHART_URI
-        return {"ui": {"resourceUri": uri}, "openai/outputTemplate": uri}
+        return {"ui": {"resourceUri": uri}, "ui/resourceUri": uri, "openai/outputTemplate": uri}
     if name in {"value_up", "proxy_advice_portfolio"}:
         # Already open apps use these for refresh and pagination.
         return {"ui": {"visibility": ["model", "app"]}, "openai/widgetAccessible": True}
@@ -52,7 +53,7 @@ def chart_apps():
     for uri in CHART_URIS:
         apps.add_html_resource(uri, html, name=uri.rsplit("/", 1)[1], title="OPM 공시 차트", prefers_border=True)
     tracker = files("open_proxy_mcp").joinpath("value_up_app.html").read_text(encoding="utf-8")
-    for uri in (VALUE_UP_URI, "ui://openproxy/value-up-v4.html", "ui://openproxy/value-up-v3.html", "ui://openproxy/value-up-v2.html", "ui://openproxy/value-up-v1.html"):
+    for uri in VALUE_UP_URIS:
         apps.add_html_resource(uri, tracker, name=uri.rsplit("/", 1)[1], title="밸류업 이행 추적", prefers_border=True)
     return apps
 
@@ -61,6 +62,24 @@ def _render(name, payload):
     # Import the plotting backend off the request event loop, on first chart use.
     from open_proxy_mcp.services.chart_images import render_chart
     return render_chart(name, payload)
+
+
+async def render_for_chat(name, payload):
+    try:
+        return await asyncio.to_thread(_render, name, payload)
+    except Exception:
+        logging.getLogger(__name__).exception("Could not render %s chart", name)
+        return None
+
+
+async def with_trend_view(text, name, payload):
+    from ._meeting_views import MeetingText
+
+    chart = await render_for_chat(name, payload)
+    if not chart or not chart[0]:
+        return text
+    svg, _, marks = chart
+    return MeetingText(text, "opm/chart", {**marks, "svg": svg, "notes": payload.get("warnings", [])})
 
 
 def with_chart_output(fn):
@@ -165,12 +184,8 @@ def with_chart_output(fn):
             return CallToolResult(content=[TextContent(type="text", text="\n".join(summary))],
                                   structured_content={"result": json.dumps(view, ensure_ascii=False)},
                                   meta={"opm/charter": view})
-        try:
-            render_input = {**payload, "chart_rcept_no": receipt} if name == "transfer_donut" else payload
-            result = await asyncio.to_thread(_render, name, render_input)
-        except Exception:
-            logging.getLogger(__name__).exception("Could not render %s chart", fn.__name__)
-            result = None
+        render_input = {**payload, "chart_rcept_no": receipt} if name == "transfer_donut" else payload
+        result = await render_for_chat(name, render_input)
         if result is None:
             text = "차트를 표시할 수 없어 조회 원문을 제공합니다.\n\n" + raw
             return CallToolResult(content=[TextContent(type="text", text=text)], structured_content={"result": raw})

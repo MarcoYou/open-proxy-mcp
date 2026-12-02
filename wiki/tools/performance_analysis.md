@@ -13,6 +13,8 @@ updated: 2026-12-02
 
 # performance_analysis
 
+지수와 비교하거나 누적 시계열을 조회하면 기본 응답에서 비교선과 거래일별 수치 표를 열 수 있다.
+
 ## 한 줄 요약
 종목·업종·순위·바스켓·**블렌드**(여러 구성요소를 비중으로 섞은 것)와 **공식 지수 자체**(코스피·코스닥 등)의 수익률을 **부를 때 계산**한다 — 누적·연율 수익률, 변동성·하방 변동성·최대 낙폭, 샤프·소르티노,
 벤치마크 대비 초과수익·베타·알파·추적오차·정보비율, 종목·업종·구성요소별 **기여 분해**, 업종 **Brinson-Fachler 분해**(배분·선택·상호작용), 누적 시계열.
@@ -47,7 +49,7 @@ performance_analysis(target="005930, 000660", scope="series", format="json")    
 | rebalance | str | no | `none`(시작 비중에서 표류) / `monthly` / `quarterly`(새 달·분기 첫 거래일에 목표 비중으로) | "none" |
 | rf | str | no | 무위험 금리. 비우면 ECOS 국고채 1년, 숫자(연 %)를 주면 고정 금리 | "" |
 | freq | str | no | `daily` / `weekly`. 비우면 자동 — 기간 전체가 일별 보관 창(약 10년) 안이면 daily, 아니면 weekly. 창 밖에서 daily 를 요구하면 `invalid` | "" |
-| format | str | no | `md` / `json` / `chart` | "md" |
+| format | str | no | `auto` / `md` / `json` / `chart` | "auto" |
 
 ## 출력 schema (json)
 기존 도구와 같은 관례(`status`·`warnings`·`data.*`, 비율 `_pct`, 금액 `_krw`). 키는 **추가만** 하고 이름·뜻은 고정이다.

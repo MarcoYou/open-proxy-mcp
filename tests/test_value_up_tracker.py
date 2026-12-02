@@ -252,6 +252,7 @@ def test_app_prioritises_return_metrics_and_preserves_qualitative_sources(monkey
         assert not reply.get("isError")
         display = reply["structuredContent"]["display"]
         assert display["tool"] == "display_value_up"
+        assert display["view_id"] in reply["content"][0]["text"].splitlines()[0]
         shown = rpc("tools/call", {"name": display["tool"], "arguments": {"view_id": display["view_id"]}})
         assert shown["_meta"] == reply["_meta"]
         direct = rpc("tools/call", {"name": "display_value_up", "arguments": {
