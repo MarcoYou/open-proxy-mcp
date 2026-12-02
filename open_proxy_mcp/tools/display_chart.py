@@ -1,4 +1,5 @@
 """Mount a prepared app after the source tool has confirmed there is a view."""
+import json
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,14 +35,51 @@ class FinancialQuery(_ChartQuery):
     consolidated: bool = True
 
 
+class SectorFlowQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["sector_flows"]
+    market: Literal["코스피", "코스닥", "전체"] = "코스피"
+    since: str = ""
+    as_of: str = ""
+
+
+async def sector_flow_view(query):
+    from open_proxy_mcp.services.investor_flow import sector_flow_leaders
+    from ._charts import render_for_chat
+
+    report = await sector_flow_leaders(query.market, query.since, query.as_of)
+    lines = []
+    meta = {}
+    if report["status"] == "ok":
+        d = report["data"]
+        lines.append(f"{d['market']} · {d['since']} ~ {d['as_of']} · {d['trading_days']}거래일")
+        lines.extend(f"{r['investor']} 순매수 1위: {r['sector']} {r['net_krw']:,}원"
+                     for r in d["leaders"])
+        lines.append(f"거래일 당시 WICS 중분류 {d['sectors']}개 업종 · 미분류 제외 · {', '.join(d['sources'])}")
+        if d["leaders"]:
+            chart = await render_for_chat("sector_flows", report)
+            if chart and chart[0]:
+                svg, _, marks = chart
+                meta["opm/chart"] = {**marks, "svg": svg, "notes": [lines[-1], *report["warnings"]]}
+            else:
+                lines.append("차트를 만들 수 없어 순위를 본문에 표시합니다.")
+    lines.extend(report["warnings"])
+    text = "\n".join(lines)
+    if not meta:
+        meta["opm/chartStatus"] = text
+    return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta,
+                          structured_content={"result": json.dumps(report, ensure_ascii=False)})
+
+
 def register_tools(mcp):
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
     @mcp.tool(annotations=read_only)
     async def display_chart(
-        view_id: str = "", query: MeetingQuery | PerformanceQuery | FinancialQuery | None = None,
+        view_id: str = "", query: MeetingQuery | PerformanceQuery | FinancialQuery | SectorFlowQuery | None = None,
     ) -> CallToolResult:
-        """주총 안건·주주제안, 정관 변경, 주가와 지수 수익률 비교, 분기 매출과 영업이익률, 현금흐름·차입금 추이를 채팅에서 바로 보여준다.
+        """이번 주 외국인과 기관이 어느 업종을 가장 많이 샀는지 물으면 query.kind=sector_flows로 첫 응답에 주체별 누적 순매수 1위 업종·원화 금액과 위젯을 제공한다. 날짜 생략 시 이번 주, 시장 기본은 코스피.
+        주총 안건·주주제안, 정관 변경, 주가와 지수 수익률 비교, 분기 매출과 영업이익률, 현금흐름·차입금 추이를 채팅에서 바로 보여준다.
         분기별 매출·영업이익의 변화나 이익률 질문에는 quarterly_earnings를 먼저 호출한다. 해당 질문은 회사명과 query.kind로 직접 조회한다. 여러 회사의 주가 비교는 compare_stock_returns, 연간 자기자본이익률은 annual_roe로 조회한다.
         이미 준비된 차트·배당·지분·의결권 보고서가 있으면 반환된 view_id만 전달한다.
         """
@@ -49,6 +87,8 @@ def register_tools(mcp):
             return open_view("display_chart", view_id)
         if not query or view_id:
             return CallToolResult(is_error=True, content=[TextContent(type="text", text="화면 번호 또는 조회 조건 중 하나를 입력하세요.")])
+        if isinstance(query, SectorFlowQuery):
+            return await sector_flow_view(query)
         if isinstance(query, MeetingQuery):
             from .shareholder_meeting_notice import shareholder_meeting_notice
             return await shareholder_meeting_notice(query.company, year=query.year, meeting_type=query.meeting_type,

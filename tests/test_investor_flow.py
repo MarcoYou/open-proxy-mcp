@@ -69,3 +69,56 @@ def test_quantity_ranking_keeps_signed_amount_and_source(monkeypatch):
     assert (row["net_krw"], row["net_shares"]) == (-3500, 4)
     text = flow.render_flow(p)
     assert "일별 수급" in text and "-3,500" in text and "52행" in text
+
+
+@pytest.mark.parametrize("coverage", ["complete", "partial", "missing", "outside"])
+def test_sector_widget_first_call(monkeypatch, coverage):
+    from datetime import timedelta
+    import json
+    from starlette.testclient import TestClient
+    from open_proxy_mcp.server import build_app
+
+    monday, tuesday = date(2026, 11, 30), date(2026, 12, 1)
+    complete = {"complete": 2, "partial": 1, "missing": 0, "outside": 2}[coverage]
+
+    def read(sql, params):
+        assert "investor_flow_stock" in sql and "GROUP BY 1" in sql
+        assert params[1:] == (monday, monday, None, "KS")
+        header = (monday, tuesday, monday, tuesday, 2, complete, monday, ["시험 원본"])
+        return [(*header, "업종가", 900, -30), (*header, "업종나", 900, 10),
+                (*header, "업종다", -40, 700), (*header, "미분류", 9999, 9999)]
+
+    monkeypatch.setattr(flow.db, "pg_rows", read)
+    end = tuesday + timedelta(days=1) if coverage == "outside" else tuesday
+    query = {"kind": "sector_flows", "as_of": end.isoformat()}
+    headers = {"Host": "localhost:8000", "Accept": "application/json, text/event-stream"}
+    with TestClient(build_app()) as client:
+        resp = client.post("/mcp?opendart=test", headers=headers, json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "display_chart", "arguments": {"query": query}}})
+    result = resp.json()["result"]
+    assert not result.get("isError")
+    report = json.loads(result["structuredContent"]["result"])
+    meta = result["_meta"]
+    if coverage == "complete":
+        assert report["data"]["leaders"] == [
+            {"investor": "외국인", "sector": "업종가", "net_krw": 900},
+            {"investor": "외국인", "sector": "업종나", "net_krw": 900},
+            {"investor": "기관", "sector": "업종다", "net_krw": 700}]
+        assert len(meta["opm/chart"]["groups"]) == len(meta["opm/chart"]["table"]["rows"]) == 3
+        assert "<svg" in meta["opm/chart"]["svg"]
+        assert "업종다 700원" in result["content"][0]["text"]
+    else:
+        assert report["status"] == "no_data" and "opm/chart" not in meta
+        reason = {"partial": "1/2", "missing": "0/2", "outside": "달력 밖"}[coverage]
+        assert reason in meta["opm/chartStatus"]
+
+
+def test_no_positive_sector_no_buy_leader(monkeypatch):
+    first = date(2026, 11, 30)
+    last = date(2026, 12, 1)
+    bounds = (first, last, first, last, 2, 2, None, ["시험 원본"])
+    monkeypatch.setattr(flow.db, "pg_rows", lambda *args: [(*bounds, "은행", -30, 0)])
+    report = asyncio.run(flow.sector_flow_leaders("전체", "20261130", "20261201"))
+    assert report["status"] == "ok" and report["data"]["leaders"] == []
+    assert len(report["warnings"]) == 2

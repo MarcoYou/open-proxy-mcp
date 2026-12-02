@@ -14,7 +14,7 @@
     일별시세(`kospi_dd_trd`·`kosdaq_dd_trd`)의 그 지수 `MKTCAP`·`ACC_TRDVOL`·`ACC_TRDVAL` 과 **셋 다 정확히 같을 때만** 쓴다.
     종목 하나만 달라도 거래량 합이 어긋난다. 실측(20261016): 코스피200 201종목·코스닥150 150종목 모두 세 합의 차이 0.
 
-■ 기준일 D — KRX 지수 일별시세가 있는 가장 늦은 날(오늘 KST 부터 거꾸로 최대 10일). KRX 는 전일 자료를 익일 아침에 낸다.
+■ 기준일 D — KRX 지수 일별시세가 있는 가장 늦은 날(한국 날짜의 전날부터 거꾸로 최대 10일). KRX 는 전일 자료를 익일 아침에 낸다.
   목록은 「지금」 구성이라 구성이 바뀐 날(정기변경: 6·12월 선물옵션 만기 다음 날 · 수시변경: 상장폐지·합병·분할)에는 D 의 KRX
   합계와 어긋날 수 있다 → 그날은 쓰지 않고(경고) 다음 실행에서 D 가 따라오면 맞는다. 매일 돌리는 이유다.
 
@@ -240,9 +240,19 @@ async def fetch_list(h, src: Source) -> frozenset[str]:
 
 
 async def krx_get(h, key: str, ep: str, d: str) -> list[dict]:
+    import httpx
     from open_proxy_mcp.dart.krx_meter import bump
-    bump()
-    r = await h.get(f"{KRX_BASE}/{ep}", headers={"AUTH_KEY": key}, params={"basDd": d})
+
+    for attempt, timeout in enumerate((30, 50)):
+        bump()
+        try:
+            r = await h.get(f"{KRX_BASE}/{ep}", headers={"AUTH_KEY": key}, params={"basDd": d}, timeout=timeout)
+            break
+        except (httpx.ReadTimeout, httpx.ConnectTimeout) as exc:
+            if attempt:
+                raise SourceError(f"KRX {ep} {d}: {type(exc).__name__} · 두 차례 응답 대기 만료") from None
+            print(f"KRX {ep} {d}: {type(exc).__name__} · 같은 조회 1회 재시도", flush=True)
+            await asyncio.sleep(2)
     if r.status_code != 200:
         raise SourceError(f"KRX {ep} 응답 {r.status_code} (basDd={d}) — 키·한도 확인")
     try:
@@ -252,8 +262,8 @@ async def krx_get(h, key: str, ep: str, d: str) -> list[dict]:
 
 
 async def find_day(h, key: str, ep: str, today: date) -> tuple[str, list[dict]] | None:
-    """KRX 지수 일별시세가 있는 가장 늦은 날과 그 행들(오늘부터 거꾸로)."""
-    for back in range(0, LOOKBACK_DAYS + 1):
+    """익일 게시되는 KRX 지수 일별시세와 그 기준일을 찾는다."""
+    for back in range(1, LOOKBACK_DAYS + 1):
         d = (today - timedelta(days=back))
         if d.weekday() >= 5:
             continue
@@ -383,7 +393,11 @@ def main(argv: list[str] | None = None) -> int:
         print("::error::DATABASE_URL 이 없다 — 쓰지 않았다(--dry-run 이면 확인만 할 수 있다).")
         return 2
     sources = [s for s in SOURCES if not args.index or s.code in args.index]
-    d, outcomes = asyncio.run(collect(key, args.date, sources))
+    try:
+        d, outcomes = asyncio.run(collect(key, args.date, sources))
+    except SourceError as exc:
+        print(f"::error::지수 기준 거래일 확인 실패 · {exc}")
+        return 1
     print(f"기준일 {d or '-'} · 지수 {', '.join(s.code for s in sources)}")
     return settle(outcomes, d, url, args.dry_run)
 

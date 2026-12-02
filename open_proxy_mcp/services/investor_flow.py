@@ -2,6 +2,8 @@
 
 import asyncio
 import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from open_proxy_mcp import db
 from open_proxy_mcp.services.company import COMPANY_LOOKUP_NEXT_ACTION, company_not_found_warning
@@ -40,6 +42,22 @@ def _day(value):
     if normalized is None:
         raise ValueError
     return _to_date(normalized) if normalized else None
+
+
+SECTOR_JOIN = """ LEFT JOIN wise_sector_iv iv ON iv.tid=f.tid AND iv.valid_from<=f.traded
+                   AND (iv.valid_to IS NULL OR f.traded<iv.valid_to)"""
+
+
+def coverage_warning(bounds, start, end, trading_days=0):
+    first, latest, _, _, expected, complete, missing, _ = bounds
+    if not latest or (start and (start < first or start > latest)) or (end and end > latest):
+        return "요청 기간이 확인된 거래일 달력 밖입니다. 최신 거래일 " + str(latest)
+    if expected and not complete:
+        return f"요청 기간에 게시된 수급 원본이 없습니다. 확인된 거래일 0/{expected}일."
+    if not expected or expected != complete or (trading_days and expected < trading_days):
+        gap = f"첫 누락일 {missing}. " if missing else ""
+        return f"요청 구간에서 수급이 확인된 거래일 {complete}/{expected}일. {gap}기간 합계와 순위를 산출할 수 없습니다."
+    return ""
 
 
 async def build_flow(
@@ -86,18 +104,10 @@ async def build_flow(
     bounds = await asyncio.to_thread(db.pg_rows, CALENDAR, (end, start, start, window))
     if not bounds:
         return error("db_error", "수급 수집 달력을 읽지 못했습니다.")
-    first, latest, lo, hi, expected, complete, missing, sources = bounds[0]
-    if not latest or (start and start < first) or (end and end > latest):
-        return error("no_data", "요청 기간이 확인된 거래일 달력 밖입니다. 최신 거래일 " + str(latest))
-    if expected and not complete:
-        return error("no_data", f"요청 기간에 게시된 수급 원본이 없습니다. 확인된 거래일 0/{expected}일.")
-    if not expected or expected != complete or (trading_days and expected < trading_days):
-        return error(
-            "no_data",
-            f"요청 구간에서 수급이 확인된 거래일 {complete}/{expected}일. "
-            + (f"첫 누락일 {missing}. " if missing else "")
-            + "기간 합계와 순위를 산출할 수 없습니다.",
-        )
+    problem = coverage_warning(bounds[0], start, end, trading_days)
+    if problem:
+        return error("no_data", problem)
+    _, _, lo, hi, expected, _, _, sources = bounds[0]
     group = GROUPS[group_by]
     joins = ""
     filters = ["f.traded BETWEEN %s AND %s"]
@@ -105,8 +115,7 @@ async def build_flow(
     if group_by == "stock":
         joins += " JOIN krx_ticker k USING(tid)"
     if group_by == "sector" or bucket:
-        joins += """ LEFT JOIN wise_sector_iv iv ON iv.tid=f.tid AND iv.valid_from<=f.traded
-                      AND (iv.valid_to IS NULL OR f.traded<iv.valid_to)"""
+        joins += SECTOR_JOIN
     for expression, value in (("f.market", market), ("k.ticker", ticker), (GROUPS["sector"], bucket)):
         if value:
             filters.append(expression + "=%s")
@@ -174,3 +183,56 @@ def render_flow(payload):
         for r in d["rows"]
     )
     return "\n".join(lines + [""] + payload["warnings"])
+
+
+async def sector_flow_leaders(market, since, as_of):
+    """두 주체의 순위와 원본 완결 여부를 같은 DB 스냅샷에서 읽는다."""
+    try:
+        end = _day(as_of)
+        anchor = end or datetime.now(ZoneInfo("Asia/Seoul")).date()
+        start = _day(since) or anchor - timedelta(days=anchor.weekday())
+    except ValueError:
+        return {"status": "invalid", "warnings": ["날짜를 YYYYMMDD 형식으로 지정하세요."]}
+    if start > anchor or market not in ("코스피", "코스닥", "전체"):
+        return {"status": "invalid", "warnings": ["조회 기간과 시장을 확인하세요."]}
+    market_clause = "" if market == "전체" else " AND f.market=%s"
+    params = [end, start, start, None]
+    if market_clause:
+        params.append(MARKETS[market])
+    sql = f"""WITH coverage(first_day,last_day,lo,hi,expected,complete,missing,sources) AS ({CALENDAR})
+        SELECT c.*, s.label,s.foreign_krw,s.institution_krw FROM coverage c
+        LEFT JOIN LATERAL (
+          SELECT {GROUPS["sector"]} AS label, sum(f.foreign_krw) AS foreign_krw,
+                 sum(f.institution_krw) AS institution_krw
+          FROM investor_flow_stock f {SECTOR_JOIN}
+          WHERE c.expected=c.complete AND f.traded BETWEEN c.lo AND c.hi {market_clause}
+          GROUP BY 1
+        ) s ON true ORDER BY s.label"""
+    rows = await asyncio.to_thread(db.pg_rows, sql, tuple(params))
+    if not rows:
+        return {"status": "db_error", "warnings": ["수급 원본과 거래일 달력을 읽지 못했습니다."]}
+    bounds = rows[0][:8]
+    problem = coverage_warning(bounds, start, end)
+    _, latest, lo, hi, expected, complete, _, sources = bounds
+    notes = []
+    if not end and latest and latest < anchor:
+        notes.append(f"OPM이 확인한 최신 거래일은 {latest}입니다.")
+    if problem:
+        if end and latest and end > latest and expected and complete < expected:
+            notes.append(f"달력에서 확인된 {lo} ~ {hi} 수급 원본은 {complete}/{expected}거래일 게시됐습니다.")
+        return {"status": "no_data", "warnings": [f"{market} {start} ~ {anchor} · {problem}", *notes]}
+    sectors = [(label, int(foreign), int(institution)) for *_, label, foreign, institution in rows
+               if label and label != "미분류"]
+    if not sectors:
+        return {"status": "no_data", "warnings": ["선택한 시장에서 업종이 확인된 수급 원본이 없습니다.", *notes]}
+    leaders = []
+    for investor, column in (("외국인", 1), ("기관", 2)):
+        peak = max(row[column] for row in sectors)
+        if peak <= 0:
+            notes.append(f"{investor} 순매수 금액이 양수인 업종이 없습니다.")
+        else:
+            leaders.extend({"investor": investor, "sector": row[0], "net_krw": peak}
+                           for row in sectors if row[column] == peak)
+    return {"status": "ok", "warnings": notes, "data": {"market": market, "since": lo.isoformat(),
+            "as_of": hi.isoformat(), "trading_days": expected, "sources": sorted(s for s in sources if s),
+            "sectors": len(sectors), "leaders": leaders}}

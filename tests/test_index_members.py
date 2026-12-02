@@ -436,3 +436,46 @@ def test_settle_source_error_fails_and_verified_writes(monkeypatch, capsys):
     rc, conn = _settle(monkeypatch, ("20261001", "20261015", ["A", "B"]), good, dry=True)
     assert rc == 0 and S.TOUCH_SQL not in conn.sql                              # 드라이런은 쓰지 않는다
     assert "계획 touch" in capsys.readouterr().out
+
+@pytest.mark.parametrize("failure", ["recover", "persistent", "forbidden", "quota"])
+def test_krx_read_timeout_budget(monkeypatch, failure):
+    import httpx
+    from unittest.mock import AsyncMock, Mock
+    from scripts import krx_index_members as collector
+    from open_proxy_mcp.dart import krx_meter
+
+    path = "idx/kospi_dd_trd"
+    seen = []
+    def serve(request):
+        seen.append(request.url.path)
+        if failure in ("forbidden", "quota"):
+            return httpx.Response(403 if failure == "forbidden" else 429)
+        if failure == "persistent" or len(seen) == 1:
+            raise httpx.ReadTimeout("sensitive test string", request=request)
+        return httpx.Response(200, json={"OutBlock_1": [{"IDX_NM": "코스피 200"}]})
+
+    meter = Mock()
+    monkeypatch.setattr(krx_meter, "bump", meter)
+    monkeypatch.setattr(collector.asyncio, "sleep", AsyncMock())
+    async def fetch():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+            return await collector.krx_get(client, "secret-sentinel", path, "20261201")
+    if failure == "recover":
+        assert asyncio.run(fetch()) == [{"IDX_NM": "코스피 200"}]
+    else:
+        with pytest.raises(collector.SourceError) as err:
+            asyncio.run(fetch())
+        assert "secret-sentinel" not in str(err.value)
+    assert meter.call_count == len(seen) == (1 if failure in ("forbidden", "quota") else 2)
+
+
+def test_index_day_starts_with_latest_completed_weekday(monkeypatch):
+    from datetime import date
+    from unittest.mock import AsyncMock
+    from scripts import krx_index_members as collector
+
+    read = AsyncMock(return_value=[{"IDX_NM": "코스피 200"}])
+    monkeypatch.setattr(collector, "krx_get", read)
+    day, _ = asyncio.run(collector.find_day(None, "key", "idx/kospi_dd_trd", date(2026, 11, 30)))
+    assert day == "20261127"
+    read.assert_awaited_once_with(None, "key", "idx/kospi_dd_trd", day)
