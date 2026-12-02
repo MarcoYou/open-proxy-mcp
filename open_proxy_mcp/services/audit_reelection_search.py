@@ -1,12 +1,12 @@
 """Discover voluntary resignations and match the named appointment in the original filing."""
 import asyncio
-from datetime import date
 import re
 from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 import httpx
 
+from open_proxy_mcp.clock import today_kst
 from open_proxy_mcp.dart.as_of import clamp_end_de
 from open_proxy_mcp.dart.client import DartClientError, get_dart_client
 
@@ -64,7 +64,7 @@ def match_rows(xml, company, receipt):
 
 
 async def search_audit_reelections(year, page):
-    today = date.today()
+    today = today_kst()
     year = year or today.year
     if not 2015 <= year <= today.year or not 1 <= page <= 100:
         raise ValueError("조회 연도와 결과 페이지를 확인해 주세요.")
