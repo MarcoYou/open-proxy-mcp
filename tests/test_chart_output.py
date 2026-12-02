@@ -122,8 +122,26 @@ def test_quarter_chart_respects_fiscal_gaps_cumulative_and_currency():
     assert list(margins[::2]) == [-5, -5] and all(math.isnan(v) for v in margins[1::2])
     assert fig.axes[0].get_position().bounds == fig.axes[1].get_position().bounds
     assert "12.0" in [label.get_text() for label in fig.axes[0].texts]
-    assert "-5.0%" in [label.get_text() for label in fig.axes[1].texts]
+    assert "-5.0%" in [label.get_text() for label in fig.axes[0].texts]
+    assert max(t.get_position()[1] for t in fig.axes[0].texts) < 0
     assert "2025 Q2" in summary
+
+
+def test_quarterly_amounts_show_reported_profit_on_the_sales_axis():
+    from open_proxy_mcp.services.chart_images import _quarterly_performance
+
+    base = dict(fiscal_year=2025, revenue_krw=100, operating_margin_pct=15)
+    rows = [dict(base, fiscal_quarter="Q1", operating_profit_krw=-12),
+            dict(base, fiscal_quarter="Q2", operating_profit_krw=0),
+            dict(base, fiscal_quarter="Q3", operating_profit_krw=None)]
+    fig, _ = _quarterly_performance({"subject": "회사", "data": {"quarterly": rows}}, amounts=True)
+    ax, = fig.axes
+    sales, profits = ax.containers
+    assert all(bar.get_height() == 100 for bar in sales)
+    assert [bar.get_height() for bar in profits[:2]] == [-12, 0]
+    assert math.isnan(profits[2].get_height())
+    assert sales[0].get_x() + sales[0].get_width() <= profits[0].get_x()
+    assert [row[-1] for row in fig.chart_marks.table["rows"]] == ["-12", "0", "—"]
 
 
 def test_cash_charts_only_use_full_year_flows_and_reported_balances():
@@ -146,12 +164,12 @@ def test_financial_chart_selects_one_query_and_rejects_conflicting_scope():
         calls.append(params)
         return json.dumps({"status": "ok", "data": {}})
     tool = with_chart_output(financial_metrics)
-    for chart, scope in [("cash_debt", "yearly"), ("cash_flow", "yearly"), ("quarterly_performance", "quarterly")]:
+    for chart, scope in [("cash_debt", "yearly"), ("cash_flow", "yearly"), ("quarterly_performance", "quarterly"), ("quarterly_amounts", "quarterly")]:
         result = asyncio.run(tool(format="chart", chart=chart))
         assert calls[-1]["scope"] == scope and len(result.content) == 1
     assert "yearly" in asyncio.run(tool(format="chart", chart="cash_flow", scope="quarterly"))
     assert "선택" in asyncio.run(tool(format="chart", chart="unknown"))
-    assert len(calls) == 3
+    assert len(calls) == 4
 
 
 def test_transfer_donut_uses_report_grid_including_adjacent_zero_cells():

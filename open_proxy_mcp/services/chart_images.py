@@ -51,8 +51,8 @@ def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)
 
 
-def _figure(title, height=4.5, width=7.0):
-    fig = Figure(figsize=(width, height), dpi=125, layout="constrained")
+def _figure(title, height=4.5, width=7.0, layout="constrained"):
+    fig = Figure(figsize=(width, height), dpi=125, layout=layout)
     fig.chart_marks = ChartMarks()
     fig.suptitle(fill(title, width=55), x=.025, ha="left", fontsize=16, fontweight="bold", color=_INK)
     return fig
@@ -384,62 +384,88 @@ def _fs_label(row):
     return {"CFS": "연결", "OFS": "별도"}.get(row.get("fs_div"), "기준 미확인")
 
 
-def _quarterly_performance(p):
+def _quarterly_performance(p, *, amounts=False):
     data = p["data"]
     rows = data.get("quarterly") or []
     if not rows:
         return
-    # Use fiscal ordinals to leave a true gap where a filing is missing.
     by_period = {int(r["fiscal_year"]) * 4 + int(r["fiscal_quarter"][1:]) - 1: r for r in rows}
-    periods = range(min(by_period), max(by_period) + 1)
-    labels, sales, margins, table = [], [], [], []
-    for period in periods:
+    metric = "영업이익" if amounts else "영업이익률"
+    sales, other, table, ticks = [], [], [], []
+    for period in range(min(by_period), max(by_period) + 1):
         year, offset = divmod(period, 4)
-        labels.append(f"{year}\nQ{offset + 1}")
+        ticks.append(f"{year % 100:02d}.{offset + 1}Q")
         row = by_period.get(period, {})
-        standalone = row.get("basis") != "annual_cumulative"
-        revenue = _financial_amount(row, "revenue_krw") if standalone else nan
-        margin = row.get("operating_margin_pct")
-        margin = margin if standalone and _number(margin) else nan
+        standalone = row if row.get("basis") != "annual_cumulative" else {}
+        revenue = _financial_amount(standalone, "revenue_krw")
+        value = (_financial_amount(standalone, "operating_profit_krw") if amounts
+                 else standalone.get("operating_margin_pct"))
+        value = value if _number(value) else nan
         sales.append(revenue)
-        margins.append(margin)
-        table.append((f"{year} Q{offset + 1}", row.get("period_end") or "—", _fs_label(row), _amount_cell(revenue),
-                      f"{margin:.2f}%" if isfinite(margin) else "—"))
-    if not any(isfinite(v) for v in sales + margins):
+        other.append(value)
+        metric_cell = _amount_cell(value) if amounts else f"{value:.2f}%" if isfinite(value) else "—"
+        table.append((f"{year} Q{offset + 1}", row.get("period_end") or "—", _fs_label(row),
+                      _amount_cell(revenue), metric_cell))
+    if not any(isfinite(v) for v in sales + other):
         return
-    title = f"{data.get('canonical_name') or p['subject']} · 분기 매출과 영업이익률"
-    fig = _figure(title, height=4.5, width=max(7, len(labels) * .52))
-    top = fig.subplots()
-    bottom = top.twinx()
-    bottom.grid(False)
-    margin_color = "#A54E25"
-    scale, unit = _amount_scale(sales)
-    x = range(len(labels))
-    bars = top.bar(x, [v / scale for v in sales], color=_PRIMARY, width=.62)
-    top.set_ylabel(f"매출 ({unit})", color=_PRIMARY)
-    top.bar_label(bars, label_type="center", color="white", fontsize=8,
-                  labels=[f"{v / scale:,.1f}" if isfinite(v) else "" for v in sales])
-    bottom.plot(x, margins, color=margin_color, linewidth=2, marker="o", markersize=4)
-    for i, values in enumerate(table):
-        if isfinite(sales[i]) or isfinite(margins[i]):
-            group = fig.chart_marks.group(values[0], f"{values[0]} · {values[2]} · 매출 {values[3]}원 · 영업이익률 {values[4]}")
+    title = f"{data.get('canonical_name') or p['subject']} · 분기 매출과 {metric}"
+    fig = _figure(title, height=4.15, width=max(6.5, 1.2 + .60 * len(ticks)), layout="none")
+    # Keep both numeric rows outside the plot, independent of either axis' range.
+    fig.subplots_adjust(left=.13, right=.93, bottom=.27, top=.77)
+    ax = fig.subplots()
+    secondary = ax if amounts else ax.twinx()
+    sales_fill, accent = "#9FB5BE", "#215C63"
+    scale, unit = _amount_scale(sales + other if amounts else sales)
+    x = range(len(ticks))
+    width = .32 if amounts else .55
+    sales_legend = f"매출 ({unit})" if amounts else f"매출 ({unit}, 왼쪽)"
+    bars = ax.bar([i - width / 2 if amounts else i for i in x], [v / scale for v in sales],
+                  width=width, color=sales_fill, label=sales_legend)
+    if amounts:
+        profits = ax.bar([i + width / 2 for i in x], [v / scale for v in other],
+                         width=width, color=accent, label=f"{metric} ({unit})")
+        handle = profits
+    else:
+        secondary.grid(False)
+        handle, = secondary.plot(x, other, color=accent, marker="o", markersize=4, linewidth=2,
+                                 label=f"{metric} (%, 오른쪽)")
+        secondary.tick_params(axis="y", labelcolor=accent)
+        secondary.margins(y=.13)
+    ax.legend(handles=[bars, handle], loc="lower left", bbox_to_anchor=(0, 1.01), ncols=2,
+              frameon=False, fontsize=10, borderaxespad=0, handlelength=1.4)
+    ax.set_xlim(-.55, len(ticks) - .45)
+    ax.set_xticks(x, ticks, fontsize=9)
+    ax.tick_params(axis="both", labelsize=9)
+    ax.axhline(0, color=_REFERENCE, linewidth=.7)
+    for name, y, color in [("매출", -.27, _MUTED), (metric, -.44, accent)]:
+        ax.text(-.012, y, name, transform=ax.transAxes, ha="right", va="center", fontsize=9, color=color)
+    for i, record in enumerate(table):
+        sales_label = f"{sales[i] / scale:,.1f}" if isfinite(sales[i]) else "—"
+        metric_label = "—"
+        if isfinite(other[i]):
+            metric_label = f"{other[i] / scale:,.1f}" if amounts else f"{other[i]:.1f}%"
+        for y, text, color in [(-.27, sales_label, _MUTED), (-.44, metric_label, accent)]:
+            ax.text(i, y, text, transform=ax.get_xaxis_transform(), ha="center", va="center",
+                    fontsize=9, color=color, fontweight="medium")
+        if isfinite(sales[i]) or isfinite(other[i]):
+            sales_detail = sales_label + unit if isfinite(sales[i]) else "미확인"
+            metric_detail = metric_label + (unit if amounts else "") if isfinite(other[i]) else "미확인"
+            group = fig.chart_marks.group(record[0], f"{record[0]} · {record[2]} · 매출 {sales_detail} · {metric} {metric_detail}")
             if isfinite(sales[i]):
                 fig.chart_marks.artist(group, bars[i])
-            if isfinite(margins[i]):
-                fig.chart_marks.point(group, bottom, i, margins[i])
-                bottom.annotate(f"{margins[i]:.1f}%", (i, margins[i]), xytext=(0, 7),
-                                textcoords="offset points", ha="center", fontsize=8, color=margin_color,
-                                bbox=dict(facecolor=_SURFACE, edgecolor="none", alpha=.9, pad=.6))
-    bottom.margins(y=.2)
-    bottom.set_ylabel("영업이익률 (%)", color=margin_color)
-    top.set_xticks(x, labels, fontsize=8)
+            if isfinite(other[i]):
+                if amounts:
+                    fig.chart_marks.artist(group, profits[i])
+                else:
+                    fig.chart_marks.point(group, secondary, i, other[i])
     account_names = sorted({r.get("revenue_basis") or r.get("revenue_account_nm") or "기타 수익"
                             for r in rows if r.get("revenue_standard") is False})
     note = "사업연도 기준 · 분기 단독 실적 · DART 정기보고서"
     if account_names:
         note += " · 매출 대체 계정: " + ", ".join(account_names)
-    top.set_xlabel(fill(note, 55), fontsize=9)
-    return fig, f"**{title}** · {note}\n\n" + _figure_table(fig, ["분기", "기간 말", "기준", "매출 (원)", "영업이익률"], table)
+    fig.chart_marks.quarterly = {"minWidth": round(fig.get_figwidth() * 80), "source": note}
+    head = ["분기", "기간 말", "기준", "매출 (원)", f"{metric} (원)" if amounts else metric]
+    return fig, f"**{title}** · {note}\n\n" + _figure_table(fig, head, table)
 
 
 def _annual_roe(p):
@@ -699,6 +725,7 @@ def render_chart(name, payload):
     renderer = {"annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
                 "shareholder_meeting_results": _vote_results, "ownership_structure": _block_ownership,
                 "transfer_donut": _transfer_donut, "treasury_share": _treasury, "quarterly_performance": _quarterly_performance,
+                "quarterly_amounts": partial(_quarterly_performance, amounts=True),
                 "cash_flow": partial(_annual_finance, cash_flow=True),
                 "cash_debt": partial(_annual_finance, cash_flow=False)}[name]
     with _LOCK, mpl.rc_context({"font.family": _font(), "text.parse_math": False, "axes.unicode_minus": False,
@@ -718,6 +745,8 @@ def render_chart(name, payload):
         canvas.draw()
         marks = fig.chart_marks.export(canvas, fig._suptitle.get_text())
         marks["table"] = {**fig.chart_marks.table, "caption": summary.split("\n", 1)[0].replace("**", "")}
+        if name in {"quarterly_performance", "quarterly_amounts"}:
+            marks["quarterly"] = fig.chart_marks.quarterly
         fig.set_layout_engine("none")  # Keep the plotted marks and hit areas on the same final axes.
         out = StringIO()
         with mpl.rc_context({"svg.fonttype": "none"}):

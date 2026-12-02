@@ -54,5 +54,5 @@ def test_quarterly_markdown_offers_the_same_view_without_fetching_twice(monkeypa
     monkeypatch.setattr(_charts, "with_trend_view", view)
     result = asyncio.run(with_chart_output(tool.financial_metrics)(company="현대차", format="md", scope="quarterly"))
     assert result == "분기 표"
-    assert result.widget_meta["opm/chart"]["title"] == "quarterly_performance"
+    assert result.widget_meta["opm/chart"]["title"] == "quarterly_amounts"
     assert calls == ["현대차"]

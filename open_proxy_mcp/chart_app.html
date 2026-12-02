@@ -50,9 +50,12 @@ button[aria-pressed=true] { color: var(--accent); background: var(--selected); f
 .controls { border-top: 1px solid var(--rule); padding: 5px 0; color: var(--muted); }
 output { display: block; color: var(--accent); font-weight: 600; }
 #notes,.meeting-info,.muted { color: var(--muted); font-size: 13px; }
-#notes:empty,output:empty { display: none; }
+#quarter-source:empty,#notes:empty,output:empty { display: none; }
 #chart-scroll,#data-table { max-height: 395px; overflow: auto; }
 #plot { width: 100%; height: auto; display: block; background: #fff; }
+#chart-scroll.quarterly { max-height:none; }
+#chart-scroll.quarterly text { font-family:Inter,-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif !important; font-variant-numeric:tabular-nums; }
+#quarter-source { font-size:12px; color:var(--muted); margin:3px 0 6px; }
 .hit { fill: transparent; stroke: transparent; stroke-width: 4; cursor: pointer; pointer-events: all; vector-effect: non-scaling-stroke; }
 .hit.active { fill: #2c7e9726; stroke: #124f68; stroke-width: 2; }
 .hit.muted { fill: #ffffffa8; }
@@ -212,7 +215,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 <section id="agenda" hidden></section><section id="charter" hidden></section>
 <section id="chart" hidden><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div>
 <div id="drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
-<div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
+<p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
 <output id="detail" for="choice" aria-live="polite"></output></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><pre id="notes"></pre></section></main>
 <script>
 "use strict";
@@ -1222,6 +1225,9 @@ function render(result) {
   el("chart-switch").hidden = !chart.table;
   if (chart.table) displayTable(chart.table, chart.table.caption || chart.title);
   chartMode(false);
+  el("chart-scroll").classList.toggle("quarterly", Boolean(chart.quarterly));
+  plot.style.minWidth = chart.quarterly ? chart.quarterly.minWidth + "px" : "";
+  el("quarter-source").textContent = chart.quarterly?.source || "";
   plot.replaceChildren();
   const source = new DOMParser().parseFromString(chart.svg, "image/svg+xml").documentElement;
   if (source.localName !== "svg") {
@@ -1252,7 +1258,9 @@ function render(result) {
     shape.dataset.group = String(mark.group);
     plot.append(shape);
   }
-  el("notes").textContent = (chart.notes || []).join("\n");
+  const notes = chart.notes || [];
+  // Controlling net income is not an input to either quarterly operating chart.
+  el("notes").textContent = (chart.quarterly ? notes.filter(note => !note.startsWith("분기 지배 순이익(net_income_controlling_krw)")) : notes).join("\n");
   el("status").hidden = true;
   el("chart").hidden = false;
   select("");
