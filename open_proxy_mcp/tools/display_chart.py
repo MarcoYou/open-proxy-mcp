@@ -28,7 +28,7 @@ class PerformanceQuery(_ChartQuery):
 
 
 class FinancialQuery(_ChartQuery):
-    kind: Literal["quarterly_performance", "cash_flow", "cash_debt"]
+    kind: Literal["quarterly_performance", "cash_flow", "cash_debt", "annual_roe"]
     year: int = 0
     years: int = 3
     consolidated: bool = True
@@ -42,7 +42,7 @@ def register_tools(mcp):
         view_id: str = "", query: MeetingQuery | PerformanceQuery | FinancialQuery | None = None,
     ) -> CallToolResult:
         """주총 안건·주주제안, 정관 변경, 주가와 지수 수익률 비교, 분기 매출과 영업이익률, 현금흐름·차입금 추이를 채팅에서 바로 보여준다.
-        해당 질문은 회사명과 query.kind로 직접 조회한다. 주가 비교는 회사마다 같은 기간·benchmark를 사용한다.
+        해당 질문은 회사명과 query.kind로 직접 조회한다. 여러 회사의 주가 비교는 compare_stock_returns, 연간 자기자본이익률은 annual_roe로 조회한다.
         이미 준비된 차트·배당·지분·의결권 보고서가 있으면 반환된 view_id만 전달한다.
         """
         if view_id and query is None:

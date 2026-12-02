@@ -23,11 +23,11 @@ _SCOPES = {
 
 
 _FINANCIAL_SCOPES = {
-    "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly"}
+    "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly", "annual_roe": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v27.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v28.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 VALUE_UP_URI = "ui://openproxy/value-up-v5.html"
@@ -35,7 +35,8 @@ VALUE_UP_URIS = (VALUE_UP_URI, "ui://openproxy/value-up-v4.html", "ui://openprox
 
 
 def chart_tool_meta(name):
-    if name in {"display_chart", "display_value_up"}:
+    from open_proxy_mcp.services.widget_views import DISPLAY_TOOLS
+    if name in DISPLAY_TOOLS:
         uri = VALUE_UP_URI if name == "display_value_up" else CHART_URI
         return {"ui": {"resourceUri": uri}, "ui/resourceUri": uri, "openai/outputTemplate": uri}
     if name in {"value_up", "proxy_advice_portfolio"}:
@@ -136,7 +137,7 @@ def with_chart_output(fn):
         if name == "financial_metrics":
             name = kwargs.get("chart") or ("cash_flow" if scope == "yearly" else "quarterly_performance")
             if name not in _FINANCIAL_SCOPES:
-                return "재무 차트는 chart=quarterly_performance, cash_flow, cash_debt 중에서 선택하세요."
+                return "재무 차트는 chart=quarterly_performance, cash_flow, cash_debt, annual_roe 중에서 선택하세요."
             chart_scope = _FINANCIAL_SCOPES[name]
         receipt = kwargs.get("rcept_no") or ""
         if name == "ownership_structure":

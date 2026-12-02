@@ -408,13 +408,18 @@ def _quarterly_performance(p):
     if not any(isfinite(v) for v in sales + margins):
         return
     title = f"{data.get('canonical_name') or p['subject']} · 분기 매출과 영업이익률"
-    fig = _figure(title, height=5.2)
-    top, bottom = fig.subplots(2, sharex=True)
+    fig = _figure(title, height=4.5, width=max(7, len(labels) * .52))
+    top = fig.subplots()
+    bottom = top.twinx()
+    bottom.grid(False)
+    margin_color = "#A54E25"
     scale, unit = _amount_scale(sales)
     x = range(len(labels))
     bars = top.bar(x, [v / scale for v in sales], color=_PRIMARY, width=.62)
-    top.set_ylabel(f"매출 ({unit})")
-    bottom.plot(x, margins, color=_PRIMARY, linewidth=2, marker="o", markersize=4)
+    top.set_ylabel(f"매출 ({unit})", color=_PRIMARY)
+    top.bar_label(bars, label_type="center", color="white", fontsize=8,
+                  labels=[f"{v / scale:,.1f}" if isfinite(v) else "" for v in sales])
+    bottom.plot(x, margins, color=margin_color, linewidth=2, marker="o", markersize=4)
     for i, values in enumerate(table):
         if isfinite(sales[i]) or isfinite(margins[i]):
             group = fig.chart_marks.group(values[0], f"{values[0]} · {values[2]} · 매출 {values[3]}원 · 영업이익률 {values[4]}")
@@ -422,16 +427,69 @@ def _quarterly_performance(p):
                 fig.chart_marks.artist(group, bars[i])
             if isfinite(margins[i]):
                 fig.chart_marks.point(group, bottom, i, margins[i])
-    bottom.set_ylabel("영업이익률 (%)")
-    bottom.set_xticks(x, labels, fontsize=8)
-    bottom.axhline(0, color=_REFERENCE, linewidth=.8)
+                bottom.annotate(f"{margins[i]:.1f}%", (i, margins[i]), xytext=(0, 7),
+                                textcoords="offset points", ha="center", fontsize=8, color=margin_color,
+                                bbox=dict(facecolor=_SURFACE, edgecolor="none", alpha=.9, pad=.6))
+    bottom.margins(y=.2)
+    bottom.set_ylabel("영업이익률 (%)", color=margin_color)
+    top.set_xticks(x, labels, fontsize=8)
     account_names = sorted({r.get("revenue_basis") or r.get("revenue_account_nm") or "기타 수익"
                             for r in rows if r.get("revenue_standard") is False})
     note = "사업연도 기준 · 분기 단독 실적 · DART 정기보고서"
     if account_names:
         note += " · 매출 대체 계정: " + ", ".join(account_names)
-    bottom.set_xlabel(fill(note, 55), fontsize=9)
+    top.set_xlabel(fill(note, 55), fontsize=9)
     return fig, f"**{title}** · {note}\n\n" + _figure_table(fig, ["분기", "기간 말", "기준", "매출 (원)", "영업이익률"], table)
+
+
+def _annual_roe(p):
+    rows = sorted((r for r in p["data"].get("yearly", []) if r.get("reprt_code") == "11011"),
+                  key=lambda r: r["year"])
+    values = [r.get("roe_pct") if r.get("period_basis") == "annual" else r.get("roe_12m_pct") for r in rows]
+    if not any(_number(v) for v in values):
+        return
+    title = f"{p['data'].get('canonical_name') or p['subject']} · 연간 자기자본이익률"
+    fig = _figure(title)
+    ax = fig.subplots()
+    years = [r["year"] for r in rows]
+    ax.plot(years, [v if _number(v) else nan for v in values], color=_PRIMARY, marker="o")
+    ax.set_xticks(years)
+    ax.set_ylabel("ROE (%)")
+    ax.margins(y=.2)
+    table = []
+    for r, v in zip(rows, values):
+        label = f"{v:.2f}%" if _number(v) else "—"
+        table.append((r["year"], _fs_label(r), label))
+        if _number(v):
+            group = fig.chart_marks.group(str(r["year"]), f"{r['year']} · ROE {label}")
+            fig.chart_marks.point(group, ax, r["year"], v)
+            ax.annotate(label, (r["year"], v), xytext=(0, 7), textcoords="offset points", ha="center")
+    return fig, f"**{title}** · DART 사업보고서 · 12개월 기준\n\n" + _figure_table(fig, ["연도", "기준", "ROE"], table)
+
+
+def _compared_returns(p):
+    names, rows = p["names"], p["rows"]
+    fig = _figure("종목별 누적 주가수익률")
+    ax = fig.subplots()
+    days = [datetime.strptime(r[0], "%Y%m%d") for r in rows]
+    colors = (_PRIMARY, "#AC5429", "#685996", "#588653", "#A74364", "#756448")
+    table = [[date, *(f"{v:,.2f}%" for v in vals)] for date, *vals in rows]
+    groups = [fig.chart_marks.group(r[0], " · ".join([r[0], *(f"{n} {v}" for n, v in zip(names, r[1:]))]))
+              for r in table]
+    for i, name in enumerate(names):
+        index = i == len(names) - 1
+        vals = [r[i + 1] for r in rows]
+        ax.plot(days, vals, label=name, color=_REFERENCE if index else colors[i],
+                linestyle="--" if index else "-", linewidth=1.8)
+        for g, day, v in zip(groups, days, vals):
+            fig.chart_marks.point(g, ax, day, v)
+    ax.legend(frameon=False, fontsize=8, ncols=2)
+    ax.xaxis.set_major_locator(dates.AutoDateLocator(minticks=2, maxticks=6))
+    ax.xaxis.set_major_formatter(dates.DateFormatter("%y.%m.%d"))
+    ax.set_ylabel("누적수익률 (%)")
+    note = f"{rows[0][0]} – {rows[-1][0]} · 공통 첫 거래일 0% · 현금배당 제외"
+    ax.set_xlabel(note)
+    return fig, note + "\n\n" + _figure_table(fig, ["거래일", *names], table, sample=True)
 
 
 def _annual_finance(p, *, cash_flow):
@@ -638,7 +696,7 @@ def _transfer_donut(p):
 
 
 def render_chart(name, payload):
-    renderer = {"performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
+    renderer = {"annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
                 "shareholder_meeting_results": _vote_results, "ownership_structure": _block_ownership,
                 "transfer_donut": _transfer_donut, "treasury_share": _treasury, "quarterly_performance": _quarterly_performance,
                 "cash_flow": partial(_annual_finance, cash_flow=True),

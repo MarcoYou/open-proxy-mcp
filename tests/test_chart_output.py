@@ -120,6 +120,9 @@ def test_quarter_chart_respects_fiscal_gaps_cumulative_and_currency():
     assert all(math.isnan(b.get_height()) for b in fig.axes[0].patches[1:])
     margins = fig.axes[1].lines[0].get_ydata()
     assert list(margins[::2]) == [-5, -5] and all(math.isnan(v) for v in margins[1::2])
+    assert fig.axes[0].get_position().bounds == fig.axes[1].get_position().bounds
+    assert "12.0" in [label.get_text() for label in fig.axes[0].texts]
+    assert "-5.0%" in [label.get_text() for label in fig.axes[1].texts]
     assert "2025 Q2" in summary
 
 
@@ -255,10 +258,12 @@ def test_only_display_requests_mount_financial_widget(monkeypatch):
             return response.json()["result"]
 
         catalog = {tool["name"]: tool for tool in rpc("tools/list", {})["tools"]}
-        for name in catalog.keys() - {"display_chart", "display_value_up"}:
+        for name in catalog.keys() - {"display_chart", "display_value_up", "compare_stock_returns", "screen_audit_reelections", "meeting_agenda"}:
             meta = catalog[name].get("_meta", {})
             assert "resourceUri" not in meta.get("ui", {})
             assert "openai/outputTemplate" not in meta
+        for tool in ("compare_stock_returns", "meeting_agenda", "screen_audit_reelections"):
+            assert catalog[tool]["_meta"]["ui"]["resourceUri"] == catalog["display_chart"]["_meta"]["ui"]["resourceUri"]
         meta = catalog["display_chart"]["_meta"]
         uri = meta["ui"]["resourceUri"]
         assert meta["openai/outputTemplate"] == uri

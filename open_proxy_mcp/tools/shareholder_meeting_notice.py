@@ -35,7 +35,7 @@ async def shareholder_meeting_notice(
 ) -> str:
     """desc: 주주총회 **소집공고** (사전, DART API/XML). 안건·이사 후보·보수한도·정관변경.
     정관이 뭐가 바뀌었는지 물으면 aoi_change, 주총 안건을 물으면 summary. 기본 응답에 클릭 가능한 신구대조 또는 상위 안건 목록이 포함된다.
-    when: 주총 일정·안건·후보·보수·정관 확인. 결과는 `shareholder_meeting_results`.
+    when: 주총 안건·주주제안 목록은 meeting_agenda로 바로 연다. 일정·후보·보수·정관 상세 확인. 결과는 `shareholder_meeting_results`.
     rule: 회사 식별 exact만 자동 선택. 정정공시 있으면 최신 정정본 자동 선택.
     meeting_type: `auto`(정기/임시 최신 회차 자동) / `annual` / `extraordinary`
     year: 미지정(0) 시 회의일이 과거 12개월~앞으로 90일 안인 회차를 자동 선택 — **아직 열리지 않은 예정 주총도 포함**되므로 다가오는 임시주총을 보려고 year를 따로 넣을 필요는 없다. 특정 과거 연도를 볼 때만 명시.

@@ -1088,11 +1088,12 @@ function renderPortfolio(root, view) {
 }
 
 function renderAuditReelections(root, view) {
-  root.replaceChildren(textNode("h2", "임기 중 감사위원 사임과 분리선출"));
-  root.append(textNode("p", view.as_of + " 기준 · 조회 대상 " + view.company_count + "개사 · 인용 근거 대조 · 사람 미검토", "muted"));
+  root.replaceChildren(textNode("h2", view.coverage ? "감사위원 분리선출 · 동일인 사임과 선임" : "임기 중 감사위원 사임과 분리선출"));
+  if (view.scope_note) root.append(textNode("p", view.scope_note, "muted"));
+  root.append(textNode("p", view.coverage || view.as_of + " 기준 · 조회 대상 " + view.company_count + "개사 · 인용 근거 대조 · 사람 미검토", "muted"));
   const table = document.createElement("table");
   const header = table.createTHead().insertRow();
-  for (const title of ["회사", "후보", "주총일", "안건", "근거"]) {
+  for (const title of ["회사", "후보", view.date_label || "주총일", "안건", "근거"]) {
     const th = textNode("th", title);
     th.scope = "col";
     header.append(th);
