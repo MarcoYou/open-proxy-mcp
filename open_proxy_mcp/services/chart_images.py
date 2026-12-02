@@ -722,6 +722,20 @@ def _transfer_donut(p):
 
 
 def render_chart(name, payload):
+    primary = _render_single_chart(name, payload)
+    if not primary or not primary[0] or name not in {"quarterly_amounts", "quarterly_performance"}:
+        return primary
+    # Both views use the same disclosure rows. Switching metrics needs no extra tool call.
+    amounts = name == "quarterly_amounts"
+    alternate = _render_single_chart("quarterly_performance" if amounts else "quarterly_amounts", payload)
+    if alternate and alternate[0]:
+        svg, _, marks = alternate
+        primary[2]["quarterly"]["metric"] = "profit" if amounts else "margin"
+        primary[2]["alternateMetric"] = {**marks, "svg": svg}
+    return primary
+
+
+def _render_single_chart(name, payload):
     renderer = {"annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
                 "shareholder_meeting_results": _vote_results, "ownership_structure": _block_ownership,
                 "transfer_donut": _transfer_donut, "treasury_share": _treasury, "quarterly_performance": _quarterly_performance,

@@ -276,11 +276,11 @@ def test_only_display_requests_mount_financial_widget(monkeypatch):
             return response.json()["result"]
 
         catalog = {tool["name"]: tool for tool in rpc("tools/list", {})["tools"]}
-        for name in catalog.keys() - {"display_chart", "display_value_up", "compare_stock_returns", "screen_audit_reelections", "meeting_agenda"}:
+        for name in catalog.keys() - {"display_chart", "display_value_up", "quarterly_earnings", "compare_stock_returns", "screen_audit_reelections", "meeting_agenda"}:
             meta = catalog[name].get("_meta", {})
             assert "resourceUri" not in meta.get("ui", {})
             assert "openai/outputTemplate" not in meta
-        for tool in ("compare_stock_returns", "meeting_agenda", "screen_audit_reelections"):
+        for tool in ("quarterly_earnings", "compare_stock_returns", "meeting_agenda", "screen_audit_reelections"):
             assert catalog[tool]["_meta"]["ui"]["resourceUri"] == catalog["display_chart"]["_meta"]["ui"]["resourceUri"]
         meta = catalog["display_chart"]["_meta"]
         uri = meta["ui"]["resourceUri"]
@@ -350,3 +350,21 @@ def test_view_requires_matching_key_and_valid_lifetime(monkeypatch):
         assert widget_views.open_view("display_chart", handle).is_error
     finally:
         _ctx_opendart_key.reset(token)
+
+
+def test_quarterly_metric_picker_switches_the_table_and_marks_with_the_chart():
+    from open_proxy_mcp.services.chart_images import render_chart
+
+    payload = {"subject": "회사", "data": {"quarterly": [
+        dict(fiscal_year=2025, fiscal_quarter="Q1", revenue_krw=200, operating_profit_krw=5,
+             operating_margin_pct=2.5),
+    ]}}
+    for chart, metric, value, alt in [("quarterly_amounts", "profit", "5", "2.50%"),
+                                      ("quarterly_performance", "margin", "2.50%", "5")]:
+        svg, _, marks = render_chart(chart, payload)
+        other = marks["alternateMetric"]
+        assert marks["quarterly"]["metric"] == metric and other["svg"] != svg
+        assert marks["table"]["rows"][0][-1] == value
+        assert other["table"]["rows"][0][-1] == alt
+        assert marks["groups"][0]["label"] == other["groups"][0]["label"] == "2025 Q1"
+        assert len(marks["shapes"]) == len(other["shapes"]) == 2

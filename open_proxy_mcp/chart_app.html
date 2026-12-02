@@ -53,6 +53,7 @@ output { display: block; color: var(--accent); font-weight: 600; }
 #quarter-source:empty,#notes:empty,output:empty { display: none; }
 #chart-scroll,#data-table { max-height: 395px; overflow: auto; }
 #plot { width: 100%; height: auto; display: block; background: #fff; }
+#quarter-metric-label { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
 #chart-scroll.quarterly { max-height:none; }
 #chart-scroll.quarterly text { font-family:Inter,-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif !important; font-variant-numeric:tabular-nums; }
 #quarter-source { font-size:12px; color:var(--muted); margin:3px 0 6px; }
@@ -214,6 +215,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
 <section id="chart" hidden><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div>
+<label id="quarter-metric-label" hidden>비교 지표 <select id="quarter-metric"><option value="profit">영업이익 (금액)</option><option value="margin">영업이익률 (%)</option></select></label>
 <div id="drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
 <output id="detail" for="choice" aria-live="polite"></output></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><pre id="notes"></pre></section></main>
@@ -1220,11 +1222,23 @@ function render(result) {
   main.hidden = false;
   if (renderedChart === chart.svg) return;
   renderedChart = chart.svg;
+  const metric = el("quarter-metric");
+  const alternate = chart.alternateMetric;
+  el("quarter-metric-label").hidden = !alternate;
+  if (alternate) metric.value = chart.quarterly.metric;
+  metric.onchange = alternate ? () => {
+    const view = metric.value === chart.quarterly.metric ? chart : {...alternate, notes: chart.notes};
+    drawChart(view, groups[pinned]?.label, !el("data-table").hidden);
+  } : null;
+  drawChart(chart);
+}
+
+function drawChart(chart, selectedLabel, tableOpen = false) {
   groups = chart.groups;
   el("agenda").hidden = el("charter").hidden = true;
   el("chart-switch").hidden = !chart.table;
   if (chart.table) displayTable(chart.table, chart.table.caption || chart.title);
-  chartMode(false);
+  chartMode(tableOpen);
   el("chart-scroll").classList.toggle("quarterly", Boolean(chart.quarterly));
   plot.style.minWidth = chart.quarterly ? chart.quarterly.minWidth + "px" : "";
   el("quarter-source").textContent = chart.quarterly?.source || "";
@@ -1263,7 +1277,8 @@ function render(result) {
   el("notes").textContent = (chart.quarterly ? notes.filter(note => !note.startsWith("분기 지배 순이익(net_income_controlling_krw)")) : notes).join("\n");
   el("status").hidden = true;
   el("chart").hidden = false;
-  select("");
+  const selected = selectedLabel ? groups.findIndex(group => group.label === selectedLabel) : -1;
+  select(selected < 0 ? "" : String(selected));
 }
 // ChatGPT can supply widget metadata at mount or in a later globals event.
 function renderChatGPT(globals) {

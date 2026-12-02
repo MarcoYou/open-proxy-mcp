@@ -56,6 +56,25 @@ async def compare_stock_returns(companies: Annotated[list[str], Field(min_length
     return MeetingText("\n".join([summary, *notes]), "opm/chart", {**marks, "svg": svg, "notes": notes})
 
 
+async def quarterly_earnings(
+    company: str,
+    metric: Annotated[Literal["operating_profit", "operating_margin"],
+                      Field(description="기본은 영업이익 금액. 사용자가 영업이익률이나 마진을 명시한 경우만 operating_margin.")] = "operating_profit",
+    year: int = 0,
+    years: int = 3,
+    consolidated: bool = True,
+) -> str:
+    """분기별 매출과 영업이익이 어떻게 변했는지 공시 실적으로 답하고 첫 응답에 금액 막대 두 개를 함께 연다.
+    분기 실적·매출·영업이익 추이를 물으면 사용자가 차트를 언급하지 않아도 이 도구를 바로 호출한다.
+    영업이익률(마진)을 직접 물으면 operating_margin으로 매출 막대와 이익률 선을 연다.
+    year는 마지막 사업연도이며 미지정 시 최근 공시 기준. 위젯에서 지표와 분기를 바꿀 수 있다.
+    """
+    from .financial_metrics import financial_metrics
+    chart = "quarterly_performance" if metric == "operating_margin" else "quarterly_amounts"
+    return await financial_metrics(company=company, scope="quarterly", year=year, years=years,
+                                   consolidated=consolidated, format="md", chart=chart)
+
+
 async def meeting_agenda(company: str, year: int = 0, meeting_type: Literal["auto", "annual", "extraordinary"] = "auto",
                          rcept_no: str = "") -> str:
     """정기·임시주총에 올라온 안건과 주주가 제안한 안건을 DART 소집공고에서 읽어 클릭 가능한 안건 목록에 주주제안 표식을 붙여 보여준다."""
@@ -80,5 +99,5 @@ async def screen_audit_reelections(year: int = 0, page: int = 1) -> str:
 
 def register_tools(mcp):
     annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
-    for fn in (compare_stock_returns, meeting_agenda, screen_audit_reelections):
+    for fn in (quarterly_earnings, compare_stock_returns, meeting_agenda, screen_audit_reelections):
         mcp.tool(annotations=annotations)(fn)

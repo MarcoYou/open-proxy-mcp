@@ -42,7 +42,7 @@ def register_tools(mcp):
         view_id: str = "", query: MeetingQuery | PerformanceQuery | FinancialQuery | None = None,
     ) -> CallToolResult:
         """주총 안건·주주제안, 정관 변경, 주가와 지수 수익률 비교, 분기 매출과 영업이익률, 현금흐름·차입금 추이를 채팅에서 바로 보여준다.
-        분기 실적·매출과 영업이익 금액 비교는 quarterly_amounts, 영업이익률·마진 질문은 quarterly_performance로 연다. 해당 질문은 회사명과 query.kind로 직접 조회한다. 여러 회사의 주가 비교는 compare_stock_returns, 연간 자기자본이익률은 annual_roe로 조회한다.
+        분기별 매출·영업이익의 변화나 이익률 질문에는 quarterly_earnings를 먼저 호출한다. 해당 질문은 회사명과 query.kind로 직접 조회한다. 여러 회사의 주가 비교는 compare_stock_returns, 연간 자기자본이익률은 annual_roe로 조회한다.
         이미 준비된 차트·배당·지분·의결권 보고서가 있으면 반환된 view_id만 전달한다.
         """
         if view_id and query is None:
