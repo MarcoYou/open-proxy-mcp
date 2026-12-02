@@ -51,7 +51,7 @@ updated: 2026-10-24
 | [price_multiple_data](price_multiple_data.md) | 상대가치 **배수** — PER·PBR·배당수익률, 기업·시장·섹터 시계열, 시장·섹터 선행 PER·PBR (구 `valuation`) |
 | [ir_materials](ir_materials.md) | 공식 IR 발표자료 링크, 실적발표 PDF 쪽별 근거 |
 | [forward_estimates_data](forward_estimates_data.md) | **컨센서스 포워드 추정치** — 내년·내후년 예상 매출·영업이익·EPS·PER/PBR/PSR·성장률 + 대조용 최근 실적. 애널리스트 추정 스냅샷(`fwd`), DART 아님. 커버리지 735/2,648종목(2026-10-17 스냅샷) · 회계연도별 시장·업종 합산 및 종목 순위(`fiscal_year`·`group_by`) · 유니버스 리비전 스크린(`universe=`, `window=1w·4w·12w·26w·52w`) · 리비전 이력 DB 52주(구간형 저장 뒤) · 종목 0개로 해석된 유니버스는 전 종목 표 대신 자료 없음(`no_data`)으로 답함 |
-| [trading_data](trading_data.md) | 거래·**규모** — 주가·시총·상장주식수 시계열, 시장·섹터 시총 집계, 단일시점 시세(OHLC·거래량), 시총 순위 목록(`scope="universe"`), **공식 지수**(`scope="index"` — 코스피 등의 최신 포인트·전일 대비·1주~1년 수익률), **국고채 1년 금리**(`scope="rate"`), **여러 종목 시세 순위표**(`scope="quote"` + `universe` — 등락률·거래대금·거래량 정렬, 52주 고가·저가·신고가). 업종 구성은 우선주를 뺀 보통주 기준 |
+| [trading_data](trading_data.md) | 한국·미국 거시지표와 서울·전국 부동산 가격·거래량(`scope="macro"`), 거래·**규모** — 주가·시총·상장주식수 시계열, 시장·섹터 시총 집계, 단일시점 시세(OHLC·거래량), 시총 순위 목록(`scope="universe"`), **공식 지수**(`scope="index"` — 코스피 등의 최신 포인트·전일 대비·1주~1년 수익률), **국고채 1년 금리**(`scope="rate"`), **여러 종목 시세 순위표**(`scope="quote"` + `universe` — 등락률·거래대금·거래량 정렬, 52주 고가·저가·신고가). 업종 구성은 우선주를 뺀 보통주 기준 |
 | [display_value_up](display_value_up.md) | 조회한 밸류업 이행 현황을 채팅에 표시 |
 | [compare_stock_returns](compare_stock_returns.md) | 두 회사 이상의 주가수익률과 지수를 한 차트에서 공통 거래일 기준으로 비교한다 |
 | [meeting_agenda](meeting_agenda.md) | 주총 소집공고에서 상정한 안건을 읽고 주주제안 표식과 세부 안건을 채팅에서 확인한다 |

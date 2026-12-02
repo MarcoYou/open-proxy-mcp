@@ -134,6 +134,9 @@ def test_tools_guide_resource_over_the_wire(client):
     tools = rpc("tools/list", {})["tools"]
     assert len(names) == len(set(names)) == len(tools)
     assert set(names) == {t["name"] for t in tools}
+    summary = text.split("## trading_data\n", 1)[1].split("\n## ", 1)[0]
+    for keyword in ("scope=macro", "아파트", "매매거래량", "FRED"):
+        assert keyword in summary
     assert names[0] == "company"
     assert "설명이 등록되지 않았습니다" not in text
 
