@@ -64,7 +64,7 @@ async def meeting_agenda(company: str, year: int = 0, meeting_type: Literal["aut
 
 async def screen_audit_reelections(year: int = 0, page: int = 1) -> str:
     """감사위원 자진사임 후 같은 사람을 분리선출한 상장사 사례를 시장에서 찾고 후보별 사임·선임 원문을 펼쳐 본다.
-    DART 본문검색 결과를 페이지별로 검증한다. 동일인의 종전 감사위원 재직과 임기 만료 검증은 governance_screen에서 추가 대조한다.
+    사례를 찾는 첫 질문에서는 최신 1쪽을 조회하고 확인 범위를 답한다. 전체 조사나 다음 쪽을 요청받으면 페이지별로 검증한다. 동일인의 종전 감사위원 재직과 임기 만료 검증은 governance_screen에서 추가 대조한다.
     """
     try:
         view = await search_audit_reelections(year, page)

@@ -32,3 +32,27 @@ def test_roe_uses_twelve_month_values_and_omits_interim():
             dict(year=2026, reprt_code="11012", roe_pct=2)]
     fig, _ = _annual_roe({"subject": "회사", "data": {"yearly": rows}})
     assert list(fig.axes[0].lines[0].get_ydata()) == [7, 8]
+
+
+def test_quarterly_markdown_offers_the_same_view_without_fetching_twice(monkeypatch):
+    import asyncio
+    from open_proxy_mcp.tools import financial_metrics as tool
+    from open_proxy_mcp.tools._charts import with_chart_output
+    from open_proxy_mcp.tools._meeting_views import MeetingText
+    from open_proxy_mcp.tools import _charts
+    calls = []
+
+    async def build(company, **args):
+        calls.append(company)
+        return {"status": "ok", "data": {"quarterly": []}}
+
+    async def view(text, name, payload):
+        return MeetingText(text, "opm/chart", {"title": name})
+
+    monkeypatch.setattr(tool, "build_financial_metrics_payload", build)
+    monkeypatch.setattr(tool, "_render", lambda p: "분기 표")
+    monkeypatch.setattr(_charts, "with_trend_view", view)
+    result = asyncio.run(with_chart_output(tool.financial_metrics)(company="현대차", format="md", scope="quarterly"))
+    assert result == "분기 표"
+    assert result.widget_meta["opm/chart"]["title"] == "quarterly_performance"
+    assert calls == ["현대차"]

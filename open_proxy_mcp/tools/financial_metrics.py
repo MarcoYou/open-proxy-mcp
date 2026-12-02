@@ -695,7 +695,7 @@ async def financial_metrics(
     if payload.get("status") == "error":
         return _render_error(payload)
     text = _render(payload)
-    if format == "auto" and scope == "quarterly":
+    if format in {"auto", "md"} and scope == "quarterly":
         from ._charts import with_trend_view
         return await with_trend_view(text, "quarterly_performance", payload)
     return text

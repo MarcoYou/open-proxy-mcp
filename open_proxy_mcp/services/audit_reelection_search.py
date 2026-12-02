@@ -8,7 +8,7 @@ import httpx
 
 from open_proxy_mcp.clock import today_kst
 from open_proxy_mcp.dart.as_of import clamp_end_de
-from open_proxy_mcp.dart.client import DartClientError, get_dart_client
+from open_proxy_mcp.dart.client import DartClientError, get_dart_client, throttle_web_request
 
 
 def search_rows(html):
@@ -74,6 +74,7 @@ async def search_audit_reelections(year, page):
     params = dict(keyword="분리선출", reportName="중도퇴임에관한신고", currentPage=page, maxResults=10,
                   startDate=f"{year}0101", endDate=end, sort="DATE", sortType="desc", dspType="E", docType="N")
     async with httpx.AsyncClient(timeout=12) as http:
+        await throttle_web_request("audit_reelection_search")
         result = await http.get("https://dart.fss.or.kr/dsab007/search.ax", params=params)
         result.raise_for_status()
     total, filings = search_rows(result.text)
