@@ -52,3 +52,29 @@ def test_spread_uses_matched_observations_and_bp(monkeypatch):
     p = asyncio.run(macro_history.build_macro("회사채 금리차", "20200101", "20200201"))
     assert p["data"]["series"] == [{"asof": "20200102", "value": 67.0}]
     assert p["data"]["unit"] == "bp"
+
+
+@pytest.mark.parametrize(("query", "code", "title", "cycle", "source", "display"), [
+    ("미국 실질 GDP", "GDPC1", "Real Gross Domestic Product", "Q", "FRED", "2026년 3분기"),
+    ("icsa", "ICSA", "Initial Claims", "W", "FRED", "2026-07-01"),
+    ("서울 아파트 매매거래량", "transactions_apt_seoul", "서울 아파트 매매거래량", "M", "KOSIS 한국부동산원", "2026-07"),
+])
+def test_extended_history_preserves_original_period_and_source(monkeypatch, query, code, title, cycle, source, display):
+    def read(sql, params=()):
+        if "extra_catalog" in sql:
+            return [(code, title, "unit", cycle, source)]
+        assert params[0] == code
+        return [(code, date(2026, 7, 1), 0), (code, date(2026, 7, 2), None)]
+
+    monkeypatch.setattr(macro_history.db, "pg_rows", read)
+    payload = asyncio.run(macro_history.build_macro(query, "20260701", "20260930", "daily"))
+    assert payload["data"]["freq"] == {"Q": "quarterly", "W": "weekly", "M": "monthly"}[cycle]
+    assert payload["data"]["latest"] == {"asof": "20260701", "value": 0.0}
+    output = macro_history.render_macro(payload)
+    assert display in output and source in output
+
+
+def test_catalog_includes_builtins_and_available_extensions(monkeypatch):
+    monkeypatch.setattr(macro_history.db, "pg_rows", lambda *_: [("GDPC1", "Real GDP", "USD", "Q", "FRED")])
+    catalog = asyncio.run(macro_history.build_macro())["data"]["catalog"]
+    assert catalog["GDPC1"] == "미국 실질 GDP" and catalog["ktb3"] == "국고채 3년"

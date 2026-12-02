@@ -4,11 +4,11 @@ title: trading_data
 domain: data
 status: 등록 완료 (260824 — tools/trading.py)
 scope: [firm, quote, market, sector, universe, index, rate, macro, flow]
-data_source: [KRX stk/ksq_bydd_trd(일별매매정보), 최근 약 10년 일별 시세 저장분, 주간 시세 저장분, 주간 시세 보관본(DB 밖 서빙본 — 콜드 서빙), 시장·섹터 시총 집계 저장분, 기준가 조정 저장분, WICS 업종분류 저장분, 지수 구성종목 원장, 공식 지수 일별 종가 저장분(krx_idx·krx_idx_series), 국고채 1년 금리 저장분(ecos_rate), 한국은행 ECOS 일별·월별 거시지표]
+data_source: [KRX stk/ksq_bydd_trd(일별매매정보), 최근 약 10년 일별 시세 저장분, 주간 시세 저장분, 주간 시세 보관본(DB 밖 서빙본 — 콜드 서빙), 시장·섹터 시총 집계 저장분, 기준가 조정 저장분, WICS 업종분류 저장분, 지수 구성종목 원장, 공식 지수 일별 종가 저장분(krx_idx·krx_idx_series), 국고채 1년 금리 저장분(ecos_rate), 한국은행 ECOS, KOSIS 한국부동산원, 미국 FRED]
 related_disclosures: []
 related_concepts: [시가총액, 단위-표기-규약]
 created: 2026-08-24
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # trading_data
@@ -58,7 +58,7 @@ trading_data(scope="rate", since="20240101", freq="weekly")
 | 인자 | 타입 | 필수 | 설명 | 기본값 |
 |---|---|---|---|---|
 | company | str | firm·단일 종목 quote 필수 | 회사명 / ticker(KRX 단축코드 6자 — 영문이 섞인 신형 `0126Z0` 포함) / 우선주 등 종류주 코드(`005935`·`00088K` — 아래 「종류주 코드」) / corp_code. **scope=index 에서는 지수 이름**(부분 일치 — 아래 「index」), **scope=rate 에서는 금리 이름**(비우면 국고채 1년) | "" |
-| scope | str | no | `firm`(종목 시계열) / `quote`(단일 거래일 전체 시세) / `market` / `sector` / `universe`(종목 순위표) / `index`(공식 지수 한 시점) / `rate`(국고채 1년 금리) / `macro`(한국은행 경제지표) / `flow`(투자자별 순매수). `quote` 는 company 없이 `universe` 를 주면 여러 종목 시세 순위표 | "firm" |
+| scope | str | no | `firm`(종목 시계열) / `quote`(단일 거래일 전체 시세) / `market` / `sector` / `universe`(종목 순위표) / `index`(공식 지수 한 시점) / `rate`(국고채 1년 금리) / `macro`(국내외 거시·부동산 지표) / `flow`(투자자별 순매수). `quote` 는 company 없이 `universe` 를 주면 여러 종목 시세 순위표 | "firm" |
 | format | str | no | "md" / "json" — 전 구간 시계열은 json 의 `data.series` | "md" |
 | as_of | str | no | quote · **업종 구성(universe)** · index · rate. YYYYMMDD(2026-10-15 꼴도 받는다). 비우면 최근 거래일. quote 는 **보관 창(최신 거래일 − 10년 − 1주, 약 2,450거래일) 안이면 DB, 그 이전이면 KRX 라이브**. 업종 구성은 그 날 이하 가장 가까운 앞 거래일로 풀고(아래) 시총 순위표에는 적용되지 않는다(주면 경고). **quote 순위표는 일별 보관 창 안의 날짜만**(창 밖은 KRX 를 종목마다 부르지 않고 invalid). **index·rate 는 그 날 이하 가장 늦은 보관일** | "" |
 | since | str | no | firm·market·sector·**rate** 시계열 시작일 YYYYMMDD(rate 는 비우면 최근 1년). firm 은 3년 하한 이전이면 보관본(콜드 서빙)에서 이어 준다 — 보관본을 못 읽으면(꺼짐·일시 실패) 주간 시세 보존 하한(`data.weekly_from`)부터 주고 경고로 알린다 | "" |
@@ -449,6 +449,8 @@ KOSDAQ 153종목·2.16% → 124종목·2.06% → **0종목**(2026-10-18 기업 �
 
 ## 변경 이력
 
+- 2026-12-03 국내 국고채 만기, 부동산 통계, 미국 FRED 시계열을 매크로 조회에 추가.
+
 - 2026-12-02: 투자자별 일간 수급과 기간 누적 순매수 순위 조회를 추가했다. 종목·업종·시장 단위로 금액과 수량을 함께 제공한다.
 - 2026-10-31: **json 시장 표기 통일** — `market` 값이 모든 스코프에서 `KOSPI`/`KOSDAQ`(종전 firm·market·sector 는 `KS`/`KQ`). 공용 직렬화 경계에서 바꾸며(DATA-U2) md·다른 칸은 그대로.
 - 2026-10-31: **해상도(`freq`) 정직하게** — firm 에 `freq="daily"`(일간 곡선: 일별 시세 저장분 최근 약 1년 전 거래일, 그 앞은 주간 점 + 이음매 `data.daily_from`·`points_daily`). 해상도 말을 거른다: 일간·주간·월간·daily/weekly/monthly 를 받고 모르는 말은 invalid. 시장·섹터 시총 집계의 daily 는 주간으로 주고 경고하며 `data.freq` 는 실제 해상도 `weekly`. 종전에는 모르는 말을 그대로 받아 주간 점을 주면서 `freq:"daily"` 라 적었다. firm md 머리말의 「주간 관측」 고정 문구도 실제 해상도로. 주간·월간 응답 불변, 새 표·DB 쓰기·외부 호출 없음, 도구 수 그대로.
@@ -532,4 +534,8 @@ KOSDAQ 153종목·2.16% → 124종목·2.06% → **0종목**(2026-10-18 기업 �
 
 ## 매크로 시계열
 
-`trading_data(scope="macro")`로 지표 목록을 확인하고 `company="회사채 금리차"`처럼 지표명으로 조회합니다. 원/달러 매매기준율, 국고채 3·10년, AA- 회사채 3년과 같은 날짜의 국고채 3년 대비 금리차(bp)는 일별입니다. 통관 수출금액(천 달러), 소비자물가 총지수, 계절조정 전산업생산지수(농림어업 제외)는 월별입니다. `since`와 `as_of`는 관측 기간을 지정합니다. 과거 기간에는 현재 확인되는 최신 개정값을 제공합니다.
+`trading_data(scope="macro")`로 지표 목록을 확인하고 `company="회사채 금리차"`처럼 지표명으로 조회합니다. 원/달러 매매기준율, 국고채 1·2·3·5·10·20년, AA- 회사채 3년과 같은 날짜의 국고채 3년 대비 금리차(bp)는 일별입니다. 통관 수출금액(천 달러), 소비자물가 총지수, 계절조정 전산업생산지수(농림어업 제외)는 월별입니다. `since`와 `as_of`는 관측 기간을 지정합니다. 과거 기간에는 현재 확인되는 최신 개정값을 제공합니다.
+
+전국·서울의 주택과 아파트 매매·전세·월세 가격지수, 아파트 실거래가격지수, 미분양주택, 매매거래량을 월별로 제공합니다. 예를 들어 `company="서울 아파트 매매거래량"`으로 조회합니다. 가격지수의 기준월은 단위에 표시합니다.
+
+미국 지표는 FRED 코드(`DGS10`, `ICSA`, `UNRATE`, `GDPC1` 등), 원래 영문 지표명, 목록의 한글 이름으로 조회합니다. 응답의 `native_freq`는 원래 공표 주기이며, 주·월 단위로 묶으면 기간 안의 마지막 관측값을 사용합니다. 월별·분기별 통계는 더 촘촘한 주기를 요청해도 원래 관측값을 유지합니다.
