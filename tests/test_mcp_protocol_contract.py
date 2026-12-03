@@ -89,6 +89,17 @@ def test_tools_list_over_the_wire(client):
     assert "company" in {t["name"] for t in tools}
 
 
+def test_investor_flows_are_not_published(client):
+    instructions = _post(client, _INIT).json()["result"]["instructions"]
+    listing = _post(client, {"jsonrpc": "2.0", "id": 2, "method": "tools/list",
+                             "params": {}}).json()["result"]["tools"]
+    tools = {tool["name"]: tool for tool in listing}
+    assert "sector_flows" not in instructions
+    assert "sector_flows" not in json.dumps(tools["display_chart"])
+    assert "scope=flow" not in tools["trading_data"]["description"]
+    assert "investor" not in tools["trading_data"]["inputSchema"]["properties"]
+
+
 def test_prompts_list_over_the_wire(client):
     r = _post(client, {"jsonrpc": "2.0", "id": 4, "method": "prompts/list", "params": {}})
     assert r.status_code == 200, r.text[:120]

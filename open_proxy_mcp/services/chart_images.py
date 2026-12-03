@@ -493,30 +493,6 @@ def _annual_roe(p):
     return fig, f"**{title}** · DART 사업보고서 · 12개월 기준\n\n" + _figure_table(fig, ["연도", "기준", "ROE"], table)
 
 
-def _sector_flows(payload):
-    data = payload["data"]
-    rows = data["leaders"]
-    title = f"{data['market']} 업종별 누적 순매수 1위"
-    fig = _figure(title, height=max(3.3, 1.8 + .49 * len(rows)))
-    ax = fig.subplots()
-    amounts = [row["net_krw"] for row in rows]
-    scale, unit = _amount_scale(amounts)
-    labels = [f"{r['investor']} · {r['sector']}" for r in rows]
-    bars = ax.barh(range(len(rows)), [amount / scale for amount in amounts],
-                   color=[_PRIMARY if r["investor"] == "외국인" else _REFERENCE for r in rows])
-    ax.set_yticks(range(len(rows)), labels)
-    ax.invert_yaxis()
-    ax.set_xlabel(f"{data['since']} ~ {data['as_of']} · 순매수 금액 ({unit})")
-    ax.yaxis.grid(False)
-    ax.xaxis.grid(True)
-    for label, amount, bar in zip(labels, amounts, bars):
-        group = fig.chart_marks.group(label, f"{label} · {amount:,}원")
-        fig.chart_marks.artist(group, bar)
-    table = _figure_table(fig, ["주체", "업종", "순매수 금액(원)"],
-                          [[r["investor"], r["sector"], f"{r['net_krw']:,}"] for r in rows])
-    return fig, title + "\n" + table
-
-
 def _compared_returns(p):
     names, rows = p["names"], p["rows"]
     fig = _figure("종목별 누적 주가수익률")
@@ -760,7 +736,7 @@ def render_chart(name, payload):
 
 
 def _render_single_chart(name, payload):
-    renderer = {"sector_flows": _sector_flows, "annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
+    renderer = {"annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
                 "shareholder_meeting_results": _vote_results, "ownership_structure": _block_ownership,
                 "transfer_donut": _transfer_donut, "treasury_share": _treasury, "quarterly_performance": _quarterly_performance,
                 "quarterly_amounts": partial(_quarterly_performance, amounts=True),

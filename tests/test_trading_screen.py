@@ -546,7 +546,7 @@ def test_single_company_quote_response_is_unchanged(fdb, monkeypatch):
 
 def test_unknown_scope_message_lists_index_and_rate(fdb):
     r = json.loads(_call(scope="nope", format="json"))
-    assert r["status"] == "invalid" and "`firm / quote / market / sector / universe / index / rate / macro / flow` 중 선택" in r["warnings"][0]
+    assert r["status"] == "invalid" and "`firm / quote / market / sector / universe / index / rate / macro` 중 선택" in r["warnings"][0]
 
 
 # ── ④ 지수 구성종목 표의 시총 비중 ────────────────────────────────────────────

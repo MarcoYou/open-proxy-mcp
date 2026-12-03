@@ -3,7 +3,7 @@ type: tool
 title: trading_data
 domain: data
 status: 등록 완료 (260824 — tools/trading.py)
-scope: [firm, quote, market, sector, universe, index, rate, macro, flow]
+scope: [firm, quote, market, sector, universe, index, rate, macro]
 data_source: [KRX stk/ksq_bydd_trd(일별매매정보), 최근 약 10년 일별 시세 저장분, 주간 시세 저장분, 주간 시세 보관본(DB 밖 서빙본 — 콜드 서빙), 시장·섹터 시총 집계 저장분, 기준가 조정 저장분, WICS 업종분류 저장분, 지수 구성종목 원장, 공식 지수 일별 종가 저장분(krx_idx·krx_idx_series), 국고채 1년 금리 저장분(ecos_rate), 한국은행 ECOS, KOSIS 한국부동산원, 미국 FRED]
 related_disclosures: []
 related_concepts: [시가총액, 단위-표기-규약]
@@ -58,7 +58,7 @@ trading_data(scope="rate", since="20240101", freq="weekly")
 | 인자 | 타입 | 필수 | 설명 | 기본값 |
 |---|---|---|---|---|
 | company | str | firm·단일 종목 quote 필수 | 회사명 / ticker(KRX 단축코드 6자 — 영문이 섞인 신형 `0126Z0` 포함) / 우선주 등 종류주 코드(`005935`·`00088K` — 아래 「종류주 코드」) / corp_code. **scope=index 에서는 지수 이름**(부분 일치 — 아래 「index」), **scope=rate 에서는 금리 이름**(비우면 국고채 1년) | "" |
-| scope | str | no | `firm`(종목 시계열) / `quote`(단일 거래일 전체 시세) / `market` / `sector` / `universe`(종목 순위표) / `index`(공식 지수 한 시점) / `rate`(국고채 1년 금리) / `macro`(국내외 거시·부동산 지표) / `flow`(투자자별 순매수). `quote` 는 company 없이 `universe` 를 주면 여러 종목 시세 순위표 | "firm" |
+| scope | str | no | `firm`(종목 시계열) / `quote`(단일 거래일 전체 시세) / `market` / `sector` / `universe`(종목 순위표) / `index`(공식 지수 한 시점) / `rate`(국고채 1년 금리) / `macro`(국내외 거시·부동산 지표). `quote` 는 company 없이 `universe` 를 주면 여러 종목 시세 순위표 | "firm" |
 | format | str | no | "md" / "json" — 전 구간 시계열은 json 의 `data.series` | "md" |
 | as_of | str | no | quote · **업종 구성(universe)** · index · rate. YYYYMMDD(2026-10-15 꼴도 받는다). 비우면 최근 거래일. quote 는 **보관 창(최신 거래일 − 10년 − 1주, 약 2,450거래일) 안이면 DB, 그 이전이면 KRX 라이브**. 업종 구성은 그 날 이하 가장 가까운 앞 거래일로 풀고(아래) 시총 순위표에는 적용되지 않는다(주면 경고). **quote 순위표는 일별 보관 창 안의 날짜만**(창 밖은 KRX 를 종목마다 부르지 않고 invalid). **index·rate 는 그 날 이하 가장 늦은 보관일** | "" |
 | since | str | no | firm·market·sector·**rate** 시계열 시작일 YYYYMMDD(rate 는 비우면 최근 1년). firm 은 3년 하한 이전이면 보관본(콜드 서빙)에서 이어 준다 — 보관본을 못 읽으면(꺼짐·일시 실패) 주간 시세 보존 하한(`data.weekly_from`)부터 주고 경고로 알린다 | "" |
@@ -67,16 +67,6 @@ trading_data(scope="rate", since="20240101", freq="weekly")
 | universe | str | universe 필수 | `screener` 와 같은 유니버스 문법 — 「코스피 시총 상위 N」·「코스닥 상위 N」·「시총 상위 N」(시장 혼합)·「코스피200」·「코스닥150」(지수 구성종목 원장 — 아래 「universe」 절)·「코스피 전체」·「전체」·이름/코드 나열. 비우면 `company` 를 대신 쓴다. 「코스피 120」처럼 숫자만 있고 「상위·시총」이 없으면 **추측하지 않고 되묻는다**(`invalid` + 제안 문구). 숫자 뒤 개·종목·기업·회사·개사·곳은 무관(「코스피 시가총액 상위 200개 기업」). 이름 나열에서 회사를 하나도 못 찾아도 되묻는다(260918). **업종 말**(2026-10-21): 「업종」「섹터」「대분류」「중분류」가 들어간 문구 — 「반도체 업종」·「업종 반도체」·「중분류 반도체와반도체장비」·「대분류 IT」·「코스피 IT 섹터 상위 10」 → 업종 구성·비중표 | "" |
 | sort | str | no | **quote 순위표**. `등락률`(기본, 큰 순) / `하락률`(작은 순) / `거래대금` / `거래량`(영문 value·volume 도). 모르는 값은 invalid | "" |
 | freq | str | no | firm·market·sector 해상도 `daily`/`weekly`/`monthly`(일간·주간·월간도 받는다). firm 기본 weekly, market·sector 기본 monthly. **firm 의 daily** = 일별 시세 저장분(최근 약 10년) 전 거래일 + 그 앞 요청 구간은 주간 점(이음매 `data.daily_from`). 시총 집계(market·sector)의 daily 는 주간으로 주고 경고. 모르는 말은 invalid. 응답 `data.freq` = **실제** 해상도. **rate**: `daily`/`weekly`/`monthly` — 비우면 300점 이하 일별, 넘으면 주간 | "" |
-| investor | str | no | flow 투자주체. 외국인·기관·개인 | "외국인" |
-| group_by | str | no | flow 집계 단위. stock·sector·market | "stock" |
-| trading_days | int | no | flow에서 종료일 직전까지 포함해 셀 거래일 수. since와 함께 쓰지 않는다 | 0 |
-| limit | int | no | flow 응답의 최대 행 수(1~3000) | 50 |
-
-### 투자자별 수급과 순위
-
-`trading_data(scope="flow", investor="외국인", universe="코스피", trading_days=20)`은 기간 누적 순매수 금액이 큰 종목부터 보여준다. 같은 기간 수량순은 `sort="수량"`, 순매도 금액순은 `sort="순매도금액"`이다. 두 값은 각각 부호가 있는 원과 주로 표시한다.
-
-`group_by="sector"`는 거래일 당시 WICS 중분류, `group_by="market"`은 코스피·코스닥으로 묶는다. 당시 분류 이력이 없는 종목은 미분류로 합산한다. `company="005930", freq="daily"`로 종목의 일별 수급을 볼 수 있다. 기간은 `since`와 `as_of`로도 지정한다. 수집이 빠진 거래일이 있으면 해당 일수를 안내하고 순위는 산출하지 않는다.
 
 ## 데이터 출처와 콜 비용
 | scope | 출처 | DART | KRX |
@@ -451,7 +441,6 @@ KOSDAQ 153종목·2.16% → 124종목·2.06% → **0종목**(2026-10-18 기업 �
 
 - 2026-12-03 국내 국고채 만기, 부동산 통계, 미국 FRED 시계열을 매크로 조회에 추가.
 
-- 2026-12-02: 투자자별 일간 수급과 기간 누적 순매수 순위 조회를 추가했다. 종목·업종·시장 단위로 금액과 수량을 함께 제공한다.
 - 2026-10-31: **json 시장 표기 통일** — `market` 값이 모든 스코프에서 `KOSPI`/`KOSDAQ`(종전 firm·market·sector 는 `KS`/`KQ`). 공용 직렬화 경계에서 바꾸며(DATA-U2) md·다른 칸은 그대로.
 - 2026-10-31: **해상도(`freq`) 정직하게** — firm 에 `freq="daily"`(일간 곡선: 일별 시세 저장분 최근 약 1년 전 거래일, 그 앞은 주간 점 + 이음매 `data.daily_from`·`points_daily`). 해상도 말을 거른다: 일간·주간·월간·daily/weekly/monthly 를 받고 모르는 말은 invalid. 시장·섹터 시총 집계의 daily 는 주간으로 주고 경고하며 `data.freq` 는 실제 해상도 `weekly`. 종전에는 모르는 말을 그대로 받아 주간 점을 주면서 `freq:"daily"` 라 적었다. firm md 머리말의 「주간 관측」 고정 문구도 실제 해상도로. 주간·월간 응답 불변, 새 표·DB 쓰기·외부 호출 없음, 도구 수 그대로.
 - 2026-10-23: **업종 구성(`universe`)에서 우선주를 뺀다** — 우선주는 업종·성과 분석 대상이 아니라 종목 코드로 부르는 개별 시세만 있으면 된다는 결정. 업종 구성 표(순위·비중·누적 비중·업종 시총·중분류 비중·시장 몫)는 보통주만 싣고 분모는 보통주 시총 합이다.
