@@ -3,12 +3,12 @@ type: tool
 title: trading_data
 domain: data
 status: 등록 완료 (260824 — tools/trading.py)
-scope: [firm, quote, market, sector, universe, index, rate, macro]
-data_source: [KRX stk/ksq_bydd_trd(일별매매정보), 최근 약 10년 일별 시세 저장분, 주간 시세 저장분, 주간 시세 보관본(DB 밖 서빙본 — 콜드 서빙), 시장·섹터 시총 집계 저장분, 기준가 조정 저장분, WICS 업종분류 저장분, 지수 구성종목 원장, 공식 지수 일별 종가 저장분(krx_idx·krx_idx_series), 국고채 1년 금리 저장분(ecos_rate), 한국은행 ECOS, KOSIS 한국부동산원, 미국 FRED]
+scope: [firm, quote, market, sector, universe, index, rate, macro, us_price, us_financials]
+data_source: [KRX stk/ksq_bydd_trd(일별매매정보), 최근 약 10년 일별 시세 저장분, 주간 시세 저장분, 주간 시세 보관본(DB 밖 서빙본 — 콜드 서빙), 시장·섹터 시총 집계 저장분, 기준가 조정 저장분, WICS 업종분류 저장분, 지수 구성종목 원장, 공식 지수 일별 종가 저장분(krx_idx·krx_idx_series), 국고채 1년 금리 저장분(ecos_rate), 한국은행 ECOS, KOSIS 한국부동산원, 미국 FRED, Yahoo Finance 원문 및 선택 연결]
 related_disclosures: []
 related_concepts: [시가총액, 단위-표기-규약]
 created: 2026-08-24
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # trading_data
@@ -21,6 +21,15 @@ updated: 2026-12-03
 [[price_multiple_data]] 가 맡는다.
 
 전제 개념: [[시가총액]](상장주식수 × 종가 — 주간·일별 시세 저장분) · [[단위-표기-규약]](`_krw`·`list_shrs`).
+
+## 미국 종목·지수·국채
+
+미국 종목의 시세와 지수·국채는 `scope=us_price`, 분기 매출과 영업이익은 `scope=us_financials`로 요청한다. `company`에는 종목 기호(예: NVDA, MSFT, BRK.B), 지수 기호(예: ^GSPC, ^IXIC), 국채 수익률 지수(^FVX, ^TNX, ^TYX)를 쓴다. `since`·`as_of`는 양 끝을 포함한다. 시세는 daily·weekly·monthly, 손익은 quarterly를 지원한다.
+
+- 공개 OPM은 Yahoo Finance의 종목·지수 페이지 또는 손익계산서 원문을 돌려준다. `source_link`는 주소를 만들었음을 뜻한다. 해당 종목의 상장 상태나 관측값까지 조회한 결과로 해석하지 않는다.
+- 미국 국채 요청에는 기존 매크로 도구에서 조회한 해당 만기의 FRED 고정만기 금리도 별도로 제공한다. 출처와 관측일을 함께 표시한다. 이 공식 계열과 Yahoo에 표시되는 거래소 수익률 지수는 산출 방식이 다르다.
+- Yahoo 데이터를 사용할 수 있는 설치 환경은 같은 호스트에서 [yahoo-finance2 MCP](https://github.com/gadicc/yahoo-finance2/blob/dev/docs/mcp.md)를 실행하고 OPM에 그 포트를 설정한다. 검증한 명령은 `npx -y -p yahoo-finance2@4.0.6 yahoo-finance-mcp --http --host 127.0.0.1 --port 8787`이다. OPM 실행 환경에 `OPM_YAHOO_MCP_PORT=8787`을 지정한다. 호출자는 포트나 호스트를 지정할 수 없다. 외부 표시·배포에는 [Yahoo 금융정보 이용 안내](https://sg.help.yahoo.com/kb/SLN2310.html)가 적용된다.
+- 연결한 서버는 요청마다 시세 한 건 또는 재무와 보고 통화를 조회한다. 별도 적재와 DART 호출은 없다. 주식 시세는 거래 통화의 종가이며 거래 중에는 변동될 수 있다. 지수는 포인트, 국채 수익률은 퍼센트로 표시한다. 손익은 분기 결산일과 현재 확인한 보고 통화를 제공하고 누락된 항목은 비워 둔다. `no_data`는 관측 없음, `upstream_error`는 공급처 연결 또는 응답 오류다.
 
 ## 왜 갈랐나 (260824)
 한 tool(`valuation`) 이 배수와 규모를 함께 들고 있었다. 그런데 둘은 다른 질문이다 —
@@ -58,7 +67,7 @@ trading_data(scope="rate", since="20240101", freq="weekly")
 | 인자 | 타입 | 필수 | 설명 | 기본값 |
 |---|---|---|---|---|
 | company | str | firm·단일 종목 quote 필수 | 회사명 / ticker(KRX 단축코드 6자 — 영문이 섞인 신형 `0126Z0` 포함) / 우선주 등 종류주 코드(`005935`·`00088K` — 아래 「종류주 코드」) / corp_code. **scope=index 에서는 지수 이름**(부분 일치 — 아래 「index」), **scope=rate 에서는 금리 이름**(비우면 국고채 1년) | "" |
-| scope | str | no | `firm`(종목 시계열) / `quote`(단일 거래일 전체 시세) / `market` / `sector` / `universe`(종목 순위표) / `index`(공식 지수 한 시점) / `rate`(국고채 1년 금리) / `macro`(국내외 거시·부동산 지표). `quote` 는 company 없이 `universe` 를 주면 여러 종목 시세 순위표 | "firm" |
+| scope | str | no | `firm`(종목 시계열) / `quote`(단일 거래일 전체 시세) / `market` / `sector` / `universe`(종목 순위표) / `index`(공식 지수 한 시점) / `rate`(국고채 1년 금리) / `macro`(국내외 거시·부동산 지표) / `us_price`(미국 시세) / `us_financials`(미국 분기 손익). `quote` 는 company 없이 `universe` 를 주면 여러 종목 시세 순위표 | "firm" |
 | format | str | no | "md" / "json" — 전 구간 시계열은 json 의 `data.series` | "md" |
 | as_of | str | no | quote · **업종 구성(universe)** · index · rate. YYYYMMDD(2026-10-15 꼴도 받는다). 비우면 최근 거래일. quote 는 **보관 창(최신 거래일 − 10년 − 1주, 약 2,450거래일) 안이면 DB, 그 이전이면 KRX 라이브**. 업종 구성은 그 날 이하 가장 가까운 앞 거래일로 풀고(아래) 시총 순위표에는 적용되지 않는다(주면 경고). **quote 순위표는 일별 보관 창 안의 날짜만**(창 밖은 KRX 를 종목마다 부르지 않고 invalid). **index·rate 는 그 날 이하 가장 늦은 보관일** | "" |
 | since | str | no | firm·market·sector·**rate** 시계열 시작일 YYYYMMDD(rate 는 비우면 최근 1년). firm 은 3년 하한 이전이면 보관본(콜드 서빙)에서 이어 준다 — 보관본을 못 읽으면(꺼짐·일시 실패) 주간 시세 보존 하한(`data.weekly_from`)부터 주고 경고로 알린다 | "" |

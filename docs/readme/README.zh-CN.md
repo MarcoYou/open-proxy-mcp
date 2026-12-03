@@ -114,6 +114,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - [三星电子现在的市盈率跟过去三年相比算高吗？](../features/en/price_multiple_data.md)
 - [过去一年三星电子和 SK 海力士谁涨得更多？跟同期 KOSPI 指数比呢？](../../wiki/tools/performance_analysis.md)
 
+- [哪里可以查看英伟达的利润表和纳斯达克综合指数？](../../wiki/tools/trading_data.md)
+
 </details>
 
 ### 4. 查看股权结构和股东回报

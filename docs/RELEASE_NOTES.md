@@ -2,6 +2,10 @@
 
 OpenProxy MCP의 버전별 변경 이력입니다. [English](RELEASE_NOTES_ENG.md)
 
+## 2026-12-04
+
+미국 종목·지수·국채의 Yahoo Finance 원문을 연결합니다. 미국 국채에는 기존 FRED 고정만기 수익률도 함께 표시합니다. 자체 설치 환경에서는 Yahoo Finance MCP를 연결해 시세와 분기 손익을 조회할 수 있습니다. [trading_data](../wiki/tools/trading_data.md)
+
 ## 2026-12-01
 
 공식 IR 자료와 실적발표 PDF를 회사명으로 찾는 읽기 전용 도구를 추가했습니다. 같은 자료에서 부문별 실적을 확인하고 원본 쪽을 인용할 수 있습니다. [ir_materials](../wiki/tools/ir_materials.md)

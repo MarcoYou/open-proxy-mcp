@@ -114,6 +114,8 @@ Distinguish reported earnings from preliminary figures and analyst estimates. Tr
 - [Is Samsung Electronics’ current P/E high compared with the past three years?](../features/en/price_multiple_data.md)
 - [Which gained more over the past year, Samsung Electronics or SK hynix? How did each compare with the KOSPI?](../../wiki/tools/performance_analysis.md)
 
+- [Where can I see NVIDIA’s income statement and the Nasdaq Composite?](../../wiki/tools/trading_data.md)
+
 </details>
 
 ### 4. Track ownership and shareholder payouts
