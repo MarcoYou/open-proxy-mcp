@@ -544,9 +544,12 @@ def test_single_company_quote_response_is_unchanged(fdb, monkeypatch):
     assert "| 종가 | 80,000원 |" in md
 
 
-def test_unknown_scope_message_lists_index_and_rate(fdb):
+def test_unknown_scope_message_lists_supported_scopes(fdb):
     r = json.loads(_call(scope="nope", format="json"))
-    assert r["status"] == "invalid" and "`firm / quote / market / sector / universe / index / rate / macro` 중 선택" in r["warnings"][0]
+    assert r["status"] == "invalid"
+    choices = r["warnings"][0].split("`")[1].split(" / ")
+    assert set(choices) == {"firm", "quote", "market", "sector", "universe", "index",
+                            "rate", "macro", "us_price", "us_financials"}
 
 
 # ── ④ 지수 구성종목 표의 시총 비중 ────────────────────────────────────────────
