@@ -1,7 +1,6 @@
 """요청 시 미국 시세·기업 손익을 조회하거나 해당 원문을 안내한다."""
 from __future__ import annotations
 
-import math
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -12,6 +11,7 @@ import anyio
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from open_proxy_mcp.services import yahoo_api
 from open_proxy_mcp.services.macro_history import build_macro, render_macro
 from open_proxy_mcp.services.trading_screen import _norm_dd, _to_date
 
@@ -36,11 +36,7 @@ async def _query(session, tool, symbol, options):
     return result.structured_content["result"]
 
 
-def _number(value):
-    return value if type(value) in (float, int) and math.isfinite(value) else None
-
-
-async def _observations(port, symbol, financials, start, end, freq):
+async def _sidecar_observations(port, symbol, financials, start, end, freq):
     dates = {"period1": start.isoformat(), "period2": (end + timedelta(days=1)).isoformat()}
     async with streamable_http_client(f"http://127.0.0.1:{port}/mcp") as (r, w), ClientSession(r, w) as session:
         await session.initialize()
@@ -49,7 +45,7 @@ async def _observations(port, symbol, financials, start, end, freq):
                                  {**dates, "type": "quarterly", "module": "financials"})
             rows = []
             for item in items or []:
-                revenue, profit = _number(item.get("totalRevenue")), _number(item.get("operatingIncome"))
+                revenue, profit = yahoo_api.number(item.get("totalRevenue")), yahoo_api.number(item.get("operatingIncome"))
                 if item.get("periodType") == "3M" and (revenue is not None or profit is not None):
                     rows.append({"date": item["date"][:10], "revenue": revenue, "operating_income": profit})
             # 시세 통화와 보고 통화는 ADR 등에서 다를 수 있다.
@@ -70,7 +66,7 @@ async def _observations(port, symbol, financials, start, end, freq):
             unit = "%" if symbol in _TREASURY else "pt" if meta["instrumentType"] == "INDEX" else meta.get("currency")
             zone = ZoneInfo(meta["exchangeTimezoneName"])
             rows = [{"date": datetime.fromisoformat(q["date"].replace("Z", "+00:00")).astimezone(zone).date().isoformat(),
-                     "close": q["close"]} for q in result["quotes"] if _number(q.get("close")) is not None]
+                     "close": q["close"]} for q in result["quotes"] if yahoo_api.number(q.get("close")) is not None]
     return unit, sorted((row for row in rows if start.isoformat() <= row["date"] <= end.isoformat()),
                         key=lambda row: row["date"])
 
@@ -105,7 +101,7 @@ async def build_us_market(company, scope, since="", as_of="", freq=""):
     url = f"https://finance.yahoo.com/quote/{quote(symbol, safe='')}/" + ("financials/" if financials else "")
     data = {"scope": scope, "symbol": symbol, "url": url, "from": start.isoformat(), "to": end.isoformat(), "freq": freq}
     port = os.getenv("OPM_YAHOO_MCP_PORT")
-    if not port:
+    if os.getenv("OPM_YAHOO_LINKS_ONLY") == "1":
         warnings = ["Yahoo Finance 원문 주소입니다. 이 응답에서는 해당 티커의 Yahoo 관측값을 조회하지 않았습니다."]
         if symbol in _TREASURY:
             series = await build_macro(_TREASURY[symbol], since=start.strftime("%Y%m%d"),
@@ -117,21 +113,27 @@ async def build_us_market(company, scope, since="", as_of="", freq=""):
         return {**base, "status": "source_link", "data": data, "warnings": warnings}
     try:
         with anyio.fail_after(30):
-            unit, rows = await _observations(int(port), symbol, financials, start, end, freq)
+            if port:
+                unit, rows = await _sidecar_observations(int(port), symbol, financials, start, end, freq)
+            else:
+                unit, rows = await yahoo_api.observations(symbol, financials, start, end, freq,
+                                                          yield_index=symbol in _TREASURY)
+    except yahoo_api.YahooRateLimit:
+        return {**base, "status": "rate_limited", "data": data,
+                "warnings": ["Yahoo Finance가 요청량을 제한했습니다. 잠시 후 다시 조회하세요."]}
     except Exception:
         return {**base, "status": "upstream_error", "data": data,
                 "warnings": ["Yahoo Finance 연결에서 응답을 확인하지 못했습니다."]}
     if not rows:
         return {**base, "status": "no_data", "data": data, "warnings": ["해당 기간의 관측값이 없습니다."]}
+    has_row_units = all(row.get("currency") for row in rows)
     return {**base, "status": "ok", "data": {**data, "source": "Yahoo Finance", "unit": unit, "series": rows},
-            "warnings": [] if unit else ["공급처에서 단위를 확인하지 못했습니다."]}
+            "warnings": [] if unit or has_row_units else ["일부 값의 단위를 확인하지 못했습니다."]}
 
 
 def render_us_market(payload):
     data = payload.get("data") or {}
     lines = [f"# {payload['subject']}"]
-    if data.get("url"):
-        lines += ["", f"[Yahoo Finance 원문 열기]({data['url']})"]
     lines.extend(payload.get("warnings", []))
     if data.get("official_rate"):
         series = data["official_rate"]
@@ -140,14 +142,29 @@ def render_us_market(payload):
                   render_macro(series)]
     if payload["status"] == "ok":
         financials = data["scope"] == "us_financials"
-        unit = data["unit"] or "단위 미확인"
-        lines += ["", f"출처 Yahoo Finance · {unit}",
-                  "| 결산일 | 매출 | 영업이익 |" if financials else f"| 날짜 | {'수익률' if unit == '%' else '종가'} |",
-                  "|---|---:|---:|" if financials else "|---|---:|"]
+        row_units = financials and not data["unit"] and any("currency" in r for r in data["series"])
+        unit = data["unit"] or ("행별 통화" if row_units else "단위 미확인")
+        columns = ["결산일", "매출", "영업이익"] if financials else ["날짜", "수익률" if unit == "%" else "종가"]
+        if row_units:
+            columns.append("통화")
+        lines += ["", f"Yahoo Finance · {unit}", "| " + " | ".join(columns) + " |",
+                  "|" + "---|" + "---:|" * (len(columns) - 1)]
         keys = ("revenue", "operating_income") if financials else ("close",)
         for row in reversed(data["series"][-36:]):
-            cells = [f"{row[key]:,}" if row[key] is not None else "—" for key in keys]
+            cells = []
+            for key in keys:
+                value = row[key]
+                if value is None:
+                    cells.append("—")
+                elif financials:
+                    cells.append(f"{value:,.0f}" if float(value).is_integer() else f"{value:,}")
+                else:
+                    cells.append(f"{value:,.4f}".rstrip("0").rstrip("."))
+            if row_units:
+                cells.append(row.get("currency") or "미확인")
             lines.append("| " + " | ".join([row["date"], *cells]) + " |")
         if len(data["series"]) > 36:
             lines.append("최근 36개 관측을 표시했습니다. 전체 기간은 JSON 응답에서 확인할 수 있습니다.")
+    if data.get("url"):
+        lines += ["", f"[Yahoo Finance 원문 열기]({data['url']})"]
     return "\n".join(lines)

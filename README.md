@@ -114,7 +114,7 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 - [삼성전자 지금 PER이 지난 3년에 비해 높은 편이야?](docs/features/price_multiple_data.md)
 - [지난 1년 삼성전자랑 SK하이닉스 중 누가 더 올랐어? 코스피랑도 비교해줘.](wiki/tools/performance_analysis.md)
 
-- [엔비디아 손익계산서 원문과 나스닥 지수는 어디서 볼 수 있어?](wiki/tools/trading_data.md)
+- [자체 설치 OPM에서 엔비디아 분기 매출과 영업이익은 어떻게 변했어?](wiki/tools/trading_data.md)
 
 </details>
 

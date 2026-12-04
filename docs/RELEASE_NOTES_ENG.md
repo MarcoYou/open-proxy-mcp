@@ -4,7 +4,7 @@ Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
 ## 2026-12-04
 
-US equities, indices and Treasury yields link to Yahoo Finance. Treasury results also include the existing FRED constant-maturity series when available. Self-hosted installations can connect a Yahoo Finance MCP server for prices and quarterly financials. [trading_data](../wiki/tools/trading_data.md)
+US equities, indices and Treasury yields link to Yahoo Finance. Treasury results also include the existing FRED constant-maturity series when available. Self-hosted OPM calls the Yahoo Finance API directly and returns prices and quarterly financials in the chat. [trading_data](../wiki/tools/trading_data.md)
 
 ## 2026-12-01
 
