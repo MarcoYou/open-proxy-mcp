@@ -105,3 +105,13 @@ def test_quarterly_facts_preserve_currency_gaps_and_zero(yahoo_response):
 def test_direct_upstream_failures(yahoo_response, http_status, expected):
     yahoo_response(lambda req: httpx.Response(http_status, json={"chart": {"error": {"code": "Not Found"}}}))
     assert run("MSFT")["status"] == expected
+
+
+@pytest.mark.parametrize(("description", "expected"), [
+    ("Data doesn't exist for startDate = 1514764800, endDate = 1517443200", "no_data"),
+    ("Invalid input parameters", "upstream_error"),
+])
+def test_chart_bad_request_for_prelisting_window(yahoo_response, description, expected):
+    yahoo_response(lambda req: httpx.Response(400, json={
+        "chart": {"result": None, "error": {"code": "Bad Request", "description": description}}}))
+    assert run("UBER", since="20180101", as_of="20180131")["status"] == expected

@@ -27,8 +27,12 @@ async def _request(path, params, envelope):
         response = await client.get(_BASE + path, params=params)
     if response.status_code == 429:
         raise YahooRateLimit
-    if response.status_code == 404:
-        if (response.json()[envelope].get("error") or {}).get("code") == "Not Found":
+    if response.status_code in (400, 404):
+        error = response.json()[envelope].get("error") or {}
+        if response.status_code == 404 and error.get("code") == "Not Found":
+            return []
+        if (response.status_code == 400 and envelope == "chart" and error.get("code") == "Bad Request"
+                and (error.get("description") or "").startswith("Data doesn't exist for startDate = ")):
             return []
     response.raise_for_status()
     body = response.json()[envelope]
