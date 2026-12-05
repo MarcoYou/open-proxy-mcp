@@ -38,7 +38,7 @@ def concept_words(qname):
     return normalized(re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", name))
 
 
-def indexed_passages(raw, filing, keyword, section="", subsection="", offset=0):
+def indexed_passages(raw, filing, keyword, section="", subsection="", offset=0, *, missing_title=""):
     pattern = search_pattern(keyword)
     root = document_root(raw)
     # Inline facts can continue in blocks outside the element that carries the label.
@@ -112,8 +112,10 @@ def indexed_passages(raw, filing, keyword, section="", subsection="", offset=0):
     if offset < 0 or (offset and offset >= len(hits)):
         raise SecError("invalid", "요청 위치가 주석 검색 결과 범위를 벗어납니다.")
     if not hits:
-        return meta + f"\n\n이 공시의 검색 범위에서 ‘{keyword}’와 일치하는 문단이나 표 행을 찾지 못했습니다."
+        return meta + f"\n\n이 공시의 검색 범위에서 ‘{keyword}’와 일치하는 문단이나 표 행을 찾지 못했습니다." + ("\n\n" + missing_title if missing_title else "")
     lines = [meta, f"‘{keyword}’ 관련 문단·표 행 {len(hits)}곳"]
+    if missing_title:
+        lines.insert(1, "요청한 제목이 없어 같은 범위의 본문과 표에서 찾았습니다.")
     for _, _, label, url, excerpt, tags in hits[offset:offset + 5]:
         lines.append(f"[{label}]({url})" + (f" · 공시 태그 {', '.join(tags[:3])}" if tags else "") + "\n" + excerpt)
     if offset + 5 < len(hits):

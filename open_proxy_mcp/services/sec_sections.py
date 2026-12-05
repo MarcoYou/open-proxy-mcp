@@ -166,7 +166,7 @@ def menu(heads):
     return "\n".join(f"- [{' › '.join((*h.path[-2:], h.title))}]({h.url})" for h in heads)
 
 
-def passage(raw, filing, section="", subsection="", footnote="", offset=0):
+def passage(raw, filing, section="", subsection="", footnote="", offset=0, *, search_missing=None):
     lines, heads = outline(raw, filing["url"])
     meta = f"{filing['form']} · 결산일 {filing['period']} · 제출일 {filing['filed']} · {filing['accession']}"
     if footnote and not (section.strip() or subsection.strip()):
@@ -181,6 +181,13 @@ def passage(raw, filing, section="", subsection="", footnote="", offset=0):
     if len(selected) != 1:
         message = ("여러 위치가 일치합니다. 상위 절과 하위 절을 지정하세요.\n" + menu(selected[:20]) if selected else
                    "이 공시에서 해당 제목을 찾지 못했습니다. 확인할 수 있는 목차입니다.\n" + menu([h for h in heads if h.rank <= 3][:45]))
+        # Some clients send a counterparty or a topic as a heading. Keep a
+        # numbered citation exact, and retain any explicit parent scope.
+        query = (subsection or section).strip()
+        numbered = any(rx.match(query) for rx in (PART, ITEM, NOTE)) or re.match(r"^(?:주석\s*\d|제?\s*\d+\s*번?\s*주석)", query)
+        if search_missing and not selected and not footnote and not numbered and 1 <= len(query) <= 160:
+            return search_missing(raw, filing, query, section if subsection else "", offset=offset,
+                                  missing_title=message)
         return meta + "\n\n" + message
     h = selected[0]
     section_lines = lines[h.start:h.end]

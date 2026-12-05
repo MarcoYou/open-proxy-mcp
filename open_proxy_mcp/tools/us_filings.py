@@ -119,7 +119,8 @@ async def us_filings(company: str, topic: Literal["recent", "delay", "earnings",
                 if keyword:
                     return f"# {name}\n\n" + await asyncio.to_thread(
                         indexed_passages, body, filing, keyword, section, subsection, offset)
-                return f"# {name}\n\n" + await asyncio.to_thread(passage, body, filing, section, subsection, footnote, offset)
+                return f"# {name}\n\n" + await asyncio.to_thread(
+                    passage, body, filing, section, subsection, footnote, offset, search_missing=indexed_passages)
             if topic == "earnings":
                 day = date.fromisoformat(cutoff)
                 start = period or (day - timedelta(days=min(730, day.toordinal()-1))).isoformat()

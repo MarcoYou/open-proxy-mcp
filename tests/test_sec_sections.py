@@ -177,3 +177,14 @@ def test_customer_agreement_heading_prioritizes_contract_over_incidental_mention
            '<p id="signed">The customer will purchase capacity up to $10, subject to delivery.</p></div>').encode()
     text = indexed_passages(raw, FILING, "고객 계약")
     assert text.index("#signed)") < text.index("Service agreement")
+
+
+def test_missing_topic_heading_searches_evidence_within_requested_parent_only():
+    from open_proxy_mcp.services.sec_note_search import indexed_passages
+    raw = DOC.replace(b"Revenue by product", b"Customer prepayments were $15. Revenue by product")
+    result = passage(raw, FILING, "고객 선급금", search_missing=indexed_passages)
+    assert "본문과 표에서" in result and "Customer prepayments were $15" in result
+    result = passage(raw, FILING, "Part II Item 2", "고객 선급금", search_missing=indexed_passages)
+    assert "$15" not in result and "목차" in result
+    assert "관련 문단" not in passage(raw, FILING, "Note 23", search_missing=indexed_passages)
+    assert "관련 문단" not in passage(raw, FILING, "고객 선급금", footnote="1", search_missing=indexed_passages)
