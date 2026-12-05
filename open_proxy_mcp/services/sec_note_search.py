@@ -1,8 +1,10 @@
 """Find cited paragraphs and table rows in one filing, including inline XBRL labels."""
 import re
+from urllib.parse import quote
 
 from .sec_edgar import SecError
-from .sec_sections import document_blocks, document_root, find_headings, Heading, normalized, source_url, table_row
+from .sec_sections import document_blocks, document_root, find_headings, Heading, normalized, source_url
+from .filing_table_context import FilingTable
 
 # Filing vocabulary varies by issuer. The original words and tags remain in the results.
 TOPICS = {
@@ -24,7 +26,7 @@ def search_pattern(keyword):
     term = normalized(keyword)
     if not term or len(term) > 160:
         raise SecError("invalid", "주석 검색어를 1~160자로 입력하세요.")
-    words = [term]
+    words = [" ".join(keyword.split())]
     for label, aliases in TOPICS.items():
         if term in (label, *aliases) or term.replace(" ", "") == label.replace(" ", ""):
             words = [label, *aliases]
@@ -65,8 +67,9 @@ def indexed_passages(raw, filing, keyword, section="", subsection="", offset=0, 
             if not parents or (section and subsection and not find_headings(
                     [h for h in stack if h.start > parents[0].start], subsection)):
                 continue
-        location = (stack[-1].start if stack else None, text)
-        if location in seen or node.xpath('.//a[starts-with(@href,"#")]') and node.tag != "tr":
+        table = next(node.iterancestors("table")) if node.tag == "tr" else None
+        location = node if table is not None else (stack[-1].start if stack else None, text)
+        if location in seen:
             continue
         direct = pattern.search(text)
         tags = {e.get("name") for e in node.iter() if isinstance(e.tag, str) and
@@ -94,19 +97,7 @@ def indexed_passages(raw, filing, keyword, section="", subsection="", offset=0, 
         # Pipes separate cells in our output and do not occur in the source HTML.
         target = next((cell.strip() for cell in text.split(" | ") if cell.strip()), text) if node.tag == "tr" else text
         url = source_url(node, filing["url"], target[:85])
-        if node.tag == "tr":
-            table = next(node.iterancestors("table"))
-            if table not in table_context:
-                caption = table.find("caption")
-                headers = table.xpath(".//thead/tr | .//tr[th]")
-                parts = [table_row(row.xpath("./td|./th")) for row in headers[:4]]
-                if caption is not None:
-                    parts.insert(0, " ".join(caption.itertext()).strip())
-                table_context[table] = "\n".join(filter(None, parts))[:650]
-            context = table_context[table]
-            if context and text not in context:
-                excerpt = context + "\n" + excerpt
-        hits.append((-score, idx, label, url, excerpt, matching_tags))
+        hits.append((-score, idx, label, url, excerpt, matching_tags, table, node))
     hits.sort()
     meta = f"{filing['form']} · 제출일 {filing['filed']} · {filing['accession']} · [공시 원문]({filing['url']})"
     if offset < 0 or (offset and offset >= len(hits)):
@@ -116,7 +107,19 @@ def indexed_passages(raw, filing, keyword, section="", subsection="", offset=0, 
     lines = [meta, f"‘{keyword}’ 관련 문단·표 행 {len(hits)}곳"]
     if missing_title:
         lines.insert(1, "요청한 제목이 없어 같은 범위의 본문과 표에서 찾았습니다.")
-    for _, _, label, url, excerpt, tags in hits[offset:offset + 5]:
+    for _, _, label, url, excerpt, tags, table, node in hits[offset:offset + 5]:
+        if table is not None:
+            if table not in table_context:
+                table_context[table] = FilingTable(table)
+            excerpt = table_context[table].around(node, excerpt)
+        references = {}
+        for link in node.xpath('.//a[starts-with(@href,"#")]'):
+            name = " ".join(link.text_content().split())
+            fragment = link.get("href")[1:]
+            if name and fragment:
+                references[name, fragment] = f"[{name}]({filing['url']}#{quote(fragment, safe='')})"
+        if references:
+            excerpt += "\n본문 참조 · " + " · ".join(list(references.values())[:5])
         lines.append(f"[{label}]({url})" + (f" · 공시 태그 {', '.join(tags[:3])}" if tags else "") + "\n" + excerpt)
     if offset + 5 < len(hits):
         lines.append(f"같은 공시번호와 검색어로 이어 읽기 · offset={offset + 5}")

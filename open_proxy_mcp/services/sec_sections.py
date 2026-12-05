@@ -6,6 +6,7 @@ from urllib.parse import quote
 from lxml import etree, html
 
 from .sec_edgar import SecError
+from .filing_table_context import CELLS
 
 PART = re.compile(r"^part\s+([ivx]+)\b", re.I)
 ITEM = re.compile(r"^item\s+(\d+[a-z]?(?:\.\d+)?)\b", re.I)
@@ -41,6 +42,10 @@ def source_url(node, base, title):
     # Workiva puts the target on an empty preceding sibling; other filers use
     # a heading ID, named anchor or a containing inline-XBRL disclosure block.
     target = node.get("id") or node.get("name")
+    if not target and node.tag == "tr":
+        ids = node.xpath('.//*[starts-with(local-name(),"ix:") and @id]/@id')
+        if ids:
+            target = ids[0]
     if not target:
         names = node.xpath('.//a[@name]/@name | .//*[@id and not(normalize-space(.))]/@id')
         prev = node.getprevious()
@@ -93,27 +98,42 @@ def table_row(cells):
     return " | ".join(values).strip() if any(values) else ""
 
 
+def navigation_link(node, text):
+    """A linked sentence or an exhibit name is still evidence."""
+    links = node.xpath('.//a[starts-with(@href,"#")]')
+    if not links:
+        return False
+    if any(e.tag == "nav" or e.get("role") == "navigation" for e in node.iterancestors()):
+        return True
+    remainder = text
+    for link in links:
+        label = clean(link.text_content())
+        if label:
+            remainder = remainder.replace(label, "", 1)
+    # A TOC entry can have its page or its Item number outside the link.
+    if re.fullmatch(r"[\s|.·–—\d]*(?:Item\s*\d+[A-Z]?\.?)?[\s|.·–—\d]*", remainder, re.I):
+        return bool(re.match(r"^(?:part\s+[ivx]+|item\s+\d|table of contents|index to)\b", text, re.I)
+                    or re.search(r"\|\s*\d+\s*$", text))
+    return False
+
+
 def document_blocks(root):
-    """Flatten block nodes once, keeping complete table rows and inline footnotes."""
-    for event, node in etree.iterwalk(root, events=("end",)):
+    """Flatten paragraphs and leaf table rows in source order."""
+    for _, node in etree.iterwalk(root, events=("end",)):
         if not isinstance(node.tag, str):
             continue
-        if node.tag == "table":
-            if node.xpath("ancestor::table"):
+        if node.tag == "tr":
+            cells = node.xpath(CELLS)
+            if not cells or node.find(".//table") is not None:
                 continue
-            for row in node.xpath(".//tr"):
-                cells = row.xpath("./td|./th")
-                if not cells or row.xpath('.//a[starts-with(@href,"#")]') and not any(
-                        c.xpath('.//*[starts-with(local-name(),"ix:nonfraction")]') for c in cells):
-                    continue
-                text = table_row(cells)
-                if text:
-                    yield row, text, 0
+            text = table_row(cells)
+            if text and not navigation_link(node, text):
+                yield node, text, 0
         elif node.tag in BLOCK or node.tag in {"ix:footnote", "ix:continuation"}:
             if node.xpath("ancestor::table") or any(e.tag in BLOCK or e.tag == "table" for e in node.iterdescendants()):
                 continue
             text = clean(node.text_content())
-            if not text or text.isdigit() or text.casefold() == "table of contents":
+            if not text or text.isdigit() or text.casefold() == "table of contents" or navigation_link(node, text):
                 continue
             if not node.get("id") and re.fullmatch(r"(?:part [ivx]+|item \d+[a-z]?)", text, re.I) and "7.5pt" in node.get("style",""):
                 continue
@@ -122,7 +142,7 @@ def document_blocks(root):
 
 def document_root(raw):
     try:
-        root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True))
+        root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True, remove_comments=True))
     except (ValueError, etree.ParserError) as exc:
         raise SecError("unsupported", "SEC HTML 본문을 판독할 수 없습니다.") from exc
     for e in root.xpath('//script|//style|//*[local-name()="ix:header" or local-name()="ix:hidden"]|//*[@hidden]'):
