@@ -388,7 +388,7 @@ async def us_market(company: str, scope: Literal["us_financials", "us_price", "u
     S&P 500과 나스닥은 "^GSPC,^IXIC", 주간 S&P 500과 국채는 "^GSPC,^TNX", 물가상승률과 실효 연방기금금리 및 금리차는 "CPI_YOY,FEDFUNDS".
     첫 응답에 날짜·단위·추정 여부가 있는 통합 비교 차트와 표가 열린다. 기업 실적의 Yahoo와 공시 금액 차이도 us_financials에서 바로 확인한다.
     auto는 요청 기간에 빠진 분기와 금액을 같은 호출에서 SEC 공시로 채운다. Yahoo 기준을 명시하면 source=yahoo. 배당·자사주·종류주 권리·공시 원문은 us_filings에서 조회한다.
-    엔비디아 실적은 company=NVDA, scope=us_financials. 미국 10년물 금리는 company=^TNX, scope=us_price.
+    엔비디아 실적은 company=NVDA, scope=us_financials. 미국 10년물 금리와 전주 말 대비 변동(bp)은 company=^TNX, scope=us_price.
     기간은 선택 사항(YYYYMMDD), 주기는 재무 quarterly, 시세 daily/weekly/monthly. 매번 요청 시 조회한다.
     """
     return await _us_market_response(company, scope, since, as_of, freq, "md", source, inline=True)

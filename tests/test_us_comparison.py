@@ -29,7 +29,7 @@ def test_inflation_joins_exact_reference_month_without_interpolating(monkeypatch
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(respond), **kw))
     payload = asyncio.run(us_comparison.compare_us("CPI_YOY,FEDFUNDS", "20250901", "20251031"))
     svg, _, marks = render_chart("us_compare", payload)
-    assert svg and marks["table"]["rows"] == [["2025-10-01", "—", "3.8", "—"], ["2025-09-01", "3", "4", "1"]]
+    assert svg and marks["table"]["rows"] == [["2025-10-01", "—", "3.80", "—"], ["2025-09-01", "3.00", "4.00", "1.00"]]
     assert "자체 추정 없음" in payload["warnings"][0]
 
 
@@ -56,4 +56,14 @@ def test_index_display_rounds_only_after_calculation():
     _, rows = us_comparison.comparison_table(data)
     assert rows[0] == ["2026-12-04", "7,297", "-0.01"] and rows[1][1] == "7,297"
     assert points[days[-1]] == 7297.0698
-    assert format_observation(24129.5, "pt") == "24,130" and format_observation(5.022, "%") == "5.022"
+    assert format_observation(24129.5, "pt") == "24,130" and format_observation(5.022, "%") == "5.02"
+
+
+def test_mixed_table_shows_returns_and_bp_with_independent_bases():
+    days = ["2026-11-27", "2026-12-04"]
+    index = {"label": "S&P 500", "unit": "pt", "price": True, "points": dict(zip(days, [7297.49, 7297.0698]))}
+    yield_series = {"label": "미국 10년물", "unit": "%", "points": dict(zip(days, [4.936, 5.022])),
+                    "weekly_changes": {days[1]: {"base_date": days[0], "change_bp": 8.6}}}
+    cols, rows = us_comparison.comparison_table({"series": [index, yield_series], "dates": days, "base_day": None})
+    assert "수익률 (%)" in cols[2] and "전주 말 대비 (bp)" in cols[4]
+    assert rows == [[days[1], "7,297", "-0.01", "5.02", "+8.60"], [days[0], "7,297", "+0.00", "4.94", "—"]]

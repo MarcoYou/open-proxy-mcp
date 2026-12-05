@@ -73,6 +73,7 @@ def _figure_table(fig, head, rows, *, sample=False):
 
 def _us_market(payload):
     from .us_earnings import difference_labels, sources
+    from .us_yields import bp_cell
     from .us_market import format_observation
     data = payload["data"]
     rows = data.get("series") or []
@@ -95,6 +96,10 @@ def _us_market(payload):
 
     head = ["기준일", *[f"{name} ({unit})" for name in names]]
     table_rows = [[r["date"], *(formatted(r[k]) for k in fields)] for r in reversed(rows)]
+    if "weekly_changes" in data:
+        head.append("전주 말 대비 (bp)")
+        for cells in table_rows:
+            cells.append(bp_cell(data["weekly_changes"], cells[0]))
     has_sec = any(r.get("evidence") or r.get("differences") for r in rows)
     display_rows = rows
     if separate_units:

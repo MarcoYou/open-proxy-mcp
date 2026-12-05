@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from . import us_yields
 from .macro_history import FRED_NAMES, build_macro
 from .trading_screen import _norm_dd, _to_date
 from .us_market import _ALIASES, build_us_market, format_observation, index_period_summary
@@ -63,16 +64,22 @@ async def _load(code, start, end, freq):
         data = result["data"]
         points = {_to_date(p["asof"]).isoformat(): p["value"] for p in data["series"]}
         frequency = FREQUENCIES[data["freq"]]
-        return _series(result["subject"], data["unit"], f"FRED · {code}", frequency, points,
-                       "공식 추계 · 개정 가능" if code == "GDPC1" else "공표값")
+        series = _series(result["subject"], data["unit"], f"FRED · {code}", frequency, points,
+                         "공식 추계 · 개정 가능" if code == "GDPC1" else "공표값")
+        if "weekly_changes" in data:
+            series["weekly_changes"] = data["weekly_changes"]
+        return series
     interval = freq or ("monthly" if (end - start).days > 730 else "daily")
     result = await build_us_market(code, "us_price", start.isoformat(), end.isoformat(), interval)
     if result["status"] != "ok":
         raise ValueError(code)
     data = result["data"]
     label = INDEX_NAMES.get(code, code) if data["symbol"] == code else result["subject"]
-    return _series(label, data["unit"] or "단위 미확인", data["source"], FREQUENCIES[interval],
-                   {r["date"]: r["close"] for r in data["series"]}, price=data["unit"] not in (None, "%"))
+    series = _series(label, data["unit"] or "단위 미확인", data["source"], FREQUENCIES[interval],
+                     {r["date"]: r["close"] for r in data["series"]}, price=data["unit"] not in (None, "%"))
+    if "weekly_changes" in data:
+        series["weekly_changes"] = data["weekly_changes"]
+    return series
 
 
 async def compare_us(company, since="", as_of="", freq=""):
@@ -118,6 +125,8 @@ async def compare_us(company, since="", as_of="", freq=""):
     for s in series:
         observed = max((d for d in dates if s["points"].get(d) is not None), default=None)
         notes.append(f"{s['label']} · {s['unit']} · {s['frequency']} · {s['source']} · {s['status']} · 최근 {observed or '—'}")
+        if observed and "weekly_changes" in s:
+            notes.append(us_yields.weekly_note(s["weekly_changes"], observed))
         if not base_day and s["price"] and s["unit"] == "pt" and observed:
             first = next(d for d in dates if s["points"].get(d) is not None)
             change = index_period_summary(first, s["points"][first], observed, s["points"][observed])
@@ -131,18 +140,27 @@ async def compare_us(company, since="", as_of="", freq=""):
 
 def comparison_table(data):
     columns = ["관측 기준일"]
+    bases = []
     for s in data["series"]:
+        day = data["base_day"]
+        if day is None and s.get("price"):
+            day = next((d for d in data["dates"] if s["points"].get(d) is not None), None)
+        bases.append(day)
         columns.append(f"{s['label']} ({s['unit']})")
-        if data["base_day"]:
+        if "weekly_changes" in s:
+            columns.append(f"{s['label']} 전주 말 대비 (bp)")
+        if day:
             columns.append(f"{s['label']} 수익률 (%)")
     rows = []
     for d in reversed(data["dates"]):
         row = [d]
-        for s in data["series"]:
+        for s, base in zip(data["series"], bases):
             v = s["points"].get(d)
             row.append(format_observation(v, s["unit"]))
-            if data["base_day"]:
-                ref = s["points"][data["base_day"]]
-                row.append("—" if v is None else f"{100*(v/ref-1):+.2f}")
+            if "weekly_changes" in s:
+                row.append(us_yields.bp_cell(s["weekly_changes"], d))
+            if base:
+                ref = s["points"][base]
+                row.append("—" if v is None or not ref else f"{100 * (v / ref - 1):+.2f}")
         rows.append(row)
     return columns, rows

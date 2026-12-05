@@ -2,6 +2,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 
+from . import us_yields
 from open_proxy_mcp import db
 from open_proxy_mcp.macro_series import SERIES, SPREAD, SPREAD_LABEL, resolve
 from open_proxy_mcp.services.trading_screen import _norm_dd, _rate_downsample, _to_date
@@ -69,7 +70,7 @@ async def build_macro(name="", since="", as_of="", freq=""):
         rows = await asyncio.to_thread(db.pg_rows, """
             SELECT code,period,value FROM public.opm_macro_extra_observations
             WHERE code=%s AND period BETWEEN %s AND %s ORDER BY period
-        """, (code, start, end))
+        """, (code, us_yields.prior_week_start(start) if code == "DGS10" else start, end))
     if rows is None:
         return {**base, "status": "db_error", "warnings": [f"{source} 저장분을 읽지 못했습니다."]}
     if code == SPREAD:
@@ -78,9 +79,9 @@ async def build_macro(name="", since="", as_of="", freq=""):
         observations = {d: (corp[d] - gov[d]) * 100 for d in corp.keys() & gov.keys()}
     else:
         observations = {d: v for _, d, v in rows if v is not None}
-    if not observations:
+    points = [{"asof": d.strftime("%Y%m%d"), "value": float(v)} for d, v in sorted(observations.items()) if start <= d <= end]
+    if not points:
         return {**base, "status": "no_data", "warnings": ["해당 기간에 관측값이 없습니다."]}
-    points = [{"asof": d.strftime("%Y%m%d"), "value": float(v)} for d, v in sorted(observations.items())]
     native = FREQUENCIES[cycle]
     interval = native
     if cycle == "D":
@@ -88,10 +89,13 @@ async def build_macro(name="", since="", as_of="", freq=""):
     elif cycle == "W" and freq == "monthly":
         interval = freq
     sampled = points if interval == native else _rate_downsample(points, interval)
+    weekly = {}
+    if code == "DGS10":
+        weekly["weekly_changes"] = us_yields.weekly_changes(observations, (_to_date(p["asof"]) for p in sampled))
     return {**base, "status": "ok", "subject": catalog[code], "warnings": [NOTE],
             "data": {"scope": "macro", "indicator": code, "unit": unit, "source": source, "native_freq": native,
                      "freq": interval, "latest": points[-1], "from": points[0]["asof"], "observations": len(points),
-                     "series": sampled}}
+                     "series": sampled, **weekly}}
 
 
 def render_macro(payload):
@@ -99,11 +103,15 @@ def render_macro(payload):
     if "catalog" in data:
         return "# 매크로 지표\n\n" + "\n".join(f"- {label} ({key})" for key, label in data["catalog"].items())
     native = data["native_freq"]
-    lines = [f"# {payload['subject']} · {data['unit']}", "", "| 관측 기간 | 값 |", "|---|---:|"]
+    weekly = data.get("weekly_changes")
+    header = "| 관측 기간 | 값 |" + (" 전주 말 대비 (bp) |" if weekly is not None else "")
+    lines = [f"# {payload['subject']} · {data['unit']}", "", header, "|---|---:|" + ("---:|" if weekly is not None else "")]
     for row in reversed(data["series"][-24:]):
         day = _to_date(row["asof"])
         label = day.strftime("%Y-%m" if native == "monthly" else "%Y-%m-%d")
         if native == "quarterly":
             label = f"{day.year}년 {(day.month - 1) // 3 + 1}분기"
-        lines.append(f"| {label} | {row['value']:,} |")
+        value = f"{row['value']:,.2f}" if data["unit"] in ("%", "%p") else f"{row['value']:,}"
+        change = f" {us_yields.bp_cell(weekly, day.isoformat())} |" if weekly is not None else ""
+        lines.append(f"| {label} | {value} |{change}")
     return "\n".join([*lines, "", f"{data['source']} · 최근 표시 {min(24, len(data['series']))}개 · {NOTE}"])

@@ -217,3 +217,39 @@ def test_yield_fallback_names_the_observed_rate_and_preserves_actual_observation
     assert "고정만기" in us_market.render_us_market(result) and "[FRED 원문" in us_market.render_us_market(result)
     assert run("^TNX", source="yahoo", **params)["status"] == "rate_limited"
     assert requests == ["query1.finance.yahoo.com"] * 2
+
+
+@pytest.mark.parametrize("freq", ["daily", "weekly", "monthly"])
+def test_previous_week_bp_uses_unrounded_same_source_holiday_close(yahoo_response, freq):
+    # Friday was a holiday. The following Tuesday is the end of the requested window.
+    stamps = [datetime(2026, 4, day, 20, tzinfo=timezone.utc) for day in (2, 6, 7, 8)]
+    def reply(req):
+        assert req.url.params["interval"] == "1d"
+        return httpx.Response(200, json={"chart": {"result": [{
+            "meta": {"symbol": "^TNX", "instrumentType": "INDEX", "exchangeTimezoneName": "America/Chicago"},
+            "timestamp": [int(d.timestamp()) for d in stamps],
+            "indicators": {"quote": [{"close": [4.936, 4.932, 5.022, 9.99]}]}}]}})
+    yahoo_response(reply)
+    params = dict(since="20260406", as_of="20260407", freq=freq)
+    p = run("^TNX", **params)
+    assert p["data"]["weekly_changes"]["2026-04-07"] == {"base_date": "2026-04-02", "change_bp": 8.6}
+    assert p["data"]["series"][-1]["close"] == 5.022
+    md = us_market.render_us_market(p)
+    assert "2026-04-07 | 5.02 | +8.60" in md
+    from open_proxy_mcp.services.chart_images import render_chart
+    table = render_chart("us_market", p)[2]["table"]
+    assert table["rows"][0] == ["2026-04-07", "5.02", "+8.60"]
+    if freq == "daily":
+        assert table["rows"][1] == ["2026-04-06", "4.93", "-0.40"]
+    from open_proxy_mcp.services.us_comparison import _load, comparison_table
+    series = asyncio.run(_load("^TNX", stamps[1].date(), stamps[2].date(), freq))
+    columns, rows = comparison_table({"series": [series], "base_day": None, "dates": sorted(series["points"])})
+    assert columns[-1].endswith("전주 말 대비 (bp)") and rows[0] == table["rows"][0]
+
+
+def test_weekly_bp_does_not_bridge_an_unobserved_week_or_year_boundary():
+    from datetime import date
+    from open_proxy_mcp.services.us_yields import weekly_changes
+    year_end, jan4, jan18 = (date.fromisoformat(d) for d in ("2026-12-31", "2027-01-04", "2027-01-18"))
+    changes = weekly_changes({year_end: 4.10, jan4: 4.10, jan18: 4.56}, [jan4, jan18])
+    assert changes == {"2027-01-04": {"base_date": "2026-12-31", "change_bp": 0}}

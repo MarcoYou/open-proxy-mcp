@@ -12,15 +12,15 @@ import anyio
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from open_proxy_mcp.services import sec_edgar, us_earnings, yahoo_api
+from open_proxy_mcp.services import sec_edgar, us_earnings, us_yields, yahoo_api
 from open_proxy_mcp.services.macro_history import build_macro, render_macro
-from open_proxy_mcp.services.trading_screen import _norm_dd, _to_date
+from open_proxy_mcp.services.trading_screen import _norm_dd, _rate_downsample, _to_date
 
 
 _ALIASES = {
     **sec_edgar.ALIASES, "버크셔해서웨이B": "BRK-B",
     "S&P500": "^GSPC", "나스닥종합": "^IXIC", "나스닥100": "^NDX", "다우존스": "^DJI",
-    "미국국채5년": "^FVX", "미국국채10년": "^TNX", "미국국채30년": "^TYX",
+    "미국국채5년": "^FVX", "미국국채10년": "^TNX", "미국10년물": "^TNX", "미국국채10년물": "^TNX", "미국국채30년": "^TYX",
 }
 _TREASURY = {"^FVX": "DGS5", "^TNX": "DGS10", "^TYX": "DGS30"}
 _INDEXES = {"^GSPC", "^IXIC", "^NDX", "^DJI", "^RUT", "^VIX"}
@@ -139,7 +139,15 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
                 rows = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
                 unit = None
             elif not financials:
-                unit, rows = await _price_observations(symbol, start, end, freq, port)
+                if symbol == "^TNX":
+                    unit, daily = await _price_observations(symbol, us_yields.prior_week_start(start), end, "daily", port)
+                    observations = {date.fromisoformat(r["date"]): r["close"] for r in daily}
+                    visible = [{"asof": day.strftime("%Y%m%d"), "date": day.isoformat(), "close": value}
+                               for day, value in sorted(observations.items()) if start <= day <= end]
+                    rows = [{"date": r["date"], "close": r["close"]} for r in _rate_downsample(visible, freq)]
+                    data["weekly_changes"] = us_yields.weekly_changes(observations, (date.fromisoformat(r["date"]) for r in rows))
+                else:
+                    unit, rows = await _price_observations(symbol, start, end, freq, port)
             elif port:
                 unit, rows = await _sidecar_observations(int(port), symbol, financials, start, end, freq)
             else:
@@ -165,6 +173,9 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         if series["status"] == "ok":
             points = [{"date": _to_date(p["asof"]).isoformat(), "close": p["value"]} for p in series["data"]["series"]]
             warnings.append(f"{symbol} 시세를 확인할 수 없어 연준의 고정만기 공표 금리({indicator})를 표시합니다.")
+            if indicator == "DGS10":
+                data["weekly_changes"] = series["data"].get("weekly_changes", {})
+                warnings.append(us_yields.weekly_note(data["weekly_changes"], points[-1]["date"]))
             return {**base, "status": "ok", "subject": series["subject"],
                     "data": {**data, "source": "FRED · 미국 연방준비제도", "symbol": indicator, "unit": "%",
                              "url": f"https://fred.stlouisfed.org/series/{indicator}", "series": points},
@@ -198,6 +209,8 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         warnings.append("일부 분기의 단독 금액을 확인하지 못해 해당 분기를 건너뛰었습니다.")
     if any(row.get("yahoo_date") for row in rows):
         warnings.append("Yahoo의 월말 표기와 회사 결산일이 다른 분기는 공시로 대조한 결산일을 표시했습니다.")
+    if "weekly_changes" in data:
+        warnings.append(us_yields.weekly_note(data["weekly_changes"], rows[-1]["date"]))
     if not financials and unit == "pt":
         change = index_period_summary(rows[0]["date"], rows[0]["close"], rows[-1]["date"], rows[-1]["close"])
         if change:
@@ -216,6 +229,8 @@ def format_observation(value, unit):
     if unit == "pt":
         rounded = Decimal(str(value)).to_integral_value(rounding=ROUND_HALF_UP)
         return f"{rounded:,f}"
+    if unit in ("%", "%p"):
+        return f"{value:,.2f}"
     return f"{value:,.4f}".rstrip("0").rstrip(".")
 
 
@@ -239,6 +254,8 @@ def render_us_market(payload):
         row_units = financials and not data["unit"] and any("currency" in r for r in data["series"])
         unit = data["unit"] or ("행별 통화" if row_units else "단위 미확인")
         columns = ["결산일", "매출", "영업이익"] if financials else ["날짜", "수익률" if unit == "%" else "종가"]
+        if "weekly_changes" in data:
+            columns.append("전주 말 대비 (bp)")
         if row_units:
             columns.append("통화")
         has_sec = any(r.get("evidence") for r in data["series"])
@@ -257,6 +274,8 @@ def render_us_market(payload):
                     cells.append(f"{value:,.0f}" if float(value).is_integer() else f"{value:,}")
                 else:
                     cells.append(format_observation(value, unit))
+            if "weekly_changes" in data:
+                cells.append(us_yields.bp_cell(data["weekly_changes"], row["date"]))
             if row_units:
                 cells.append(row.get("currency") or "미확인")
             if has_sec:
