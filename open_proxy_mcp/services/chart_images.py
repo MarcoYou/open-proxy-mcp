@@ -72,6 +72,7 @@ def _figure_table(fig, head, rows, *, sample=False):
 
 
 def _us_market(payload):
+    from .us_comparison import INDEX_NAMES
     from .us_earnings import difference_labels, sources
     from .us_yields import bp_cell
     from .us_market import format_observation
@@ -87,7 +88,8 @@ def _us_market(payload):
     unit = unit or "단위 미확인"
     names = ["매출", "영업이익"] if financials else ["수익률" if unit == "%" else "시세"]
     fields = ["revenue", "operating_income"] if financials else ["close"]
-    title = f"{data['symbol']} · " + ("분기 매출과 영업이익" if financials else names[0])
+    label = INDEX_NAMES.get(data["symbol"], data["symbol"])
+    title = f"{label} · " + ("분기 매출과 영업이익" if financials else names[0])
     fig = _figure(title, height=3.6)
     ax = fig.subplots()
 
@@ -117,6 +119,13 @@ def _us_market(payload):
             cells.append(" / ".join(difference_labels(row)) or "—")
     table = _figure_table(fig, head, table_rows, sample=True)
     shown = rows[-8:] if financials else rows
+    scale = 1e9 if financials else 1
+    fig.chart_marks.market = {
+        "kind": "bars" if financials else "lines", "dates": [row["date"] for row in shown],
+        "series": [{"label": name if financials else label, "unit": f"십억 {unit}" if financials else unit,
+                    "points": [[i, row[k] / scale if _number(row[k]) else None] for i, row in enumerate(shown)],
+                    "columns": [j + 1] if financials else list(range(1, len(head)))}
+                   for j, (name, k) in enumerate(zip(names, fields))]}
     groups = [fig.chart_marks.group(
         row["date"], row["date"] + " · " + " / ".join(
             f"{name} {formatted(row[k])} {unit}" for name, k in zip(names, fields)) + (" · " + sources(row) if has_sec else "")
@@ -158,6 +167,8 @@ def _us_compare(payload):
     groups = [fig.chart_marks.group(row[0], " · ".join(f"{name} {val}" for name, val in zip(columns, row)))
               for row in reversed(rows)]
     colors = [_PRIMARY, "#A66A36", "#47775F", "#796996", _REFERENCE]
+    fig.chart_marks.market = {"kind": "lines", "dates": days, "series": []}
+    column = 1
     for s, color in zip(series, colors):
         ax = axes[0 if base else units.index(s["unit"])]
         # A missing observation stays a gap. Other series' dates do not split
@@ -167,6 +178,10 @@ def _us_compare(payload):
         if base:
             ref = s["points"][base]
             values = [100 * (v / ref - 1) if v is not None else None for v in values]
+        width = 1 + int("weekly_changes" in s) + int(bool(base or s["price"]))
+        fig.chart_marks.market["series"].append({"label": s["label"], "unit": "수익률 (%)" if base else s["unit"],
+            "points": list(zip(places, values)), "columns": list(range(column, column + width))})
+        column += width
         ax.plot([x[i] for i in places], [v if v is not None else nan for v in values],
                 color=color, linewidth=1.8, marker="." if len(places) <= 45 else None, label=s["label"])
         for i, v in zip(places, values):
@@ -868,6 +883,8 @@ def _render_single_chart(name, payload):
         canvas = FigureCanvasAgg(fig)
         canvas.draw()
         marks = fig.chart_marks.export(canvas, fig._suptitle.get_text())
+        if name in {"us_market", "us_compare"}:
+            marks["market"] = fig.chart_marks.market
         marks["table"] = {**fig.chart_marks.table, "caption": summary.split("\n", 1)[0].replace("**", "")}
         if name in {"quarterly_performance", "quarterly_amounts"}:
             marks["quarterly"] = fig.chart_marks.quarterly

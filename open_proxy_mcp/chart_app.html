@@ -213,14 +213,30 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 @media (max-width:450px) { .issuer-status { display:block; margin-left:17px; }.report-meta { grid-template-columns:1fr; } }
 #source-differences {border-inline-start:3px solid var(--muted);padding:4px 10px;margin-bottom:8px;font-variant-numeric:tabular-nums}
 #source-differences p {margin:3px 0;font-size:13px}
+#market-chart { padding:4px 0 8px; --s0:#246e86; --s1:#a45c32; --s2:#43734e; --s3:#805c95; --s4:#647079; }
+@media(prefers-color-scheme:dark){#market-chart{--s0:#81c9dd;--s1:#efad7d;--s2:#9ed1a8;--s3:#c6a4dc;--s4:#b6c4ce}}
+.market-legend,.market-values,.market-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 14px; }
+.market-legend { margin:5px 0; }
+.market-legend button { border:0; padding:4px 0; color:var(--ink); background:none; font-size:13px; }
+.market-legend button::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; background:var(--series-color); }
+.market-legend button[aria-pressed=false] { opacity:.55; text-decoration:line-through; }
+.market-canvas { display:block; width:100%; user-select:none; touch-action:pan-y; cursor:crosshair; }
+.market-canvas:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+.market-canvas text { font:11px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif; fill:var(--muted); }
+.market-date { margin-top:4px; min-height:26px; }
+.market-date button { font-size:12px; padding:1px 5px; }
+.market-values { align-items:flex-start; margin:3px 0; }
+.market-value { display:grid; gap:1px; font-variant-numeric:tabular-nums; }
+.market-value span { font-size:11px; color:var(--muted); }
+.market-value strong { font-size:15px; }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
 <section id="chart" hidden><div id="source-differences" hidden></div><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div>
 <label id="quarter-metric-label" hidden>비교 지표 <select id="quarter-metric"><option value="profit">영업이익 (금액)</option><option value="margin">영업이익률 (%)</option></select></label>
-<div id="drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
+<div id="drawing"><section id="market-chart" hidden></section><div id="legacy-drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
-<output id="detail" for="choice" aria-live="polite"></output></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><div id="filing-sources"></div><pre id="notes"></pre></section></main>
+<output id="detail" for="choice" aria-live="polite"></output></div></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><div id="filing-sources"></div><pre id="notes"></pre></section></main>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
@@ -1266,6 +1282,147 @@ function render(result) {
   drawChart(chart);
 }
 
+let marketObserver;
+function drawMarket(chart) {
+  const root = el("market-chart"), {dates, series, kind} = chart.market;
+  const bars = kind === "bars", last = dates.length - 1;
+  if (!dates.length) return;
+  const offsets = dates.map((day, i) => bars ? i : Date.parse(day));
+  const dataRows = new Map(chart.table.rows.map(row => [row[0], row]));
+  const legend = textNode("div", "", "market-legend");
+  const svg = svgElement("svg", {class:"market-canvas", tabindex:"0", role:"slider",
+    "aria-label":"관측일 선택", "aria-valuemin":0, "aria-valuemax":last});
+  const stamp = textNode("strong", "");
+  const dateLine = textNode("div", "", "market-date");
+  const values = textNode("div", "", "market-values");
+  let current = last, locked = false, width = 0, left, span, guide;
+  const unlock = button("고정 해제", () => { locked = false; update(last); });
+  dateLine.append(stamp, unlock);
+  root.replaceChildren(textNode("h3", chart.title), legend, svg, dateLine, values);
+  const enabled = new Set(series);
+  const colors = new Map(series.map((s,i) => [s, "var(--s" + i + ")"]));
+  const toggles = series.map(s => {
+    const toggle = button(s.label, () => {
+      if (enabled.has(s) && enabled.size === 1) return;
+      if (enabled.has(s)) enabled.delete(s); else enabled.add(s);
+      redraw();
+    }, true);
+    toggle.style.setProperty("--series-color", colors.get(s));
+    legend.append(toggle);
+    return toggle;
+  });
+  const plotted = series.map(s => new Map(s.points));
+  const x = i => left + (last ? (offsets[i]-offsets[0])/(offsets[last]-offsets[0]) : .5)*span;
+  function add(parent, tag, attrs, content) {
+    const node = svgElement(tag, attrs);
+    if (content !== undefined) node.textContent = content;
+    parent.append(node);
+    return node;
+  }
+  let markers = [];
+  function update(index) {
+    current = index;
+    svg.setAttribute("aria-valuenow", index);
+    svg.setAttribute("aria-valuetext", dates[index]);
+    stamp.textContent = dates[index];
+    unlock.hidden = !locked;
+    guide.setAttribute("x1", x(index)); guide.setAttribute("x2", x(index));
+    for (const {dot, scale, points} of markers) {
+      const v = points.get(index);
+      dot.style.display = Number.isFinite(v) ? "" : "none";
+      if (Number.isFinite(v)) { dot.setAttribute("cx", x(index)); dot.setAttribute("cy", scale(v)); }
+    }
+    const row = dataRows.get(dates[index]);
+    values.replaceChildren();
+    for (const s of enabled) for (const col of s.columns) {
+      const cell = textNode("div", "", "market-value");
+      cell.append(textNode("span", chart.table.columns[col]), textNode("strong", row?.[col] ?? "—"));
+      values.append(cell);
+    }
+  }
+  function redraw() {
+    const box = root.clientWidth;
+    if (!box) return;
+    width = box;
+    markers = [];
+    svg.replaceChildren();
+    const active = series.filter(s => enabled.has(s));
+    toggles.forEach((b,i) => {
+      b.setAttribute("aria-pressed", String(enabled.has(series[i])));
+      b.setAttribute("aria-disabled", String(enabled.size === 1 && enabled.has(series[i])));
+    });
+    const units = [...new Set(active.map(s => s.unit))];
+    const margin = 56, right = 14, panel = units.length === 1 ? 178 : 116;
+    const room = Math.max(30, width - margin - right);
+    const band = bars ? room/(last+1) : 0;
+    left = margin + band/2;
+    span = room - band;
+    const height = units.length * panel + 22;
+    svg.setAttribute("viewBox", [0,0,width,height].join(" "));
+    svg.style.height = height + "px";
+    units.forEach((unit, u) => {
+      const lines = active.filter(s => s.unit === unit);
+      const top = u * panel + 20, bottom = (u+1)*panel-12;
+      let lo = bars ? 0 : Infinity, hi = bars ? 0 : -Infinity;
+      for (const s of lines) for (const [,v] of s.points) if (Number.isFinite(v)) {lo=Math.min(lo,v);hi=Math.max(hi,v);}
+      if (!Number.isFinite(lo)) { lo=0; hi=1; }
+      if (hi === lo) { const pad=Math.abs(hi)*.01 || 1; hi+=pad; lo-=pad; }
+      const y = v => bottom - ((v-lo)/(hi-lo))*(bottom-top);
+      add(svg, "text", {x:margin,y:top-8}, unit);
+      for (const t of [0,.5,1]) {
+        const v = lo+(hi-lo)*t, py = y(v);
+        add(svg,"line",{x1:margin,x2:width-right,y1:py,y2:py,stroke:"var(--rule)"});
+        const digits = unit === "pt" ? 0 : 2;
+        add(svg,"text",{x:margin-6,y:py+4,"text-anchor":"end"},v.toLocaleString("ko-KR",{maximumFractionDigits:digits}));
+      }
+      lines.forEach((s,j) => {
+        const color=colors.get(s), barWidth=.74*band/lines.length;
+        if (bars) {
+          for (const [i,v] of s.points) if (Number.isFinite(v)) {
+            add(svg,"rect",{x:x(i)-.37*band+j*barWidth,y:Math.min(y(0),y(v)),width:barWidth*.92,
+              height:Math.abs(y(v)-y(0)),rx:1.8,fill:color});
+          }
+        } else {
+          const path = [];
+          let move = true;
+          for (const [i,v] of s.points) {
+            if (!Number.isFinite(v)) { move=true; continue; }
+            path.push((move?"M":"L")+x(i)+" "+y(v)); move=false;
+            if (s.points.length < 36) add(svg,"circle",{cx:x(i),cy:y(v),r:2,fill:color});
+          }
+          add(svg,"path",{d:path.join(" "),fill:"none",stroke:color,"stroke-width":2.3,"stroke-linejoin":"round"});
+        }
+        markers.push({dot:add(svg,"circle",{r:4.3,fill:color,stroke:"var(--paper)","stroke-width":2}),
+                      scale:y,points:plotted[series.indexOf(s)]});
+      });
+    });
+    for (const i of new Set([0,Math.round(last/2),last])) {
+      const anchor = i===0 && last ? "start" : i===last && last ? "end" : "middle";
+      add(svg,"text",{x:x(i),y:height-4,"text-anchor":anchor},dates[i]);
+    }
+    guide=add(svg,"line",{y1:14,y2:height-24,stroke:"var(--muted)","stroke-dasharray":"3 4","pointer-events":"none"});
+    update(current);
+  }
+  function nearest(event) {
+    const px = (event.clientX-svg.getBoundingClientRect().left);
+    let a=0, b=last;
+    while (a<b) { const m=Math.floor((a+b)/2); if (px>(x(m)+x(m+1))/2) a=m+1; else b=m; }
+    return a;
+  }
+  svg.addEventListener("pointermove", e => {if (!locked && guide) {const i=nearest(e); if (i!==current) update(i);}});
+  svg.addEventListener("pointerleave", () => {if (!locked && guide) update(last);});
+  svg.addEventListener("click", e => {if (guide) {const i=nearest(e); locked=!(locked && current===i); update(i);}});
+  svg.addEventListener("keydown", e => {
+    if (!guide) return;
+    const keys={ArrowLeft:Math.max(0,current-1),ArrowRight:Math.min(last,current+1),Home:0,End:last};
+    if (Object.hasOwn(keys,e.key)) {e.preventDefault();locked=true;update(keys[e.key]);}
+    else if (e.key==="Escape") {locked=false;update(last);}
+  });
+  redraw();
+  marketObserver=new ResizeObserver(() => {if (root.clientWidth && root.clientWidth!==width) redraw();});
+  marketObserver.observe(root);
+}
+
 function drawChart(chart, selectedLabel, tableOpen = false) {
   groups = chart.groups;
   const differences = el("source-differences");
@@ -1280,6 +1437,45 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
   el("chart-switch").hidden = !chart.table;
   if (chart.table) displayTable(chart.table, chart.table.caption || chart.title);
   chartMode(tableOpen);
+  const native = Boolean(chart.market);
+  el("market-chart").hidden = !native;
+  el("legacy-drawing").hidden = native;
+  marketObserver?.disconnect();
+  if (native) {
+    drawMarket(chart);
+  } else {
+    if (!drawVector(chart)) return;
+  }
+  const sources = el("filing-sources");
+  sources.replaceChildren();
+  for (const source of chart.filingSources || []) {
+    let url;
+    try { url = new URL(source.url); } catch { continue; }
+    if (url.origin !== "https://www.sec.gov" || !url.pathname.startsWith("/Archives/edgar/data/")) continue;
+    const link = textNode("a", source.label);
+    link.href = url.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.addEventListener("click", event => {
+      if (typeof window.openai?.openExternal === "function") {
+        event.preventDefault();
+        window.openai.openExternal({href: link.href});
+      } else if (bridgeLinks) {
+        event.preventDefault();
+        post({id: "sec-source-" + (++sourceLinkId), method: "ui/open-link", params: {url: link.href}});
+      }
+    });
+    sources.append(link);
+  }
+  const notes = chart.notes || [];
+  // Controlling net income is not an input to either quarterly operating chart.
+  el("notes").textContent = (chart.quarterly ? notes.filter(note => !note.startsWith("분기 지배 순이익(net_income_controlling_krw)")) : notes).join("\n");
+  el("status").hidden = true;
+  el("chart").hidden = false;
+  const selected = selectedLabel ? groups.findIndex(group => group.label === selectedLabel) : -1;
+  if (!native) select(selected < 0 ? "" : String(selected));
+}
+function drawVector(chart) {
   el("chart-scroll").classList.toggle("quarterly", Boolean(chart.quarterly));
   plot.style.minWidth = chart.quarterly ? chart.quarterly.minWidth + "px" : "";
   el("quarter-source").textContent = chart.quarterly?.source || "";
@@ -1313,34 +1509,7 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
     shape.dataset.group = String(mark.group);
     plot.append(shape);
   }
-  const sources = el("filing-sources");
-  sources.replaceChildren();
-  for (const source of chart.filingSources || []) {
-    let url;
-    try { url = new URL(source.url); } catch { continue; }
-    if (url.origin !== "https://www.sec.gov" || !url.pathname.startsWith("/Archives/edgar/data/")) continue;
-    const link = textNode("a", source.label);
-    link.href = url.href;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.addEventListener("click", event => {
-      if (typeof window.openai?.openExternal === "function") {
-        event.preventDefault();
-        window.openai.openExternal({href: link.href});
-      } else if (bridgeLinks) {
-        event.preventDefault();
-        post({id: "sec-source-" + (++sourceLinkId), method: "ui/open-link", params: {url: link.href}});
-      }
-    });
-    sources.append(link);
-  }
-  const notes = chart.notes || [];
-  // Controlling net income is not an input to either quarterly operating chart.
-  el("notes").textContent = (chart.quarterly ? notes.filter(note => !note.startsWith("분기 지배 순이익(net_income_controlling_krw)")) : notes).join("\n");
-  el("status").hidden = true;
-  el("chart").hidden = false;
-  const selected = selectedLabel ? groups.findIndex(group => group.label === selectedLabel) : -1;
-  select(selected < 0 ? "" : String(selected));
+  return true;
 }
 // ChatGPT can supply widget metadata at mount or in a later globals event.
 function renderChatGPT(globals) {

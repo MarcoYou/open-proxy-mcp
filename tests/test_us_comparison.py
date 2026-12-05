@@ -30,6 +30,10 @@ def test_inflation_joins_exact_reference_month_without_interpolating(monkeypatch
     payload = asyncio.run(us_comparison.compare_us("CPI_YOY,FEDFUNDS", "20250901", "20251031"))
     svg, _, marks = render_chart("us_compare", payload)
     assert svg and marks["table"]["rows"] == [["2025-10-01", "—", "3.80", "—"], ["2025-09-01", "3.00", "4.00", "1.00"]]
+    native = marks["market"]
+    assert native["dates"] == ["2025-09-01", "2025-10-01"]
+    assert native["series"][0]["points"][-1] == (1, None)
+    assert native["series"][2]["columns"] == [3]
     assert "자체 추정 없음" in payload["warnings"][0]
 
 
