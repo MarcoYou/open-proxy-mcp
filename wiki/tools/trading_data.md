@@ -4,7 +4,7 @@ title: trading_data
 domain: data
 status: 등록 완료 (260824 — tools/trading.py)
 scope: [firm, quote, market, sector, universe, index, rate, macro, us_price, us_financials]
-data_source: [KRX stk/ksq_bydd_trd(일별매매정보), 최근 약 10년 일별 시세 저장분, 주간 시세 저장분, 주간 시세 보관본(DB 밖 서빙본 — 콜드 서빙), 시장·섹터 시총 집계 저장분, 기준가 조정 저장분, WICS 업종분류 저장분, 지수 구성종목 원장, 공식 지수 일별 종가 저장분(krx_idx·krx_idx_series), 국고채 1년 금리 저장분(ecos_rate), 한국은행 ECOS, KOSIS 한국부동산원, 미국 FRED, Yahoo Finance 원문 및 선택 연결]
+data_source: [KRX stk/ksq_bydd_trd(일별매매정보), 최근 약 10년 일별 시세 저장분, 주간 시세 저장분, 주간 시세 보관본(DB 밖 서빙본 — 콜드 서빙), 시장·섹터 시총 집계 저장분, 기준가 조정 저장분, WICS 업종분류 저장분, 지수 구성종목 원장, 공식 지수 일별 종가 저장분(krx_idx·krx_idx_series), 국고채 1년 금리 저장분(ecos_rate), 한국은행 ECOS, KOSIS 한국부동산원, 미국 FRED, Yahoo Finance 시세·분기 손익]
 related_disclosures: []
 related_concepts: [시가총액, 단위-표기-규약]
 created: 2026-08-24
@@ -26,11 +26,9 @@ updated: 2026-12-04
 
 미국 종목의 시세와 지수·국채는 `scope=us_price`, 분기 매출과 영업이익은 `scope=us_financials`로 요청한다. `company`에는 종목 기호(예: NVDA, MSFT, BRK.B), 지수 기호(예: ^GSPC, ^IXIC), 국채 수익률 지수(^FVX, ^TNX, ^TYX)를 쓴다. `since`·`as_of`는 양 끝을 포함한다. 시세는 daily·weekly·monthly, 손익은 quarterly를 지원한다.
 
-- 공개 OPM은 Yahoo Finance의 종목·지수 페이지 또는 손익계산서 원문을 돌려준다. `source_link`는 주소를 만들었음을 뜻한다. 해당 종목의 상장 상태나 관측값까지 조회한 결과로 해석하지 않는다.
-- 미국 국채 요청에는 기존 매크로 도구에서 조회한 해당 만기의 FRED 고정만기 금리도 별도로 제공한다. 출처와 관측일을 함께 표시한다. 이 공식 계열과 Yahoo에 표시되는 거래소 수익률 지수는 산출 방식이 다르다.
-- 자체 설치 OPM은 기본으로 Yahoo Finance API에 직접 요청한다. 시세는 일별 응답을 요청 기간 안에서 주간·월간 마지막 거래일로 집계한다. 재무는 분기 매출·영업이익을 한 번에 조회하며 공시 대상 분기와 보고 통화가 같은 값만 짝짓는다. 별도 서버·API 키·DB 적재가 필요하지 않다. 기존 OPM 연결 인증은 그대로 적용된다.
+- OPM은 요청 시 Yahoo Finance API를 조회한다. [us_market](us_market.md)은 같은 수치와 차트를 첫 응답에 함께 제공한다. 시세는 일별 응답을 요청 기간 안에서 주간·월간 마지막 거래일로 집계한다. 재무는 분기 매출·영업이익을 한 번에 조회하며 공시 대상 분기와 보고 통화가 같은 값만 짝짓는다. 별도 서버·API 키·DB 적재가 필요하지 않다. 기존 OPM 연결 인증은 그대로 적용된다.
 - 응답 표에는 날짜·단위와 숫자가 먼저 나오고 원문 링크가 뒤따른다. 주식은 거래 통화, 지수는 포인트, 국채 수익률은 퍼센트다. 분기별 보고 통화가 다르면 통화 열을 표시한다. 거래 중 일봉은 변동될 수 있다. 결측은 빈 값으로 남기고 Yahoo가 요청량을 제한하면 `rate_limited`, 자료가 없으면 `no_data`, 연결 또는 응답 오류는 `upstream_error`를 반환한다.
-- 공용 Fly 배포는 `OPM_YAHOO_LINKS_ONLY=1`을 지정한다. 이 설정을 쓰면 Yahoo API를 호출하지 않는다. 기존 자체 설치에서 `OPM_YAHOO_MCP_PORT`를 설정한 경우에는 해당 로컬 MCP 연결도 계속 지원한다. [Yahoo 금융정보 이용 안내](https://sg.help.yahoo.com/kb/SLN2310.html)
+- 운영자가 원문 연결만 제공하려면 `OPM_YAHOO_LINKS_ONLY=1`로 설정할 수 있다. 이때만 원문 링크와 가능한 경우 별도 출처인 FRED 고정만기 금리를 반환한다. 기존 자체 설치에서 `OPM_YAHOO_MCP_PORT`를 설정한 경우에는 해당 로컬 MCP 연결도 계속 지원한다. [Yahoo 금융정보 이용 안내](https://sg.help.yahoo.com/kb/SLN2310.html)
 
 ## 왜 갈랐나 (260824)
 한 tool(`valuation`) 이 배수와 규모를 함께 들고 있었다. 그런데 둘은 다른 질문이다 —

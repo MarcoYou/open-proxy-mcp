@@ -2,6 +2,10 @@
 
 OpenProxy MCP의 버전별 변경 이력입니다. [English](RELEASE_NOTES_ENG.md)
 
+## 2026-12-05
+
+미국 기업 분기 매출·영업이익과 미국 주가·지수·국채 수익률을 요청 시 조회해 채팅에 숫자·차트·표로 표시합니다. [us_market](../wiki/tools/us_market.md)
+
 ## 2026-12-04
 
 미국 종목·지수·국채의 Yahoo Finance 원문을 연결합니다. 미국 국채에는 기존 FRED 고정만기 수익률도 함께 표시합니다. 자체 설치 OPM은 Yahoo Finance API에서 시세와 분기 손익을 직접 받아 채팅에 숫자로 표시합니다. [trading_data](../wiki/tools/trading_data.md)

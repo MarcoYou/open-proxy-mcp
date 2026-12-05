@@ -127,8 +127,11 @@ async def build_us_market(company, scope, since="", as_of="", freq=""):
     if not rows:
         return {**base, "status": "no_data", "data": data, "warnings": ["해당 기간의 관측값이 없습니다."]}
     has_row_units = all(row.get("currency") for row in rows)
+    warnings = [] if unit or has_row_units else ["일부 값의 단위를 확인하지 못했습니다."]
+    if financials and rows[-1].get("operating_income") is None:
+        warnings.append(f'{rows[-1]["date"][:7]} 영업이익은 조회한 Yahoo 자료에 없습니다.')
     return {**base, "status": "ok", "data": {**data, "source": "Yahoo Finance", "unit": unit, "series": rows},
-            "warnings": [] if unit or has_row_units else ["일부 값의 단위를 확인하지 못했습니다."]}
+            "warnings": warnings}
 
 
 def render_us_market(payload):

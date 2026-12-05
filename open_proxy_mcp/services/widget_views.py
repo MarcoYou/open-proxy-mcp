@@ -13,7 +13,7 @@ from open_proxy_mcp.dart.client import _ctx_opendart_key
 from .voting_batch import new_handle
 
 
-DISPLAY_TOOLS = {"display_chart", "display_value_up", "quarterly_earnings", "compare_stock_returns", "screen_audit_reelections", "meeting_agenda"}
+DISPLAY_TOOLS = {"us_market", "display_chart", "display_value_up", "quarterly_earnings", "compare_stock_returns", "screen_audit_reelections", "meeting_agenda"}
 _TTL = 600
 _MAX_BYTES = 16 * 1024 * 1024
 _MAX_ITEMS = 256

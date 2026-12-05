@@ -71,6 +71,61 @@ def _figure_table(fig, head, rows, *, sample=False):
     return _table(head, excerpt)
 
 
+def _us_market(payload):
+    data = payload["data"]
+    rows = data.get("series") or []
+    unit = data.get("unit")
+    if not rows:
+        return
+    financials = data["scope"] == "us_financials"
+    separate_units = financials and not unit
+    if separate_units:
+        unit = rows[-1].get("currency")
+    unit = unit or "단위 미확인"
+    names = ["매출", "영업이익"] if financials else ["수익률" if unit == "%" else "시세"]
+    fields = ["revenue", "operating_income"] if financials else ["close"]
+    title = f"{data['symbol']} · " + ("분기 매출과 영업이익" if financials else names[0])
+    fig = _figure(title, height=3.6)
+    ax = fig.subplots()
+
+    def formatted(value):
+        return f"{value:,.4f}".rstrip("0").rstrip(".") if _number(value) else "—"
+
+    head = ["기준일", *[f"{name} ({unit})" for name in names]]
+    table_rows = [[r["date"], *(formatted(r[k]) for k in fields)] for r in reversed(rows)]
+    if separate_units:
+        head = ["기준일", *names, "보고 통화"]
+        for cells, row in zip(table_rows, reversed(rows)):
+            cells.append(row.get("currency") or "단위 미확인")
+        rows = [r for r in rows if (r.get("currency") or "단위 미확인") == unit]
+    table = _figure_table(fig, head, table_rows, sample=True)
+    shown = rows[-8:] if financials else rows
+    groups = [fig.chart_marks.group(
+        row["date"], row["date"] + " · " + " / ".join(
+            f"{name} {formatted(row[k])} {unit}" for name, k in zip(names, fields))
+    ) for row in shown]
+    if financials:
+        for k, name, offset, color in zip(fields, names, (-.19, .19), (_PRIMARY, "#AE8048")):
+            xs = [i for i, row in enumerate(shown) if _number(row[k])]
+            bars = ax.bar([i+offset for i in xs], [shown[i][k]/1e9 for i in xs], width=.36, color=color, label=name)
+            for i, bar in zip(xs, bars):
+                fig.chart_marks.artist(groups[i], bar)
+        ax.set_xticks(range(len(shown)), [r["date"][:7] for r in shown], fontsize=8)
+        ax.set_ylabel(f"십억 {unit}")
+        ax.axhline(0, linewidth=.7, color=_REFERENCE)
+        ax.legend(frameon=False, ncols=2)
+    else:
+        days = [datetime.fromisoformat(row["date"]) for row in rows]
+        ax.plot(days, [row["close"] for row in rows], color=_PRIMARY, marker="." if len(rows)<40 else None)
+        for group, day, row in zip(groups, days, rows):
+            fig.chart_marks.point(group, ax, day, row["close"])
+        ax.xaxis.set_major_locator(dates.AutoDateLocator(minticks=2, maxticks=6))
+        ax.xaxis.set_major_formatter(dates.DateFormatter("%y-%m-%d"))
+        ax.set_ylabel(unit)
+    fig.supxlabel(f"Yahoo Finance · {shown[0]['date']} – {shown[-1]['date']}", fontsize=9, color=_MUTED)
+    return fig, f"**{title}**\n\n{table}"
+
+
 def _performance(p):
     d = p["data"]
     rows = d.get("series") or []
@@ -736,7 +791,7 @@ def render_chart(name, payload):
 
 
 def _render_single_chart(name, payload):
-    renderer = {"annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
+    renderer = {"us_market": _us_market, "annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
                 "shareholder_meeting_results": _vote_results, "ownership_structure": _block_ownership,
                 "transfer_donut": _transfer_donut, "treasury_share": _treasury, "quarterly_performance": _quarterly_performance,
                 "quarterly_amounts": partial(_quarterly_performance, amounts=True),

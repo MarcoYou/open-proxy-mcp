@@ -1,10 +1,12 @@
 """Read daily closes or reported quarterly income directly from Yahoo Finance."""
+import json
 import math
 from datetime import datetime, time, timedelta, timezone
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import httpx
+from bs4 import BeautifulSoup, SoupStrainer
 
 from open_proxy_mcp.dart.client import throttle_web_request
 from open_proxy_mcp.services.trading_screen import _rate_downsample
@@ -88,6 +90,54 @@ def _quarterly(result, symbol, start, end):
     return (currencies.pop() if len(currencies) == 1 else None), ordered
 
 
+def _reported_quarters(html, symbol, start, end):
+    scripts = BeautifulSoup(html, "lxml", parse_only=SoupStrainer("script", attrs={"data-url": True}))
+    for tag in scripts.select('script[data-url*="quoteSummary"]'):
+        envelope = json.loads(tag.string or "{}")
+        quotes = json.loads(envelope.get("body", "{}")).get("quoteSummary", {}).get("result") or []
+        for summary in quotes:
+            earnings = summary.get("earningsGaap") or {}
+            unit = earnings.get("financialCurrency")
+            if (summary.get("price") or {}).get("symbol") != symbol or not unit:
+                continue
+            reports = {r.get("periodEndDate", {}).get("fmt"): r.get("reportedDate", {}).get("fmt")
+                       for r in earnings.get("earningsChart", {}).get("quarterly", [])}
+            for item in summary.get("incomeStatementHistoryQuarterly", {}).get("incomeStatementHistory", []):
+                day = item.get("endDate", {}).get("fmt")
+                if not (day and start <= day <= end and reports.get(day) and reports[day] <= end):
+                    continue
+                facts = {}
+                for source, dest in [("totalRevenue", "revenue"), ("operatingIncome", "operating_income")]:
+                    fact = item.get(source) or {}
+                    facts[dest] = number(fact.get("raw")) if fact.get("fmt") not in (None, "", "--") else None
+                if any(v is not None for v in facts.values()):
+                    yield {"date": day, "currency": unit, **facts}
+            return
+
+
+async def _latest_quarters(symbol, start, end, rows):
+    # The public financials page can already contain a newer GAAP quoteSummary
+    # while the historical API is still missing the recently released quarter.
+    await throttle_web_request("yahoo_finance_api")
+    try:
+        async with httpx.AsyncClient(timeout=6, headers={"User-Agent": "OpenProxy MCP"}) as client:
+            res = await client.get(f"https://finance.yahoo.com/quote/{quote(symbol, safe='')}/financials/")
+        res.raise_for_status()
+        reported = list(_reported_quarters(res.content, symbol, start.isoformat(), end.isoformat()))
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
+        return rows
+    merged = {(r["date"], r["currency"]): dict(r) for r in rows}
+    for fact in reported:
+        key = fact["date"], fact["currency"]
+        if key not in merged:
+            merged[key] = fact
+        else:
+            for field in ("revenue", "operating_income"):
+                if merged[key][field] is None:
+                    merged[key][field] = fact[field]
+    return sorted(merged.values(), key=lambda r: (r["date"], r["currency"] or ""))
+
+
 async def observations(symbol, financials, start, end, freq, *, yield_index):
     utc = timezone.utc
     symbol_path = quote(symbol, safe="")
@@ -97,7 +147,14 @@ async def observations(symbol, financials, start, end, freq, *, yield_index):
         params.update({"symbol": symbol, "type": ",".join(_FIELDS)})
         result = await _request(f"/ws/fundamentals-timeseries/v1/finance/timeseries/{symbol_path}",
                                 params, "timeseries")
-        return _quarterly(result, symbol, start, end)
+        unit, rows = _quarterly(result, symbol, start, end)
+        today = datetime.now(ZoneInfo("America/New_York")).date()
+        if (today - timedelta(days=7) <= end <= today
+                and (not rows or rows[-1]["date"] < (end - timedelta(days=90)).isoformat())):
+            rows = await _latest_quarters(symbol, start, end, rows)
+            currencies = {row["currency"] for row in rows}
+            unit = currencies.pop() if len(currencies) == 1 else None
+        return unit, rows
     # Resample only eligible sessions. A weekly/monthly bar can include days after an as-of date.
     params["interval"] = "1d"
     result = await _request(f"/v8/finance/chart/{symbol_path}", params, "chart")

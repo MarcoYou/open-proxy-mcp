@@ -115,3 +115,35 @@ def test_chart_bad_request_for_prelisting_window(yahoo_response, description, ex
     yahoo_response(lambda req: httpx.Response(400, json={
         "chart": {"result": None, "error": {"code": "Bad Request", "description": description}}}))
     assert run("UBER", since="20180101", as_of="20180131")["status"] == expected
+
+
+def test_financial_summary_uses_only_announced_values_for_same_symbol():
+    import json
+    from open_proxy_mcp.services.yahoo_api import _reported_quarters
+
+    def quarter(day, revenue):
+        return {"endDate": {"fmt": day}, "totalRevenue": {"raw": revenue, "fmt": str(revenue)},
+                "operatingIncome": {}, "netIncome": {"raw": 55, "fmt": "55"}}
+
+    report = {"price": {"symbol": "NVDA"}, "earningsGaap": {"financialCurrency": "USD",
+              "earningsChart": {"quarterly": [
+                  {"periodEndDate": {"fmt": "2026-07-31"}, "reportedDate": {"fmt": "2026-08-26"}},
+                  {"periodEndDate": {"fmt": "2026-10-31"}, "reportedDate": {"fmt": "2026-11-17"}}]}},
+              "incomeStatementHistoryQuarterly": {"incomeStatementHistory": [
+                  quarter("2026-07-31", 100), quarter("2026-10-31", 120)]}}
+    contents = json.dumps({"body": json.dumps({"quoteSummary": {"result": [report]}})})
+    html = f'<script data-url="/quoteSummary/NVDA">{contents}</script>'
+    assert list(_reported_quarters(html, "NVDA", "2026-01-01", "2026-11-01")) == [
+        {"date": "2026-07-31", "currency": "USD", "revenue": 100, "operating_income": None}]
+    assert not list(_reported_quarters(html, "MSFT", "2026-01-01", "2026-12-01"))
+
+
+def test_currency_chart_keeps_missing_operating_income_and_full_precision_table():
+    from open_proxy_mcp.services.chart_images import render_chart
+
+    payload = {"data": {"scope": "us_financials", "symbol": "TEST", "unit": "USD", "series": [
+        {"date": "2026-06-30", "revenue": 4000, "operating_income": -125},
+        {"date": "2026-09-30", "revenue": 5432, "operating_income": None}]}}
+    svg, _, view = render_chart("us_market", payload)
+    assert svg and len(view["shapes"]) == 3
+    assert view["table"]["rows"] == [["2026-09-30", "5,432", "—"], ["2026-06-30", "4,000", "-125"]]

@@ -17,8 +17,8 @@ kill_timeout = '90s'
 [build]
 
 [env]
-  # 공용 서비스의 Yahoo 원문 연결. 자체 설치는 Yahoo API 수치 조회가 기본이다.
-  OPM_YAHOO_LINKS_ONLY = "1"
+  # 미국 시세와 분기 손익은 사용자 요청 시 Yahoo에서 조회한다.
+  OPM_YAHOO_LINKS_ONLY = "0"
   # sqlite master cache (corpCode 영구화) — fly volume mount 위치
   OPM_MASTER_DB_PATH = '/data/master.db'
   # 중앙 DB 장애·재시작 때 재전송할 송신함. 배포로 지워지는 컨테이너 안에 두지 않는다.
