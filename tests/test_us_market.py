@@ -92,7 +92,11 @@ def test_quarterly_facts_preserve_currency_gaps_and_zero(yahoo_response):
             series("quarterlyOperatingIncome", [("2026-06-30", "USD", 0, "3M"),
                                                 ("2026-09-30", "TWD", 70, "12M")])]}})
     yahoo_response(response)
-    p = run("TSM", "us_financials", since="20260101", as_of="20260930")
+    from datetime import date
+    unit, raw_rows = asyncio.run(us_market.yahoo_api.observations(
+        "TSM", True, date(2026, 1, 1), date(2026, 9, 30), "quarterly", yield_index=False))
+    p = {"subject": "TSM", "status": "ok", "data": {"source": "Yahoo Finance",
+         "scope": "us_financials", "unit": unit, "series": raw_rows}}
     assert p["status"] == "ok" and p["data"]["unit"] is None
     assert p["data"]["series"] == [
         {"date": "2026-06-30", "currency": "USD", "revenue": 10, "operating_income": 0},

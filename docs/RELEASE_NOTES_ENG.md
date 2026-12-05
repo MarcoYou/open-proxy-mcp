@@ -4,6 +4,8 @@ Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
 ## 2026-12-05
 
+Read US filing delays and earnings exhibits, and trace missing quarterly figures to SEC filings. [us_filings](../wiki/tools/us_filings.md)
+
 US equity financials, prices, indices and Treasury yields are fetched on demand and returned as figures, interactive charts and tables. [us_market](../wiki/tools/us_market.md)
 
 ## 2026-12-04

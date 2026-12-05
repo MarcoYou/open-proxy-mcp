@@ -11,7 +11,7 @@ import anyio
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from open_proxy_mcp.services import yahoo_api
+from open_proxy_mcp.services import sec_edgar, us_earnings, yahoo_api
 from open_proxy_mcp.services.macro_history import build_macro, render_macro
 from open_proxy_mcp.services.trading_screen import _norm_dd, _to_date
 
@@ -71,7 +71,7 @@ async def _sidecar_observations(port, symbol, financials, start, end, freq):
                         key=lambda row: row["date"])
 
 
-async def build_us_market(company, scope, since="", as_of="", freq=""):
+async def build_us_market(company, scope, since="", as_of="", freq="", source="auto"):
     symbol = company.strip().upper()
     symbol = _ALIASES.get("".join(symbol.split()), symbol)
     if re.fullmatch(r"[A-Z]{1,5}\.[A-Z]", symbol):
@@ -111,26 +111,59 @@ async def build_us_market(company, scope, since="", as_of="", freq=""):
             else:
                 warnings.append("해당 기간의 FRED 고정만기 금리도 조회하지 못했습니다.")
         return {**base, "status": "source_link", "data": data, "warnings": warnings}
+    historic = financials and bool(hi) and end < datetime.now(ZoneInfo("America/New_York")).date()
+    if historic and source == "yahoo":
+        return {**base, "status": "unavailable_as_of", "data": data, "warnings": [
+            "Yahoo의 현재 응답으로는 과거 기준일 당시 공개된 손익 수치를 검증할 수 없습니다."]}
+    warnings = []
     try:
         with anyio.fail_after(30):
-            if port:
+            if historic:
+                rows = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
+                unit = None
+            elif port:
                 unit, rows = await _sidecar_observations(int(port), symbol, financials, start, end, freq)
             else:
                 unit, rows = await yahoo_api.observations(symbol, financials, start, end, freq,
                                                           yield_index=symbol in _TREASURY)
+    except sec_edgar.SecError as exc:
+        return {**base, "status": exc.status, "data": data, "warnings": [str(exc)]}
     except yahoo_api.YahooRateLimit:
         return {**base, "status": "rate_limited", "data": data,
                 "warnings": ["Yahoo Finance가 요청량을 제한했습니다. 잠시 후 다시 조회하세요."]}
     except Exception:
         return {**base, "status": "upstream_error", "data": data,
-                "warnings": ["Yahoo Finance 연결에서 응답을 확인하지 못했습니다."]}
+                "warnings": ["SEC 연결에서 응답을 확인하지 못했습니다." if historic else "Yahoo Finance 연결에서 응답을 확인하지 못했습니다."]}
+    if (financials and not historic and source == "auto" and
+            (not rows or any(rows[-1].get(k) is None for k in us_earnings.TERM)
+             or (end - date.fromisoformat(rows[-1]["date"])).days > 125)):
+        try:
+            with anyio.fail_after(18):
+                reports = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
+                rows = us_earnings.merge_latest(rows, reports, unit)
+        except (sec_edgar.SecError, TimeoutError) as exc:
+            warnings.append(f"SEC 보완 조회를 마치지 못했습니다. {exc}")
+            if not rows:
+                return {**base, "status": getattr(exc, "status", "upstream_error"), "data": data, "warnings": warnings}
     if not rows:
         return {**base, "status": "no_data", "data": data, "warnings": ["해당 기간의 관측값이 없습니다."]}
     has_row_units = all(row.get("currency") for row in rows)
-    warnings = [] if unit or has_row_units else ["일부 값의 단위를 확인하지 못했습니다."]
+    if financials and has_row_units:
+        units = {row["currency"] for row in rows}
+        unit = next(iter(units)) if len(units) == 1 else None
+    if not unit and not has_row_units:
+        warnings.append("일부 값의 단위를 확인하지 못했습니다.")
+    if historic and any((date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days > 115
+                        for a,b in zip(rows,rows[1:])):
+        warnings.append("일부 분기의 단독 금액을 확인하지 못해 해당 분기를 건너뛰었습니다.")
+    for row in rows:
+        if row.get("yahoo_date") and row["yahoo_date"] != row["date"]:
+            warnings.append(f"회사 결산일 {row['date']} · Yahoo 표기 {row['yahoo_date']}.")
+    has_sec = any(row.get("evidence") for row in rows)
+    display_source = "SEC EDGAR" if historic else ("Yahoo Finance · SEC EDGAR" if has_sec else "Yahoo Finance")
     if financials and rows[-1].get("operating_income") is None:
-        warnings.append(f'{rows[-1]["date"][:7]} 영업이익은 조회한 Yahoo 자료에 없습니다.')
-    return {**base, "status": "ok", "data": {**data, "source": "Yahoo Finance", "unit": unit, "series": rows},
+        warnings.append(f'{rows[-1]["date"][:7]} 영업이익은 조회한 자료에서 확인되지 않았습니다.')
+    return {**base, "status": "ok", "data": {**data, "source": display_source, "url": ("https://www.sec.gov/edgar/search/" if historic else url), "unit": unit, "series": rows},
             "warnings": warnings}
 
 
@@ -150,7 +183,10 @@ def render_us_market(payload):
         columns = ["결산일", "매출", "영업이익"] if financials else ["날짜", "수익률" if unit == "%" else "종가"]
         if row_units:
             columns.append("통화")
-        lines += ["", f"Yahoo Finance · {unit}", "| " + " | ".join(columns) + " |",
+        has_sec = any(r.get("evidence") for r in data["series"])
+        if has_sec:
+            columns.append("숫자별 출처")
+        lines += ["", f"{data['source']} · {unit}", "| " + " | ".join(columns) + " |",
                   "|" + "---|" + "---:|" * (len(columns) - 1)]
         keys = ("revenue", "operating_income") if financials else ("close",)
         for row in reversed(data["series"][-36:]):
@@ -165,9 +201,18 @@ def render_us_market(payload):
                     cells.append(f"{value:,.4f}".rstrip("0").rstrip("."))
             if row_units:
                 cells.append(row.get("currency") or "미확인")
+            if has_sec:
+                refs = row.get("evidence", {})
+                citations = []
+                for k,label in us_earnings.TERM.items():
+                    if row[k] is None:
+                        continue
+                    ref = refs.get(k)
+                    citations.append(f"{label} [{ref['source']} · {ref['filed']}]({ref['url']})" if ref else f"{label} Yahoo Finance")
+                cells.append(" / ".join(citations))
             lines.append("| " + " | ".join([row["date"], *cells]) + " |")
         if len(data["series"]) > 36:
             lines.append("최근 36개 관측을 표시했습니다. 전체 기간은 JSON 응답에서 확인할 수 있습니다.")
     if data.get("url"):
-        lines += ["", f"[Yahoo Finance 원문 열기]({data['url']})"]
+        lines += ["", f"[{'SEC' if data.get('source') == 'SEC EDGAR' else 'Yahoo Finance'} 원문 열기]({data['url']})"]
     return "\n".join(lines)

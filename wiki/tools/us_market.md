@@ -3,10 +3,10 @@ type: tool
 title: us_market
 domain: action
 scope: [us_financials, us_price]
-data_source: [Yahoo Finance]
+data_source: [Yahoo Finance, SEC EDGAR]
 related_disclosures: []
 related_concepts: []
-related_decisions: []
+related_decisions: [미국-실적-출처]
 created: 2026-12-05
 updated: 2026-12-05
 ---
@@ -20,4 +20,6 @@ updated: 2026-12-05
 | 엔비디아의 분기 실적은 어떻게 변했어? | `company=NVDA`, `scope=us_financials`. 분기 매출과 영업이익을 보고 통화로 표시한다. |
 | 미국 10년물 금리는 지금 얼마야? | `company=^TNX`, `scope=us_price`. Yahoo의 최근 거래일 수익률을 퍼센트로 표시한다. |
 
-시세·금리의 거래 중 관측값은 바뀔 수 있다. 재무 표의 날짜는 Yahoo의 분기 표기다. 보고 통화가 여러 개면 차트에는 최근 분기와 같은 통화의 값만 표시하고 표에는 각 행의 통화를 표시한다. 기간과 주기 등 입력 규칙은 [trading_data](trading_data.md)를 참고한다.
+시세·금리의 거래 중 관측값은 바뀔 수 있다. 재무 표의 날짜는 원천의 분기 표기이며 SEC와 대조한 행은 회사의 실제 결산일을 표시한다. 보고 통화가 여러 개면 차트에는 최근 분기와 같은 통화의 값만 표시하고 표에는 각 행의 통화를 표시한다. 기간과 주기 등 입력 규칙은 [trading_data](trading_data.md)를 참고한다.
+
+기본 source=auto는 최근 분기에서 비어 있는 금액과 SEC 근거를 대조해 숫자별 출처를 표시한다. source=yahoo는 Yahoo 기준이다. as_of로 과거 시점을 주면 그날까지 공개된 분기 손익을 확인한다. [출처 선택 기준](../decisions/미국-실적-출처.md) · [공시와 발표 첨부 열기](us_filings.md)

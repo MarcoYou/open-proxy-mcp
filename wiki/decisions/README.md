@@ -84,3 +84,5 @@ updated: 2026-10-24
 1. **시점별 결정**: `yymmdd_hhmm_decision_{title}.md`
 2. **정책 변경**: `open-proxy-guideline.md` + `open_proxy_v1.json` 동시 update
 3. **토론 transcript**: `yymmdd_hhmm_debate_{title}.md`
+
+- [[미국-실적-출처]]

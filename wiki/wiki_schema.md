@@ -8,7 +8,7 @@ OPM 도메인 지식 위키. LLM이 유지하고 사용자는 소싱·질문에 
 | 폴더 | 무엇 | 수정 |
 |---|---|---|
 | `raw/` | 외부 원본 (PDF·xlsx·md) | **절대 수정 금지** |
-| `rules/` (concepts·disclosures·laws) | 한국 자본시장 사실 | 사실 변경 시 |
+| `rules/` (concepts·disclosures·laws) | 한국·미국 자본시장 사실 | 사실 변경 시 |
 | `tools/` | MCP tool 카탈로그 | 코드 변경 시 함께 |
 | `decisions/` | 설계·정책·판단 + 시점 작업 | 결정 시 추가 |
 | `guide/` (보조) | 사람용 개요·발표 자료 — 지식의 정본이 아니라 안내 | 구조가 바뀔 때 |

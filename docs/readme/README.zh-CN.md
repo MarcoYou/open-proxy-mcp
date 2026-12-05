@@ -107,6 +107,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 区分正式财报、初步业绩和分析师预测，跟踪营业利润变化。还可以将个股收益率与同期 KOSPI 指数对照，或比较当前市盈率与历史水平。
 
+美国公司的季度业绩可以用图表或表格查看，追问某个数字即可打开其对应的 SEC 公告。
+
 <details>
 <summary>提问示例</summary>
 
@@ -114,7 +116,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - [三星电子现在的市盈率跟过去三年相比算高吗？](../features/en/price_multiple_data.md)
 - [过去一年三星电子和 SK 海力士谁涨得更多？跟同期 KOSPI 指数比呢？](../../wiki/tools/performance_analysis.md)
 
-- [使用自托管 OPM，英伟达的季度营收和营业利润有什么变化？](../../wiki/tools/trading_data.md)
+- [英伟达的季度营收和营业利润有什么变化？](../../wiki/tools/us_market.md)
+- [这个营业利润来自公司发布的哪份材料？](../../wiki/tools/us_filings.md)
 
 </details>
 
@@ -169,12 +172,12 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 ## 工具索引
 
-工具结构（41 项工具）
+工具结构（42 项工具）
 
 | 分类 | 工具 | 作用 |
 |---|---|---|
 | 🏢 查找公司 | [`company`](../../wiki/tools/company.md) | 识别公司并列出最近公告 —— 所有分析的起点 |
-| 🔔 公告扫描与审查 | [`screener`](../../wiki/tools/screener.md), [`governance_screen`](../../wiki/tools/governance_screen.md) | 全市场公告摘要与行业动向 · 指定公司的治理审查顺序（试点） |
+| 🔔 公告扫描与审查 | [`us_filings`](../../wiki/tools/us_filings.md), [`screener`](../../wiki/tools/screener.md), [`governance_screen`](../../wiki/tools/governance_screen.md) | 全市场公告摘要与行业动向 · 指定公司的治理审查顺序（试点） |
 | 🗳️ 股东大会与代理投票 | [`proxy_advice_portfolio`](../../wiki/tools/proxy_advice_portfolio.md), [`shareholder_meeting_notice`](../../wiki/tools/shareholder_meeting_notice.md), [`shareholder_meeting_results`](../../wiki/tools/shareholder_meeting_results.md), [`proxy_guideline`](../../wiki/tools/proxy_guideline.md) | 会议通知（会前）与结果（会后）· 政策原文 |
 | 💰 股权、财务与治理 | [`ownership_structure`](../../wiki/tools/ownership_structure.md), [`financial_metrics`](../../wiki/tools/financial_metrics.md), [`quarterly_earnings`](../../wiki/tools/quarterly_earnings.md), [`us_market`](../../wiki/tools/us_market.md), [`provisional_earnings`](../../wiki/tools/provisional_earnings.md), [`business_details`](../../wiki/tools/business_details.md), [`asset_holdings`](../../wiki/tools/asset_holdings.md), [`price_multiple_data`](../../wiki/tools/price_multiple_data.md), [`forward_estimates_data`](../../wiki/tools/forward_estimates_data.md), [`trading_data`](../../wiki/tools/trading_data.md), [`performance_analysis`](../../wiki/tools/performance_analysis.md), [`display_chart`](../../wiki/tools/display_chart.md), [`compare_stock_returns`](../../wiki/tools/compare_stock_returns.md), [`meeting_agenda`](../../wiki/tools/meeting_agenda.md), [`screen_audit_reelections`](../../wiki/tools/screen_audit_reelections.md), [`corp_gov_report`](../../wiki/tools/corp_gov_report.md), [`director_board`](../../wiki/tools/director_board.md) | 股权结构 · 已确认/初步业绩 · 业务内容 · 资产股 · PER/PBR · 一致预期与修正 · 行情、指数、利率 · 收益率、风险、贡献 · 公司治理报告 · 董事会 |
 | 🎁 股东回报与资本 | [`dividend_disclosure`](../../wiki/tools/dividend_disclosure.md), [`dividend_data`](../../wiki/tools/dividend_data.md), [`treasury_share`](../../wiki/tools/treasury_share.md), [`value_up`](../../wiki/tools/value_up.md), [`display_value_up`](../../wiki/tools/display_value_up.md), [`shareholder_commitment`](../../wiki/tools/shareholder_commitment.md), [`corporate_restructuring`](../../wiki/tools/corporate_restructuring.md), [`dilutive_issuance`](../../wiki/tools/dilutive_issuance.md) | 分红公告与历史 · 库存股 · 价值提升 · 承诺与执行 · 合并/分拆 · 增资、可转债/附认股权证债券、减资 |

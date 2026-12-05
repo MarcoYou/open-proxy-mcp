@@ -72,6 +72,7 @@ def _figure_table(fig, head, rows, *, sample=False):
 
 
 def _us_market(payload):
+    from .us_earnings import sources
     data = payload["data"]
     rows = data.get("series") or []
     unit = data.get("unit")
@@ -93,16 +94,22 @@ def _us_market(payload):
 
     head = ["기준일", *[f"{name} ({unit})" for name in names]]
     table_rows = [[r["date"], *(formatted(r[k]) for k in fields)] for r in reversed(rows)]
+    has_sec = any(r.get("evidence") for r in rows)
+    display_rows = rows
     if separate_units:
         head = ["기준일", *names, "보고 통화"]
         for cells, row in zip(table_rows, reversed(rows)):
             cells.append(row.get("currency") or "단위 미확인")
         rows = [r for r in rows if (r.get("currency") or "단위 미확인") == unit]
+    if has_sec:
+        head.append("숫자별 출처")
+        for cells, row in zip(table_rows, reversed(display_rows)):
+            cells.append(sources(row))
     table = _figure_table(fig, head, table_rows, sample=True)
     shown = rows[-8:] if financials else rows
     groups = [fig.chart_marks.group(
         row["date"], row["date"] + " · " + " / ".join(
-            f"{name} {formatted(row[k])} {unit}" for name, k in zip(names, fields))
+            f"{name} {formatted(row[k])} {unit}" for name, k in zip(names, fields)) + (" · " + sources(row) if has_sec else "")
     ) for row in shown]
     if financials:
         for k, name, offset, color in zip(fields, names, (-.19, .19), (_PRIMARY, "#AE8048")):
@@ -122,7 +129,7 @@ def _us_market(payload):
         ax.xaxis.set_major_locator(dates.AutoDateLocator(minticks=2, maxticks=6))
         ax.xaxis.set_major_formatter(dates.DateFormatter("%y-%m-%d"))
         ax.set_ylabel(unit)
-    fig.supxlabel(f"Yahoo Finance · {shown[0]['date']} – {shown[-1]['date']}", fontsize=9, color=_MUTED)
+    fig.supxlabel(f"{data.get('source', 'Yahoo Finance')} · {shown[0]['date']} – {shown[-1]['date']}", fontsize=9, color=_MUTED)
     return fig, f"**{title}**\n\n{table}"
 
 

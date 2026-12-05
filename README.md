@@ -107,6 +107,8 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 
 확정 실적, 잠정 발표, 시장 추정치를 구분해 읽고 영업이익의 흐름을 살펴볼 수 있습니다. 같은 기간의 주가 수익률을 코스피와 비교하거나 현재 PER이 과거 어느 수준이었는지도 볼 수 있습니다.
 
+미국 기업의 분기 실적은 차트와 표로 보고, 숫자의 근거를 물으면 해당 분기의 SEC 공시 원문을 열 수 있습니다.
+
 <details>
 <summary>질문 예시</summary>
 
@@ -114,7 +116,8 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 - [삼성전자 지금 PER이 지난 3년에 비해 높은 편이야?](docs/features/price_multiple_data.md)
 - [지난 1년 삼성전자랑 SK하이닉스 중 누가 더 올랐어? 코스피랑도 비교해줘.](wiki/tools/performance_analysis.md)
 
-- [자체 설치 OPM에서 엔비디아 분기 매출과 영업이익은 어떻게 변했어?](wiki/tools/trading_data.md)
+- [엔비디아 분기별 매출이랑 영업이익 어떻게 변했어?](wiki/tools/us_market.md)
+- [그 영업이익을 회사가 발표한 자료로 보여줘.](wiki/tools/us_filings.md)
 
 </details>
 
@@ -169,12 +172,12 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 
 ## 도구 목록
 
-총 41개 도구
+총 42개 도구
 
 | 분류 | 도구 | 역할 |
 |---|---|---|
 | 🏢 회사 찾기 | [`company`](wiki/tools/company.md) | 회사 식별 + 최근 공시 목록 — 모든 분석의 출발점 |
-| 🔔 공시 스캔·검토 | [`screener`](wiki/tools/screener.md), [`governance_screen`](wiki/tools/governance_screen.md) | 전체시장 공시 디제스트·업종별 흐름 · 지정 기업 거버넌스 검토 순서(파일럿) |
+| 🔔 공시 스캔·검토 | [`us_filings`](wiki/tools/us_filings.md), [`screener`](wiki/tools/screener.md), [`governance_screen`](wiki/tools/governance_screen.md) | 전체시장 공시 디제스트·업종별 흐름 · 지정 기업 거버넌스 검토 순서(파일럿) |
 | 🗳️ 주주총회·의결권 | [`proxy_advice_portfolio`](wiki/tools/proxy_advice_portfolio.md), [`shareholder_meeting_notice`](wiki/tools/shareholder_meeting_notice.md), [`shareholder_meeting_results`](wiki/tools/shareholder_meeting_results.md), [`proxy_guideline`](wiki/tools/proxy_guideline.md) | 소집공고(전)·결과(후) · 판단 기준 문서 원문 |
 | 💰 지분·재무·지배구조 | [`ownership_structure`](wiki/tools/ownership_structure.md), [`financial_metrics`](wiki/tools/financial_metrics.md), [`quarterly_earnings`](wiki/tools/quarterly_earnings.md), [`us_market`](wiki/tools/us_market.md), [`provisional_earnings`](wiki/tools/provisional_earnings.md), [`business_details`](wiki/tools/business_details.md), [`asset_holdings`](wiki/tools/asset_holdings.md), [`price_multiple_data`](wiki/tools/price_multiple_data.md), [`forward_estimates_data`](wiki/tools/forward_estimates_data.md), [`trading_data`](wiki/tools/trading_data.md), [`performance_analysis`](wiki/tools/performance_analysis.md), [`display_chart`](wiki/tools/display_chart.md), [`compare_stock_returns`](wiki/tools/compare_stock_returns.md), [`meeting_agenda`](wiki/tools/meeting_agenda.md), [`screen_audit_reelections`](wiki/tools/screen_audit_reelections.md), [`corp_gov_report`](wiki/tools/corp_gov_report.md), [`director_board`](wiki/tools/director_board.md) | 지분 구조 · 확정/잠정 실적 · 사업의 내용 · 자산주 · PER/PBR · 컨센서스·추정치 변화 · 시세·지수·금리 · 수익률·위험·기여 · 지배구조보고서 · 이사회 |
 | 🎁 주주환원·자본 | [`dividend_disclosure`](wiki/tools/dividend_disclosure.md), [`dividend_data`](wiki/tools/dividend_data.md), [`treasury_share`](wiki/tools/treasury_share.md), [`value_up`](wiki/tools/value_up.md), [`display_value_up`](wiki/tools/display_value_up.md), [`shareholder_commitment`](wiki/tools/shareholder_commitment.md), [`corporate_restructuring`](wiki/tools/corporate_restructuring.md), [`dilutive_issuance`](wiki/tools/dilutive_issuance.md) | 배당 공시·시계열 · 자기주식 · 밸류업 · 약속 대 이행 · 합병/분할 · 증자/CB/BW/감자 |

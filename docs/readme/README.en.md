@@ -107,6 +107,8 @@ When OpenDART has no field-level endpoint, OpenProxy reads the text and tables o
 
 Distinguish reported earnings from preliminary figures and analyst estimates. Track operating profit, compare a stock’s return with the KOSPI over the same period, or check its P/E against its own history.
 
+Explore US quarterly results in a chart or table, then open the filing behind a figure.
+
 <details>
 <summary>Example questions</summary>
 
@@ -114,7 +116,8 @@ Distinguish reported earnings from preliminary figures and analyst estimates. Tr
 - [Is Samsung Electronics’ current P/E high compared with the past three years?](../features/en/price_multiple_data.md)
 - [Which gained more over the past year, Samsung Electronics or SK hynix? How did each compare with the KOSPI?](../../wiki/tools/performance_analysis.md)
 
-- [With self-hosted OPM, how have NVIDIA’s quarterly revenue and operating income changed?](../../wiki/tools/trading_data.md)
+- [How have NVIDIA’s quarterly revenue and operating income changed?](../../wiki/tools/us_market.md)
+- [Where did the company report that operating income?](../../wiki/tools/us_filings.md)
 
 </details>
 
@@ -169,12 +172,12 @@ Choose a date range to find supply contracts, share cancellations or production 
 
 ## Tool index
 
-41 tools in total
+42 tools in total
 
 | Group | Tools | Role |
 |---|---|---|
 | 🏢 Find a company | [`company`](../../wiki/tools/company.md) | Company identification and recent filings — the entry point for every analysis |
-| 🔔 Filing scan & review | [`screener`](../../wiki/tools/screener.md), [`governance_screen`](../../wiki/tools/governance_screen.md) | Market-wide filing digest and sector flows · governance review order for named companies (pilot) |
+| 🔔 Filing scan & review | [`us_filings`](../../wiki/tools/us_filings.md), [`screener`](../../wiki/tools/screener.md), [`governance_screen`](../../wiki/tools/governance_screen.md) | Market-wide filing digest and sector flows · governance review order for named companies (pilot) |
 | 🗳️ AGM & proxy voting | [`proxy_advice_portfolio`](../../wiki/tools/proxy_advice_portfolio.md), [`shareholder_meeting_notice`](../../wiki/tools/shareholder_meeting_notice.md), [`shareholder_meeting_results`](../../wiki/tools/shareholder_meeting_results.md), [`proxy_guideline`](../../wiki/tools/proxy_guideline.md) | Notice (before) and results (after) · policy source text |
 | 💰 Ownership, financials, governance | [`ownership_structure`](../../wiki/tools/ownership_structure.md), [`financial_metrics`](../../wiki/tools/financial_metrics.md), [`quarterly_earnings`](../../wiki/tools/quarterly_earnings.md), [`us_market`](../../wiki/tools/us_market.md), [`provisional_earnings`](../../wiki/tools/provisional_earnings.md), [`business_details`](../../wiki/tools/business_details.md), [`asset_holdings`](../../wiki/tools/asset_holdings.md), [`price_multiple_data`](../../wiki/tools/price_multiple_data.md), [`forward_estimates_data`](../../wiki/tools/forward_estimates_data.md), [`trading_data`](../../wiki/tools/trading_data.md), [`performance_analysis`](../../wiki/tools/performance_analysis.md), [`display_chart`](../../wiki/tools/display_chart.md), [`compare_stock_returns`](../../wiki/tools/compare_stock_returns.md), [`meeting_agenda`](../../wiki/tools/meeting_agenda.md), [`screen_audit_reelections`](../../wiki/tools/screen_audit_reelections.md), [`corp_gov_report`](../../wiki/tools/corp_gov_report.md), [`director_board`](../../wiki/tools/director_board.md) | Ownership · actual/provisional results · business description · asset plays · PER/PBR · consensus and revisions · prices, indices, rates · returns, risk, contribution · governance report · board |
 | 🎁 Shareholder returns & capital | [`dividend_disclosure`](../../wiki/tools/dividend_disclosure.md), [`dividend_data`](../../wiki/tools/dividend_data.md), [`treasury_share`](../../wiki/tools/treasury_share.md), [`value_up`](../../wiki/tools/value_up.md), [`display_value_up`](../../wiki/tools/display_value_up.md), [`shareholder_commitment`](../../wiki/tools/shareholder_commitment.md), [`corporate_restructuring`](../../wiki/tools/corporate_restructuring.md), [`dilutive_issuance`](../../wiki/tools/dilutive_issuance.md) | Dividend filings and history · treasury shares · value-up · promises vs execution · mergers/splits · rights issues, CB/BW, capital reduction |

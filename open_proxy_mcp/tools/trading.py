@@ -354,10 +354,10 @@ def _render_quote_rank(p: dict[str, Any]) -> str:
     return "\n".join(L)
 
 
-async def _us_market_response(company, scope, since, as_of, freq, output_format):
+async def _us_market_response(company, scope, since, as_of, freq, output_format, source="auto"):
     from ._charts import with_trend_view
 
-    payload = await build_us_market(company, scope, since, as_of, freq)
+    payload = await build_us_market(company, scope, since, as_of, freq, source=source)
     text = as_pretty_json(payload) if output_format == "json" else render_us_market(payload)
     if payload["status"] != "ok":
         return text
@@ -365,12 +365,13 @@ async def _us_market_response(company, scope, since, as_of, freq, output_format)
 
 
 async def us_market(company: str, scope: Literal["us_financials", "us_price"],
-                    since: str = "", as_of: str = "", freq: str = "") -> str:
+                    since: str = "", as_of: str = "", freq: str = "", source: Literal["auto", "yahoo"] = "auto") -> str:
     """미국 상장기업의 분기 실적·매출·영업이익, 주가·지수·미국 국채 금리를 조회해 첫 답변에 Yahoo 숫자와 대화형 차트·표를 표시한다.
+    auto는 누락된 최근 분기 금액에 SEC 근거를 확인한다. Yahoo 기준을 명시하면 source=yahoo. 공시 지연 이유·원문 근거는 us_filings.
     엔비디아 실적은 company=NVDA, scope=us_financials. 미국 10년물 금리는 company=^TNX, scope=us_price.
     기간은 선택 사항(YYYYMMDD), 주기는 재무 quarterly, 시세 daily/weekly/monthly. 매번 요청 시 조회한다.
     """
-    return await _us_market_response(company, scope, since, as_of, freq, "md")
+    return await _us_market_response(company, scope, since, as_of, freq, "md", source)
 
 
 def register_tools(mcp):
