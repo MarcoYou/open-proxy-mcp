@@ -46,3 +46,14 @@ def test_indexes_use_shared_base_and_keep_unmatched_close(monkeypatch):
     assert data["base_day"] == "2026-11-02"
     assert rows[0] == ["2026-11-04", "95", "-5.00", "95", "-5.00"]
     assert rows[1] == ["2026-11-03", "—", "—", "105", "+5.00"]
+
+
+def test_index_display_rounds_only_after_calculation():
+    from open_proxy_mcp.services.us_market import format_observation
+    days = ["2026-11-27", "2026-12-04"]
+    points = dict(zip(days, [7297.4902, 7297.0698]))
+    data = {"dates": days, "base_day": days[0], "series": [{"unit": "pt", "label": "S&P 500", "points": points}]}
+    _, rows = us_comparison.comparison_table(data)
+    assert rows[0] == ["2026-12-04", "7,297", "-0.01"] and rows[1][1] == "7,297"
+    assert points[days[-1]] == 7297.0698
+    assert format_observation(24129.5, "pt") == "24,130" and format_observation(5.022, "%") == "5.022"

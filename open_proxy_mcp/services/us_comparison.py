@@ -10,7 +10,7 @@ import httpx
 
 from .macro_history import FRED_NAMES, build_macro
 from .trading_screen import _norm_dd, _to_date
-from .us_market import _ALIASES, build_us_market
+from .us_market import _ALIASES, build_us_market, format_observation, index_period_summary
 
 FREQUENCIES = {"daily": "일간", "weekly": "주간", "monthly": "월간", "quarterly": "분기"}
 
@@ -118,8 +118,13 @@ async def compare_us(company, since="", as_of="", freq=""):
     for s in series:
         observed = max((d for d in dates if s["points"].get(d) is not None), default=None)
         notes.append(f"{s['label']} · {s['unit']} · {s['frequency']} · {s['source']} · {s['status']} · 최근 {observed or '—'}")
+        if not base_day and s["price"] and s["unit"] == "pt" and observed:
+            first = next(d for d in dates if s["points"].get(d) is not None)
+            change = index_period_summary(first, s["points"][first], observed, s["points"][observed])
+            if change:
+                notes.append(f"{s['label']} · {change}")
     if base_day:
-        notes.append(f"차트는 공통 거래일 {base_day} 종가 대비 가격 수익률입니다. 표에 원래 종가와 수익률을 함께 표시합니다.")
+        notes.append(f"차트는 공통 거래일 {base_day} 종가 대비 가격 수익률입니다. 수익률은 반올림 전 종가로 계산합니다.")
     return {"status": "ok", "subject": "미국 지표 비교", "data": {"scope": "us_compare",
             "series": series, "dates": dates, "base_day": base_day}, "warnings": notes + warnings}
 
@@ -135,7 +140,7 @@ def comparison_table(data):
         row = [d]
         for s in data["series"]:
             v = s["points"].get(d)
-            row.append("—" if v is None else f"{v:,.4f}".rstrip("0").rstrip("."))
+            row.append(format_observation(v, s["unit"]))
             if data["base_day"]:
                 ref = s["points"][data["base_day"]]
                 row.append("—" if v is None else f"{100*(v/ref-1):+.2f}")

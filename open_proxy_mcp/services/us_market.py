@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 from datetime import date, datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -197,12 +198,31 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         warnings.append("일부 분기의 단독 금액을 확인하지 못해 해당 분기를 건너뛰었습니다.")
     if any(row.get("yahoo_date") for row in rows):
         warnings.append("Yahoo의 월말 표기와 회사 결산일이 다른 분기는 공시로 대조한 결산일을 표시했습니다.")
+    if not financials and unit == "pt":
+        change = index_period_summary(rows[0]["date"], rows[0]["close"], rows[-1]["date"], rows[-1]["close"])
+        if change:
+            warnings.append(change)
     has_sec = any(row.get("evidence") or row.get("differences") for row in rows)
     display_source = "SEC EDGAR" if sec_only else ("Yahoo Finance · SEC EDGAR" if has_sec else "Yahoo Finance")
     if financials and rows[-1].get("operating_income") is None:
         warnings.append(f'{rows[-1]["date"][:7]} 영업이익은 조회한 자료에서 확인되지 않았습니다.')
     return {**base, "status": "ok", "data": {**data, "source": display_source, "url": ("https://www.sec.gov/edgar/search/" if sec_only else url), "unit": unit, "series": rows},
             "warnings": warnings}
+
+
+def format_observation(value, unit):
+    if value is None:
+        return "—"
+    if unit == "pt":
+        rounded = Decimal(str(value)).to_integral_value(rounding=ROUND_HALF_UP)
+        return f"{rounded:,f}"
+    return f"{value:,.4f}".rstrip("0").rstrip(".")
+
+
+def index_period_summary(start_day, start, end_day, end):
+    if start_day == end_day or not start:
+        return ""
+    return f"{start_day}~{end_day} 등락률 {(end / start - 1) * 100:+.2f}% (반올림 전 종가 기준)"
 
 
 def render_us_market(payload):
@@ -236,7 +256,7 @@ def render_us_market(payload):
                 elif financials:
                     cells.append(f"{value:,.0f}" if float(value).is_integer() else f"{value:,}")
                 else:
-                    cells.append(f"{value:,.4f}".rstrip("0").rstrip("."))
+                    cells.append(format_observation(value, unit))
             if row_units:
                 cells.append(row.get("currency") or "미확인")
             if has_sec:

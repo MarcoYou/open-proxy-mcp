@@ -73,6 +73,7 @@ def _figure_table(fig, head, rows, *, sample=False):
 
 def _us_market(payload):
     from .us_earnings import difference_labels, sources
+    from .us_market import format_observation
     data = payload["data"]
     rows = data.get("series") or []
     unit = data.get("unit")
@@ -90,7 +91,7 @@ def _us_market(payload):
     ax = fig.subplots()
 
     def formatted(value):
-        return f"{value:,.4f}".rstrip("0").rstrip(".") if _number(value) else "—"
+        return format_observation(value, unit) if _number(value) else "—"
 
     head = ["기준일", *[f"{name} ({unit})" for name in names]]
     table_rows = [[r["date"], *(formatted(r[k]) for k in fields)] for r in reversed(rows)]
