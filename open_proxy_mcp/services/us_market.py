@@ -30,6 +30,8 @@ async def _query(session, tool, symbol, options):
     result = await session.call_tool(tool, {"symbol": symbol, "queryOptions": options})
     if result.is_error:
         detail = " ".join(getattr(block, "text", "") for block in result.content).casefold()
+        if "429" in detail or "too many requests" in detail:
+            raise yahoo_api.YahooRateLimit
         if "no data found" in detail or "no fundamentals data found" in detail:
             return None
         raise ValueError("upstream tool error")
@@ -69,6 +71,18 @@ async def _sidecar_observations(port, symbol, financials, start, end, freq):
                      "close": q["close"]} for q in result["quotes"] if yahoo_api.number(q.get("close")) is not None]
     return unit, sorted((row for row in rows if start.isoformat() <= row["date"] <= end.isoformat()),
                         key=lambda row: row["date"])
+
+
+async def _price_observations(symbol, start, end, freq, port):
+    if port:
+        try:
+            with anyio.fail_after(7):
+                return await _sidecar_observations(int(port), symbol, False, start, end, freq)
+        except yahoo_api.YahooRateLimit:
+            raise
+        except Exception:
+            pass  # The optional local wrapper can be down while Yahoo is reachable.
+    return await yahoo_api.observations(symbol, False, start, end, freq, yield_index=symbol in _TREASURY)
 
 
 async def build_us_market(company, scope, since="", as_of="", freq="", source="auto"):
@@ -123,6 +137,8 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
             if historic:
                 rows = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
                 unit = None
+            elif not financials:
+                unit, rows = await _price_observations(symbol, start, end, freq, port)
             elif port:
                 unit, rows = await _sidecar_observations(int(port), symbol, financials, start, end, freq)
             else:
@@ -139,9 +155,22 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         else:
             yahoo_failure = "upstream_error"
             warnings.append("Yahoo Finance 연결에서 응답을 확인하지 못했습니다.")
-        if not sec_fallback:
+        if not (sec_fallback or (source == "auto" and symbol in _TREASURY)):
             return {**base, "status": yahoo_failure, "data": data, "warnings": warnings}
         unit, rows = None, []
+    if not rows and source == "auto" and symbol in _TREASURY:
+        indicator = _TREASURY[symbol]
+        series = await build_macro(indicator, since=start.strftime("%Y%m%d"), as_of=end.strftime("%Y%m%d"), freq=freq)
+        if series["status"] == "ok":
+            points = [{"date": _to_date(p["asof"]).isoformat(), "close": p["value"]} for p in series["data"]["series"]]
+            warnings.append(f"{symbol} 시세를 확인할 수 없어 연준의 고정만기 공표 금리({indicator})를 표시합니다.")
+            return {**base, "status": "ok", "subject": series["subject"],
+                    "data": {**data, "source": "FRED · 미국 연방준비제도", "symbol": indicator, "unit": "%",
+                             "url": f"https://fred.stlouisfed.org/series/{indicator}", "series": points},
+                    "warnings": warnings}
+        warnings.append(f"같은 기간의 고정만기 공표 금리({indicator})도 확인되지 않았습니다.")
+        if yahoo_failure:
+            return {**base, "status": yahoo_failure, "data": data, "warnings": warnings}
     sec_only = historic
     if sec_fallback and (not rows or any(rows[-1].get(k) is None for k in us_earnings.TERM)
                          or (end - date.fromisoformat(rows[-1]["date"])).days > 125):
@@ -225,5 +254,6 @@ def render_us_market(payload):
         if len(data["series"]) > 36:
             lines.append("최근 36개 관측을 표시했습니다. 전체 기간은 JSON 응답에서 확인할 수 있습니다.")
     if data.get("url"):
-        lines += ["", f"[{'SEC' if data.get('source') == 'SEC EDGAR' else 'Yahoo Finance'} 원문 열기]({data['url']})"]
+        label = data.get("source", "Yahoo Finance").split(" · ")[0]
+        lines += ["", f"[{label} 원문 열기]({data['url']})"]
     return "\n".join(lines)

@@ -45,10 +45,14 @@ def test_treasury_labels_alternative_source(monkeypatch):
     assert "fred.stlouisfed.org/series/DGS10" in us_market.render_us_market(payload)
 
 
-def test_disconnected_wrapper_never_reports_no_data(monkeypatch):
+def test_disconnected_optional_wrapper_uses_direct_yahoo(monkeypatch):
     monkeypatch.setenv("OPM_YAHOO_MCP_PORT", "invalid-port")
-    payload = run("MSFT")
-    assert payload["status"] == "upstream_error" and "series" not in payload["data"]
+    async def direct(symbol, financials, start, end, freq, **kwargs):
+        assert symbol == "MSFT" and not financials
+        return "USD", [{"date": "2026-11-17", "close": 136.75}]
+    monkeypatch.setattr(us_market.yahoo_api, "observations", direct)
+    payload = run("MSFT", since="20261116", as_of="20261117")
+    assert payload["status"] == "ok" and payload["data"]["series"][0]["close"] == 136.75
 
 @pytest.fixture
 def yahoo_response(monkeypatch):
@@ -180,3 +184,36 @@ def test_quarterly_fallback_uses_sec_evidence_only_when_source_allows_it(monkeyp
         result = asyncio.run(tool("GOOGL", scope, source="yahoo"))
         assert "요청량을 제한" in result.widget_meta["opm/chartStatus"]
     assert fetched == ["GOOGL"]
+
+def test_price_network_failure_uses_alternate_yahoo_host(yahoo_response):
+    calls = []
+    def respond(req):
+        calls.append(req.url.host)
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("timeout", request=req)
+        return httpx.Response(200, json={"chart": {"result": [{
+            "meta": {"symbol": "GOOGL", "exchangeTimezoneName": "UTC", "instrumentType": "EQUITY", "currency": "USD"},
+            "timestamp": [int(datetime(2026, 11, 17, 18, tzinfo=timezone.utc).timestamp())],
+            "indicators": {"quote": [{"close": [100.25]}]}}]}})
+    yahoo_response(respond)
+    result = run("GOOGL", since="20261117", as_of="20261117", source="yahoo")
+    assert calls == ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
+    assert result["data"]["series"] == [{"date": "2026-11-17", "close": 100.25}]
+
+
+def test_yield_fallback_names_the_observed_rate_and_preserves_actual_observation_date(yahoo_response, monkeypatch):
+    requests = []
+    def reply(req):
+        requests.append(req.url.host)
+        return httpx.Response(429)
+    yahoo_response(reply)
+    async def macro(indicator, since, as_of, freq):
+        assert (indicator, since, as_of, freq) == ("DGS10", "20261201", "20261205", "daily")
+        return {"status": "ok", "subject": "미국 국채 10년", "data": {"series": [{"asof": "20261203", "value": 5.08}]}}
+    monkeypatch.setattr(us_market, "build_macro", macro)
+    params = dict(since="20261201", as_of="20261205")
+    result = run("^TNX", **params)
+    assert result["data"]["symbol"] == "DGS10" and result["data"]["series"] == [{"date": "2026-12-03", "close": 5.08}]
+    assert "고정만기" in us_market.render_us_market(result) and "[FRED 원문" in us_market.render_us_market(result)
+    assert run("^TNX", source="yahoo", **params)["status"] == "rate_limited"
+    assert requests == ["query1.finance.yahoo.com"] * 2

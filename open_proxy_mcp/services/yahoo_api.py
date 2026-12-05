@@ -12,6 +12,7 @@ from open_proxy_mcp.dart.client import throttle_web_request
 from open_proxy_mcp.services.trading_screen import _rate_downsample
 
 _BASE = "https://query1.finance.yahoo.com"
+_CHART_BACKUP = "https://query2.finance.yahoo.com"
 _FIELDS = {"quarterlyTotalRevenue": "revenue", "quarterlyOperatingIncome": "operating_income"}
 
 
@@ -24,9 +25,21 @@ class YahooRateLimit(Exception):
 
 
 async def _request(path, params, envelope):
-    await throttle_web_request("yahoo_finance_api")
-    async with httpx.AsyncClient(timeout=12, headers={"User-Agent": "OpenProxy MCP"}) as client:
-        response = await client.get(_BASE + path, params=params)
+    # Both hosts serve Yahoo's own chart feed. Retry transport/server failures
+    # only. A rate limit or an unknown symbol is a definitive reply.
+    hosts = (_BASE, _CHART_BACKUP) if envelope == "chart" else (_BASE,)
+    async with httpx.AsyncClient(timeout=7 if envelope == "chart" else 12,
+                                 headers={"User-Agent": "OpenProxy MCP"}) as client:
+        for host in hosts:
+            await throttle_web_request("yahoo_finance_api")
+            try:
+                response = await client.get(host + path, params=params)
+            except httpx.TransportError:
+                if host == hosts[-1]:
+                    raise
+                continue
+            if response.status_code < 500 or host == hosts[-1]:
+                break
     if response.status_code == 429:
         raise YahooRateLimit
     if response.status_code in (400, 404):
