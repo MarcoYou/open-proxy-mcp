@@ -1,6 +1,6 @@
 """Quarterly consolidated amounts with the filing and publication date behind each fact."""
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -15,6 +15,28 @@ TAGS = {
 TERM = {"revenue": "매출", "operating_income": "영업이익"}
 REPORT = "SEC 정기보고서"
 RELEASE = "회사 발표 · SEC 첨부"
+
+
+def _fourth_quarters(facts, docs, start, cutoff, accession):
+    # Require both original filing periods (not a later year's comparatives),
+    # the same fiscal start, currency and XBRL concept. Direct quarterly facts win.
+    annuals, interim = [], {}
+    for fact in facts:
+        began, end = fact.get("start"), fact["end"]
+        filing = docs.get(fact["accn"])
+        if not began or not filing or filing.get("period") != end or not end <= fact["filed"] <= cutoff:
+            continue
+        days = (date.fromisoformat(end) - date.fromisoformat(began)).days
+        if fact["form"].removesuffix("/A") == "10-Q" and fact.get("fp") == "Q3" and 249 <= days <= 290:
+            interim.setdefault(began, []).append(fact)
+        if (start <= end and fact["form"].removesuffix("/A") == "10-K" and fact.get("fp") == "FY"
+                and 349 <= days <= 379 and (not accession or fact["accn"] == accession)):
+            annuals.append(fact)
+    for annual in sorted(annuals, key=lambda f: (f["filed"], f["accn"]), reverse=True):
+        matches = [f for f in interim.get(annual["start"], []) if f["filed"] <= annual["filed"]
+                   and 75 <= (date.fromisoformat(annual["end"]) - date.fromisoformat(f["end"])).days <= 105]
+        if len({f["end"] for f in matches}) == 1:
+            yield annual, max(matches, key=lambda f: (f["filed"], f["accn"]))
 
 
 def _records(tree, cik, start, cutoff, filings, accession=""):
@@ -38,7 +60,7 @@ def _records(tree, cik, start, cutoff, filings, accession=""):
                                                 "operating_income": None, "evidence": {}})
                     acc = fact["accn"]
                     previous = row["evidence"].get(metric, {})
-                    if (filed, acc, -priority) <= (previous.get("filed", ""), previous.get("accession", ""), previous.get("priority", -999)):
+                    if "nine_month_url" not in previous and (filed, acc, -priority) <= (previous.get("filed", ""), previous.get("accession", ""), previous.get("priority", -999)):
                         continue
                     index = sec.archive(cik, acc) + acc + "-index.htm"
                     document = docs.get(acc, {}).get("url", index)
@@ -46,6 +68,20 @@ def _records(tree, cik, start, cutoff, filings, accession=""):
                     row["evidence"][metric] = {"source": REPORT, "form": fact["form"], "filed": filed,
                         "accession": acc, "url": document, "period_end": end, "start": began,
                         "tag": tag, "priority": -priority}
+                for annual, nine in _fourth_quarters(facts, docs, start, cutoff, accession):
+                    end = annual["end"]
+                    row = rows.setdefault((end, unit), {"date": end, "currency": unit, "revenue": None,
+                                                         "operating_income": None, "evidence": {}})
+                    if row[metric] is not None:
+                        continue
+                    row[metric] = annual["val"] - nine["val"]
+                    row["evidence"][metric] = {
+                        "source": "SEC 연간 − 9개월 누적", "form": annual["form"], "filed": annual["filed"],
+                        "accession": annual["accn"], "url": docs[annual["accn"]]["url"], "period_end": end,
+                        "start": (date.fromisoformat(nine["end"]) + timedelta(days=1)).isoformat(),
+                        "tag": tag, "priority": -priority, "nine_month_url": docs[nine["accn"]]["url"],
+                        "annual_value": annual["val"], "nine_month_value": nine["val"],
+                    }
     return sorted(rows.values(), key=lambda row: (row["date"], row["currency"]))
 
 
@@ -67,6 +103,16 @@ def _grid(table):
 def _release_period(grid):
     header = [(lo, hi, text) for row in grid[:10] for lo, hi, text in row]
     for lo, hi, text in header:
+        shared = re.fullmatch(r"(?:quarter|three months) ended ([A-Za-z]{3,9})\.? (\d{1,2}),?", text, re.I)
+        if shared:
+            years = [(v, x, y) for x,y,v in header if lo <= x < y <= hi and re.fullmatch(r"20\d\d", v)]
+            if years:
+                year, left, right = max(years)
+                try:
+                    day = datetime.strptime(f"{shared[1][:3]} {shared[2]} {year}", "%b %d %Y").date()
+                    return left, right, day.isoformat()
+                except ValueError:
+                    continue
         if not re.fullmatch(r"three months ended|quarter ended", text, re.I):
             continue
         for left, right, title in header:
@@ -104,7 +150,7 @@ def release_quarter(raw, filing, url, expected_currency):
         values = {}
         has_dollar = False
         for row in grid:
-            label = " ".join(v.lower() for x,y,v in row if y <= left and v)
+            label = next((v.lower() for x,y,v in row if y <= left and v), "")
             if re.fullmatch(r"(?:total |net )?(?:revenues?|sales)", label):
                 key = "revenue"
             elif label in ("operating income", "operating loss", "income from operations", "loss from operations", "operating income (loss)"):
@@ -141,6 +187,32 @@ async def quarters(client, cik, filings, start, cutoff, period="", accession="")
                   and (not accession or f["accession"] == accession)]
     if period:
         rows = [r for r in rows if r["date"] == period]
+    if not accession:
+        # Bound optional exhibit reads on long histories. Older fourth quarters
+        # keep the two-filing calculation when no standalone fact is available.
+        derived = [row for row in rows if any(ref.get("nine_month_url") for ref in row["evidence"].values())]
+        for row in derived[-2:]:
+            computed = {k: ref for k, ref in row["evidence"].items()
+                        if ref.get("nine_month_url") and ref["form"] == "10-K"}
+            if not computed:
+                continue
+            annual_date = date.fromisoformat(next(iter(computed.values()))["filed"])
+            nearby = [f for f in candidates if row["date"] <= f["filed"]
+                      and abs((annual_date - date.fromisoformat(f["filed"])).days) <= 30]
+            if not nearby:
+                continue
+            filing = min(nearby, key=lambda f: abs((annual_date - date.fromisoformat(f["filed"])).days))
+            try:
+                for _, url in (await sec.attachments(client, filing))[:2]:
+                    q = release_quarter(await sec.read(client, url), filing, url, row["currency"])
+                    if q and q["date"] == row["date"] and q["currency"] == row["currency"]:
+                        for key in computed:
+                            if q[key] is not None:
+                                row[key], row["evidence"][key] = q[key], q["evidence"][key]
+                        break
+            except sec.SecError:
+                # The verified fiscal-year minus nine-month values remain available.
+                continue
     if rows and not accession and candidates:
         # Normal reports already include same-day earnings releases.
         published = min((e["filed"] for e in rows[-1]["evidence"].values()), default="")
@@ -148,9 +220,19 @@ async def quarters(client, cik, filings, start, cutoff, period="", accession="")
     if period:
         candidates = [f for f in candidates if (date.fromisoformat(f["filed"]) - date.fromisoformat(period)).days <= 140]
     for f in candidates[:2]:
-        docs = await sec.attachments(client, f)
+        try:
+            docs = await sec.attachments(client, f)
+        except sec.SecError:
+            if not rows:
+                raise
+            continue
         for _, url in docs[:2]:
-            raw = await sec.read(client, url)
+            try:
+                raw = await sec.read(client, url)
+            except sec.SecError:
+                if not rows:
+                    raise
+                continue
             unit = rows[-1]["currency"] if rows else None
             if unit is None:
                 dollar_facts = tree.get("facts", {}).get("us-gaap", {})

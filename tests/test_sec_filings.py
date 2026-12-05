@@ -85,3 +85,30 @@ def test_sec_read_distinguishes_failure_and_never_retries(monkeypatch, status, e
     with pytest.raises(sec.SecError) as e:
         asyncio.run(run())
     assert e.value.status == expected and seen == ["/example"]
+
+def test_missing_q4_uses_matching_annual_and_nine_month_filings_only():
+    annual, interim = "0000001234-26-000001", "0000001234-25-000009"
+    filings = [{"period": "2025-12-31", "accession": annual, "url": "https://www.sec.gov/annual"},
+               {"period": "2025-09-30", "accession": interim, "url": "https://www.sec.gov/interim"}]
+    y = dict(start="2025-01-01", end="2025-12-31", filed="2026-02-01", accn=annual, form="10-K", fp="FY", val=100)
+    n = dict(start="2025-01-01", end="2025-09-30", filed="2025-10-31", accn=interim, form="10-Q", fp="Q3", val=110)
+    def read(facts, cutoff="2026-02-02"):
+        return _records({"OperatingIncomeLoss": {"units": {"USD": facts}}}, "0000001234",
+                        "2025-12-31", cutoff, filings)
+    row, = read([y, n])
+    assert row["operating_income"] == -10 and row["evidence"]["operating_income"]["nine_month_url"] == filings[1]["url"]
+    assert not read([y,n], "2026-01-31")
+    assert not read([y, {**n, "start": "2025-01-02"}])
+    assert not read([y, {**n, "filed": "2026-02-02"}])
+    direct = {**y, "val": -9, "start": "2025-10-01"}
+    assert read([y,n,direct])[0]["operating_income"] == -9
+
+
+def test_quarter_year_columns_use_current_quarter_beside_prior_year_and_annual_totals():
+    html = """<p>Consolidated statements of income</p><p>(in millions)</p><table>
+        <tr><td></td><th colspan="2">Quarter Ended December 31,</th><th>Year Ended December 31,</th></tr>
+        <tr><td></td><th>2024</th><th>2025</th><th>2025</th></tr>
+        <tr><td>Revenues</td><td>$96,469</td><td>$113,828</td><td>$402,836</td></tr>
+        <tr><td>Income from operations</td><td>30,972</td><td>35,934</td><td>129,039</td></tr></table>"""
+    q = release_quarter(html, FILING, "https://www.sec.gov/example.htm", "USD")
+    assert (q["date"], q["revenue"], q["operating_income"]) == ("2025-12-31", 113828000000, 35934000000)

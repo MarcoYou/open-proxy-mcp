@@ -54,6 +54,11 @@ def earnings_table(name, rows):
         for key, label in TERM.items():
             ref = row["evidence"].get(key)
             if ref:
+                if ref.get("nine_month_url"):
+                    lines.append(f"| {label} | {row[key]:,} | {row['currency']} | "
+                                 f"[연간 {ref['annual_value']:,}]({ref['url']}) − "
+                                 f"[9개월 누적 {ref['nine_month_value']:,}]({ref['nine_month_url']}) |")
+                    continue
                 links.setdefault(ref["url"], ref["form"])
                 lines.append(f"| {label} | {row[key]:,} | {row['currency']} | [{ref['source']} · {ref['form']} · {ref['filed']}]({ref['url']}) |")
     lines.extend(f"\n[{form} · {end} 종료 분기 원문 표 바로 열기]({url})" for url, form in links.items())

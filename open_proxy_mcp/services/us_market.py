@@ -172,8 +172,11 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         if yahoo_failure:
             return {**base, "status": yahoo_failure, "data": data, "warnings": warnings}
     sec_only = historic
-    if sec_fallback and (not rows or any(rows[-1].get(k) is None for k in us_earnings.TERM)
-                         or (end - date.fromisoformat(rows[-1]["date"])).days > 125):
+    if sec_fallback and (not rows or any(row.get(k) is None for row in rows for k in us_earnings.TERM)
+                         or (date.fromisoformat(rows[0]["date"]) - start).days > 105
+                         or (end - date.fromisoformat(rows[-1]["date"])).days > 125
+                         or any((date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days > 115
+                                for a, b in zip(rows, rows[1:]))):
         try:
             with anyio.fail_after(18):
                 reports = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
@@ -248,6 +251,9 @@ def render_us_market(payload):
                     if row[k] is None:
                         continue
                     ref = refs.get(k)
+                    if ref and ref.get("nine_month_url"):
+                        citations.append(f"{label} [연간]({ref['url']}) − [9개월 누적]({ref['nine_month_url']})")
+                        continue
                     citations.append(f"{label} [{ref['source']} · {ref['filed']}]({ref['url']})" if ref else f"{label} Yahoo Finance")
                 cells.append(" / ".join(citations))
             lines.append("| " + " | ".join([row["date"], *cells]) + " |")

@@ -34,7 +34,8 @@ def merge_latest(rows, reports, unit):
             if row.get("evidence"):
                 row["yahoo_date"] = row["date"]
                 row["date"] = report["date"]
-        elif (date.fromisoformat(report["date"]) - date.fromisoformat(rows[-1]["date"])).days > 7:
+        elif not any(abs((date.fromisoformat(report["date"]) - date.fromisoformat(r["date"])).days) <= 7
+                     for r in joined):
             joined.append(dict(report))
     return sorted(joined, key=lambda r: (r["date"], r.get("currency") or ""))
 

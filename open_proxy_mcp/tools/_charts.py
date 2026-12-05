@@ -88,8 +88,15 @@ async def with_trend_view(text, name, payload):
         rows = payload["data"].get("series", [])
         if rows:
             latest = rows[-1]
-            urls = dict.fromkeys(ref["url"] for ref in latest.get("evidence", {}).values() if ref.get("url"))
-            marks["filingSources"] = [{"label": f"{latest['date']} 종료 분기 · 공시 원문 표", "url": url} for url in urls]
+            links = {}
+            for row in rows:
+                for ref in row.get("evidence", {}).values():
+                    if ref.get("nine_month_url"):
+                        links[ref["url"]] = f"{row['date']} · 연간 원문"
+                        links[ref["nine_month_url"]] = f"{row['date']} · 9개월 누적 원문"
+                    elif (row is latest or ref.get("source") == "회사 발표 · SEC 첨부") and ref.get("url"):
+                        links[ref["url"]] = f"{row['date']} 종료 분기 · 공시 원문 표"
+            marks["filingSources"] = [{"label": label, "url": url} for url, label in links.items()]
     return MeetingText(text, "opm/chart", {**marks, "svg": svg, "notes": payload.get("warnings", [])})
 
 
