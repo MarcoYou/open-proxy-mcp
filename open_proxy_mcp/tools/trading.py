@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+
+from pydantic import Field
 
 from open_proxy_mcp.macro_series import resolve as resolve_macro
 from open_proxy_mcp.services.macro_history import build_macro, render_macro
@@ -382,9 +384,12 @@ async def _us_market_response(company, scope, since, as_of, freq, output_format,
 
 
 async def us_market(company: str, scope: Literal["us_financials", "us_price", "us_compare"],
-                    since: str = "", as_of: str = "", freq: str = "", source: Literal["auto", "yahoo"] = "auto") -> str:
+                    since: Annotated[str, Field(description='For us_compare "최근 한 달" / past month, pass "1m". OPM resolves both trading dates. Otherwise pass the specific start date requested.')] = "",
+                    as_of: Annotated[str, Field(description="Only set a date the user explicitly specified. Leave empty for latest.")] = "",
+                    freq: str = "", source: Literal["auto", "yahoo"] = "auto") -> str:
     """미국 상장기업의 분기 실적·매출·영업이익, 주가·지수·미국 국채 금리를 조회해 첫 답변에 Yahoo 숫자와 대화형 차트·표를 표시한다.
     미국 시장·시황·매크로에서 두 지표 이상을 비교하면 us_compare를 한 번 호출한다. company에 지표를 쉼표로 함께 넣는다.
+    특히 ‘최근 한 달’ 지수 비교는 since="1m", as_of 생략. 날짜는 OPM이 정하므로 모델이 역산하지 않는다. 날짜를 명시한 질문은 그대로 조회한다.
     S&P 500과 나스닥은 "^GSPC,^IXIC", 주간 S&P 500과 국채는 "^GSPC,^TNX", 물가상승률과 실효 연방기금금리 및 금리차는 "CPI_YOY,FEDFUNDS".
     첫 응답에 날짜·단위·추정 여부가 있는 통합 비교 차트와 표가 열린다. 기업 실적의 Yahoo와 공시 금액 차이도 us_financials에서 바로 확인한다.
     auto는 요청 기간에 빠진 분기와 금액을 같은 호출에서 SEC 공시로 채운다. Yahoo 기준을 명시하면 source=yahoo. 배당·자사주·종류주 권리·공시 원문은 us_filings에서 조회한다.

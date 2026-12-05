@@ -180,6 +180,8 @@ def _us_compare(payload):
     fig.chart_marks.market = {"kind": "lines", "dates": days, "series": [],
         "asOf": data.get("as_of", days[-1]), "source": " · ".join(feeds),
         "status": "공식 추계 포함" if any("추계" in s["status"] for s in series) else "자체 추정 없음"}
+    if base:
+        fig.chart_marks.market["returnPeriod"] = [base, days[-1]]
     column = 1
     for s, color in zip(series, colors):
         ax = axes[0 if base else units.index(s["unit"])]
@@ -636,12 +638,17 @@ def _compared_returns(p):
     ax = fig.subplots()
     days = [datetime.strptime(r[0], "%Y%m%d") for r in rows]
     colors = (_PRIMARY, "#AC5429", "#685996", "#588653", "#A74364", "#756448")
-    table = [[date, *(f"{v:,.2f}%" for v in vals)] for date, *vals in rows]
+    dates_iso = [d.date().isoformat() for d in days]
+    table = [[day, *(f"{v:+,.2f}" for v in row[1:])] for day, row in zip(dates_iso, rows)]
+    fig.chart_marks.market = {"kind": "lines", "dates": dates_iso, "asOf": dates_iso[-1],
+        "returnPeriod": [dates_iso[0], dates_iso[-1]], "source": "KRX", "status": "가격 수익률", "series": []}
     groups = [fig.chart_marks.group(r[0], " · ".join([r[0], *(f"{n} {v}" for n, v in zip(names, r[1:]))]))
               for r in table]
     for i, name in enumerate(names):
         index = i == len(names) - 1
         vals = [r[i + 1] for r in rows]
+        fig.chart_marks.market["series"].append({"label": name, "unit": "수익률 (%)", "columns": [i + 1],
+            "points": list(enumerate(vals)), "benchmark": index})
         ax.plot(days, vals, label=name, color=_REFERENCE if index else colors[i],
                 linestyle="--" if index else "-", linewidth=1.8)
         for g, day, v in zip(groups, days, vals):
@@ -652,7 +659,7 @@ def _compared_returns(p):
     ax.set_ylabel("누적수익률 (%)")
     note = f"{rows[0][0]} – {rows[-1][0]} · 공통 첫 거래일 0% · 현금배당 제외"
     ax.set_xlabel(note)
-    return fig, note + "\n\n" + _figure_table(fig, ["거래일", *names], table, sample=True)
+    return fig, note + "\n\n" + _figure_table(fig, ["거래일", *(f"{name} (%)" for name in names)], table, sample=True)
 
 
 def _annual_finance(p, *, cash_flow):
@@ -895,7 +902,7 @@ def _render_single_chart(name, payload):
         canvas = FigureCanvasAgg(fig)
         canvas.draw()
         marks = fig.chart_marks.export(canvas, fig._suptitle.get_text())
-        if name in {"us_market", "us_compare"}:
+        if name in {"us_market", "us_compare", "compared_returns"}:
             marks["market"] = fig.chart_marks.market
         marks["table"] = {**fig.chart_marks.table, "caption": summary.split("\n", 1)[0].replace("**", "")}
         if name in {"quarterly_performance", "quarterly_amounts"}:

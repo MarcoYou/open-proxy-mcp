@@ -7,6 +7,7 @@ from pydantic import Field
 
 from open_proxy_mcp.services.audit_reelection_search import search_audit_reelections
 from open_proxy_mcp.services.performance_analysis import build_performance_payload
+from open_proxy_mcp.services.trading_screen import month_base_day, trailing_month
 from ._charts import render_for_chat
 from ._meeting_views import MeetingText
 from .shareholder_meeting_notice import shareholder_meeting_notice
@@ -14,7 +15,7 @@ from .trading import us_market
 from .us_filings import us_filings
 
 
-def common_returns(reports, benchmark):
+def common_returns(reports, benchmark, *, month=False):
     by_date = []
     names = []
     for report in reports:
@@ -28,6 +29,11 @@ def common_returns(reports, benchmark):
     names.append((data.get("relative") or {}).get("benchmark") or benchmark)
     by_date.append({r["dd"]: r["bench_cum_pct"] for r in data["series"] if r.get("bench_cum_pct") is not None})
     dates = sorted(set.intersection(*(set(s) for s in by_date)))
+    if month:
+        start = month_base_day(dates)
+        if not start:
+            raise ValueError("한 달 전 기준 종가를 모든 종목에서 확인하지 못했습니다.")
+        dates = [d for d in dates if d >= start]
     if len(dates) < 2 or any(series[dates[0]] <= -100 for series in by_date):
         raise ValueError("종목과 지수 모두에 수익률이 있는 공통 거래일을 두 개 이상 확인할 수 없습니다.")
     rows = [[d, *((series[d] - series[dates[0]]) / (1 + series[dates[0]] / 100) for series in by_date)] for d in dates]
@@ -37,17 +43,20 @@ def common_returns(reports, benchmark):
 async def compare_stock_returns(companies: Annotated[list[str], Field(min_length=2, max_length=6)],
                                 benchmark: str = "코스피", since: str = "", as_of: str = "") -> str:
     """두 종목 이상 주가가 얼마나 올랐는지 지수와 함께 같은 기간의 누적수익률 차트와 표로 비교한다.
-    companies에는 개별 회사명을 하나씩 넣는다. since/as_of는 YYYYMMDD, 미지정 시 최근 1년. 일별 또는 주간 공통 관측일 기준.
+    companies에는 개별 회사명을 하나씩 넣는다. 최근 한 달은 since="1m" 그대로 보낸다. 달력 날짜를 직접 계산하지 않는다.
+    날짜를 명시하면 since/as_of는 YYYYMMDD, 미지정 시 최근 1년. 일별 또는 주간 공통 관측일 기준.
     """
     reports, warnings = [], []
+    month = trailing_month(since)
     for i, company in enumerate(companies):
-        report = await build_performance_payload(company, scope="series", since=since, as_of=as_of, benchmark=benchmark if i == 0 else "")
+        report = await build_performance_payload(company, scope="series", since="2m" if month else since,
+                                                 as_of=as_of, benchmark=benchmark if i == 0 else "")
         if report.get("status") != "ok" or not report.get("data", {}).get("series"):
             return f"{company}의 주가 비교 자료를 확인할 수 없습니다. " + " ".join(report.get("warnings", []))
         reports.append(report)
         warnings.extend(report.get("warnings", []))
     try:
-        comparison = common_returns(reports, benchmark)
+        comparison = common_returns(reports, benchmark, month=month)
     except ValueError as exc:
         return str(exc)
     chart = await render_for_chat("compared_returns", comparison)

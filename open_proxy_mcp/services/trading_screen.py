@@ -63,6 +63,20 @@ def _months_back(d: date, n: int) -> date:
     return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
 
 
+def trailing_month(value: str) -> bool:
+    return "".join((value or "").lower().split()) in {"1m", "1mo", "최근한달", "최근1개월", "최근1달", "지난한달"}
+
+
+def month_base_day(common: list[str]) -> str | None:
+    """Latest common close on or before the calendar-month anniversary (ISO or KRX dates)."""
+    if not common:
+        return None
+    last = common[-1]
+    target = _months_back(_to_date(last.replace("-", "")), 1)
+    cutoff = target.isoformat() if "-" in last else _dd(target)
+    return next((day for day in reversed(common) if day <= cutoff), None)
+
+
 def _years_back(d: date, n: int) -> date:
     y = d.year - n
     return date(y, d.month, min(d.day, calendar.monthrange(y, d.month)[1]))

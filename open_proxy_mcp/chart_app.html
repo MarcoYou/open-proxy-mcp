@@ -218,6 +218,9 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 #chart-heading.market .switch {flex:none;margin:0;border:0;font-size:12px;gap:10px}
 #market-chart {--s0:#2c7588;--s1:#9b5d39;--s2:#74668d;--s3:#53765e;--s4:#738089;--grid:color-mix(in srgb,var(--ink) 10%,transparent)}
 #market-chart.bars {--s0:#9fb5be;--s1:#215c63}
+#market-chart {--s5:#8c6a53;--s6:#69696f;--benchmark:#78838b}
+#return-period {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;margin:2px 0 6px}
+@media(prefers-color-scheme:dark){#market-chart {--s5:#b9987f;--s6:#bcacbe;--benchmark:#abb4ba}}
 @media(prefers-color-scheme:dark){#market-chart {--s0:#83bacb;--s1:#d3a17e;--s2:#b5a9c8;--s3:#a4bfad;--s4:#9faeb6} #market-chart.bars {--s0:#839ca8;--s1:#83c4b9}}
 .market-legend,.market-date,.market-footline {display:flex;align-items:baseline;gap:5px 18px;flex-wrap:wrap}
 .market-legend {margin:6px 0 3px;align-items:stretch}
@@ -251,6 +254,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
 <section id="chart" hidden><div id="source-differences" hidden></div><div id="chart-heading"><h2 id="market-title" hidden></h2><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div></div>
+<p id="return-period" hidden></p>
 <label id="quarter-metric-label" hidden>비교 지표 <select id="quarter-metric"><option value="profit">영업이익 (금액)</option><option value="margin">영업이익률 (%)</option></select></label>
 <div id="drawing"><section id="market-chart" hidden></section><div id="legacy-drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
@@ -1322,7 +1326,7 @@ function drawMarket(chart) {
   dateLine.append(stamp, unlock);
   root.replaceChildren(legend, svg, dateLine);
   const enabled = new Set(series);
-  const color = i => "var(--s" + i + ")";
+  const color = i => series[i].benchmark ? "var(--benchmark)" : "var(--s" + i + ")";
   const toggles = series.map((s,i) => {
     const control = button("", () => {
       if (enabled.has(s) && enabled.size === 1) return;
@@ -1376,6 +1380,12 @@ function drawMarket(chart) {
       const display = row?.[main] ?? "—", unit = unitOf(main);
       const unavailable = display === "—" || !enabled.has(s);
       value.classList.toggle("missing", unavailable);
+      if (chart.market.returnPeriod && unitOf(extra) === "%") {
+        const pct = row?.[extra];
+        value.textContent = !enabled.has(s) ? "" : !pct || pct === "—" ? "관측값 없음" : pct+"%";
+        change.textContent = unavailable ? "" : display+" "+unit;
+        return;
+      }
       value.textContent = bars || !enabled.has(s) ? "" : unavailable ? "관측값 없음" : display + (unit==="%" ? "%" : " "+unit);
       const number = row?.[extra];
       change.textContent = !bars && enabled.has(s) && number && number !== "—"
@@ -1443,7 +1453,7 @@ function drawMarket(chart) {
             if (s.points.length===1) add(svg,"circle",{cx:x(i),cy:y(v),r:2,fill:ink});
           }
           add(svg,"path",{d:path.join(" "),fill:"none",stroke:ink,"stroke-width":2,"stroke-linejoin":"round",
-            "stroke-dasharray":secondary || s.unit==="%p" ? "5 3" : "none"});
+            "stroke-dasharray":secondary || s.benchmark || s.unit==="%p" ? "5 3" : "none"});
           markers.push({dot:add(svg,"circle",{r:3.5,fill:ink,stroke:"var(--paper)","stroke-width":1.4}),scale:y,data:points[idx]});
         }
       });
@@ -1502,6 +1512,9 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
   const title = el("market-title");
   title.hidden = !native;
   title.textContent = native ? chart.title : "";
+  const period = chart.market?.returnPeriod;
+  el("return-period").hidden = !period;
+  el("return-period").textContent = period ? period.join(" ~ ") + " · 공통 종가 기준" : "";
   const differences = el("source-differences");
   differences.classList.toggle("market",native);
   el("chart").insertBefore(differences,native ? el("market-foot") : el("chart-heading"));

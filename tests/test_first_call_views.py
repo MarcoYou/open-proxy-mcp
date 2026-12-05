@@ -12,6 +12,20 @@ def test_comparison_rebases_each_series_on_first_shared_observation():
     assert result["rows"] == [["02", 0, 0, 0], ["03", 20, -4, 10]]
 
 
+def test_korean_comparison_uses_common_month_and_native_period():
+    from open_proxy_mcp.services.chart_images import render_chart
+    days = ["20260225", "20260227", "20260302", "20260331"]
+    reports = [{"data": {"target": {"label": name, "n_members": 1}, "series": [
+        {"dd": day, "cum_pct": n, "bench_cum_pct": 2*n} for n, day in enumerate(days)
+    ]}} for name in ("가", "나")]
+    comparison = common_returns(reports, "코스피", month=True)
+    _, _, marks = render_chart("compared_returns", comparison)
+    market = marks["market"]
+    assert market["returnPeriod"] == ["2026-02-27", "2026-03-31"]
+    assert market["series"][-1]["benchmark"]
+    assert marks["table"]["rows"][-1] == ["2026-03-31", "+1.98", "+1.98", "+3.92"]
+
+
 def test_audit_search_requires_matching_identity_dates_and_resignation_reason():
     def row(fields):
         return "<TR>" + "".join(f'<TE ACODE="{k}">{v}</TE>' for k, v in fields.items()) + "</TR>"

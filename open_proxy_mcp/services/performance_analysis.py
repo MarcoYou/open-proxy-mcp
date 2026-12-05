@@ -32,6 +32,7 @@ from open_proxy_mcp.company_resolver import issuer_ticker
 from open_proxy_mcp.market_codes import KQ, KS, to_db as mkt_to_db, to_label
 from open_proxy_mcp.services import perf_data as pd
 from open_proxy_mcp.services import perf_math as pm
+from open_proxy_mcp.services.trading_screen import _months_back, trailing_month
 from open_proxy_mcp.services.universe import list_universe
 
 logger = logging.getLogger(__name__)
@@ -295,7 +296,9 @@ def plan_period(days: Sequence[str], as_of: str, since: str, freq_req: str, end_
         if p.end != req_end:
             p.notes.append(f"요청한 끝 기준일 {req_end} 은 주간 시세 구간이라 그 앞 주 마지막 거래일 {p.end} 로 풀었다.")
     sv = ""
-    if (since or "").strip():
+    if trailing_month(since) or since == "2m":
+        sv = pm.fmt_dd(_months_back(pm.parse_dd(p.end), 2 if since == "2m" else 1))
+    elif (since or "").strip():
         sv = norm_date(since) or ""
         if not sv:
             p.error = f"since 「{since}」은 날짜가 아닙니다 — YYYYMMDD 또는 YYYY-MM-DD 로 주세요."

@@ -1,9 +1,49 @@
 import asyncio
+from datetime import datetime
 
 import httpx
+import pytest
 
 from open_proxy_mcp.services import us_comparison, us_earnings
 from open_proxy_mcp.services.chart_images import render_chart
+
+
+@pytest.mark.parametrize("request_since", ["1m", "최근 한 달", ""])
+def test_trailing_month_uses_latest_common_close_and_previous_month_end(monkeypatch, request_since):
+    # Sunday March 31: Friday March 29 has no joint observation, so the end is
+    # March 28. February 28 has only one index, making February 27 the base.
+    def respond(request):
+        nasdaq = request.url.path.endswith("^IXIC")
+        prices = {"2024-02-26": 80, "2024-02-27": 100.1, "2024-02-29": 110,
+                  "2024-03-28": 105.7 if nasdaq else 107.2}
+        if not nasdaq:
+            prices.update({"2024-02-28": 113, "2024-03-29": 130})
+        days = sorted(prices)
+        stamps = [int(datetime.fromisoformat(d+"T17:00:00+00:00").timestamp()) for d in days]
+        code = "^IXIC" if nasdaq else "^GSPC"
+        return httpx.Response(200, json={"chart": {"result": [{"meta": {"symbol": code, "instrumentType": "INDEX",
+            "exchangeTimezoneName": "America/New_York"}, "timestamp": stamps,
+            "indicators": {"quote": [{"close": [prices[d] for d in days]}]}}]}})
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(respond), **kw))
+    monkeypatch.delenv("OPM_YAHOO_LINKS_ONLY", raising=False)
+    monkeypatch.delenv("OPM_YAHOO_MCP_PORT", raising=False)
+    result = asyncio.run(us_comparison.compare_us("^GSPC,^IXIC", request_since, "20240331"))
+    data = result["data"]
+    assert [data["dates"][0], data["dates"][-1]] == ["2024-02-27", "2024-03-28"]
+    assert all("2024-02-26" not in s["points"] for s in data["series"])
+    assert us_comparison.comparison_table(data)[1][0] == ["2024-03-28", "107", "+7.09", "106", "+5.59"]
+    _, _, marks = render_chart("us_compare", result)
+    assert marks["market"]["returnPeriod"] == ["2024-02-27", "2024-03-28"]
+    explicit = asyncio.run(us_comparison.compare_us("^GSPC,^IXIC", "20240229", "20240331"))
+    assert explicit["data"]["base_day"] == "2024-02-29"
+
+
+def test_month_base_uses_leap_month_end_and_crosses_year():
+    from open_proxy_mcp.services.trading_screen import month_base_day
+    assert month_base_day(["2024-02-28", "2024-02-29", "2024-03-31"]) == "2024-02-29"
+    assert month_base_day(["20251230", "20260130"]) == "20251230"
+    assert month_base_day(["2026-11-06", "2026-12-04"]) is None
 
 
 def test_official_difference_is_visible_with_sign_and_evidence():

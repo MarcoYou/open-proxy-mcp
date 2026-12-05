@@ -10,8 +10,8 @@ import httpx
 
 from . import us_yields
 from .macro_history import FRED_NAMES, build_macro
-from .trading_screen import _norm_dd, _to_date
-from .us_market import _ALIASES, build_us_market, format_observation, index_period_summary
+from .trading_screen import _months_back, _norm_dd, _rate_downsample, _to_date, month_base_day, trailing_month
+from .us_market import _ALIASES, _TREASURY, build_us_market, format_observation, index_period_summary
 
 FREQUENCIES = {"daily": "일간", "weekly": "주간", "monthly": "월간", "quarterly": "분기"}
 
@@ -88,17 +88,28 @@ async def compare_us(company, since="", as_of="", freq=""):
     errors = {"status": "invalid", "subject": "미국 지표 비교"}
     if not 2 <= len(codes) <= 4:
         return {**errors, "warnings": ["서로 다른 미국 지표를 2~4개 선택하세요."]}
-    lo, hi = _norm_dd(since), _norm_dd(as_of)
+    month = trailing_month(since)
+    lo, hi = _norm_dd("" if month else since), _norm_dd(as_of)
     if lo is None or hi is None or freq not in ("", "daily", "weekly", "monthly"):
         return {**errors, "warnings": ["시작일·종료일 또는 관측 주기를 확인하세요."]}
-    end = _to_date(hi) if hi else datetime.now(ZoneInfo("America/New_York")).date()
+    now = datetime.now(ZoneInfo("America/New_York"))
+    end = _to_date(hi) if hi else now.date()
     macro = any(s in MONTHLY or s in FRED_NAMES for s in codes)
+    price_window = (month or not lo) and not macro and not any(s in _TREASURY for s in codes)
+    if price_window:
+        end = min(end, now.date() - timedelta(days=int(now.hour < 16)))
     if end.year < 3:
         return {**errors, "warnings": ["조회할 수 있는 기간을 벗어났습니다."]}
-    start = _to_date(lo) if lo else end - timedelta(days=365 if macro else 30)
+    if price_window:
+        # Fetch a preceding month as well to find a real shared close across holidays and gaps.
+        start = _months_back(end, 2)
+    elif month:
+        start = _months_back(end, 1)
+    else:
+        start = _to_date(lo) if lo else end - timedelta(days=365 if macro else 30)
     if start > end or start.year < 2:
         return {**errors, "warnings": ["시작일과 종료일을 확인하세요."]}
-    fetched = await asyncio.gather(*(_load(s, start, end, freq) for s in codes), return_exceptions=True)
+    fetched = await asyncio.gather(*(_load(s, start, end, "daily" if price_window else freq) for s in codes), return_exceptions=True)
     series, warnings = [], []
     for code, item in zip(codes, fetched):
         if isinstance(item, Exception) or not any(v is not None for v in item["points"].values()):
@@ -117,10 +128,17 @@ async def compare_us(company, since="", as_of="", freq=""):
     base_day = None
     if all(s["price"] for s in series):
         common = [d for d in dates if all(s["points"].get(d) is not None for s in series)]
-        if len(common) < 2 or any(s["points"][common[0]] == 0 for s in series):
+        base_day = month_base_day(common) if price_window else next(iter(common), None)
+        if len(common) < 2 or not base_day or any(s["points"][base_day] == 0 for s in series):
             return {**errors, "warnings": ["수익률을 비교할 공통 시작·종료 거래일을 확인하지 못했습니다."]}
-        base_day = common[0]
         dates = [d for d in dates if base_day <= d <= common[-1]]
+        if price_window:
+            if freq in {"weekly", "monthly"}:
+                sampled = _rate_downsample([{"asof": d.replace("-", ""), "date": d} for d in dates], freq)
+                dates = sorted({base_day, *(row["date"] for row in sampled)})
+            for s in series:
+                s["points"] = {d: s["points"][d] for d in dates if d in s["points"]}
+                s["frequency"] = FREQUENCIES[freq or "daily"]
     notes = [f"조회 기준일 {end.isoformat()} · 자체 추정 없음 · 빈칸은 관측값 없음"]
     for s in series:
         observed = max((d for d in dates if s["points"].get(d) is not None), default=None)
@@ -133,7 +151,8 @@ async def compare_us(company, since="", as_of="", freq=""):
             if change:
                 notes.append(f"{s['label']} · {change}")
     if base_day:
-        notes.append(f"차트는 공통 거래일 {base_day} 종가 대비 가격 수익률입니다. 수익률은 반올림 전 종가로 계산합니다.")
+        notes.insert(0, f"{'최근 한 달 · ' if price_window else ''}{base_day} ~ {dates[-1]} · 공통 거래일 종가 기준 가격 수익률")
+        notes.append("수익률은 반올림 전 종가로 계산합니다.")
     return {"status": "ok", "subject": "미국 지표 비교", "data": {"scope": "us_compare",
             "series": series, "dates": dates, "as_of": end.isoformat(), "base_day": base_day}, "warnings": notes + warnings}
 
