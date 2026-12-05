@@ -15,7 +15,7 @@ class ContractEdge(BaseModel):
     payer: Party = Field(description="돈·주식·보증을 제공하는 당사자. 서비스 구매자 → 공급자.")
     recipient: Party
     status: Status = Field(description="cash는 송금·납입 근거가 있는 경우만. 주식 교부는 noncash.")
-    amount: str | None = Field(default=None, max_length=110, description="원문 통화와 상한·합계 범위를 포함. 개별 금액 미공개는 null.")
+    amount: str | None = Field(default=None, max_length=110, description="원문 통화와 상한·합계 범위를 포함. 개별 금액이 공개되지 않았으면 생략.")
     terms: str = Field(min_length=1, max_length=700, description="계약 기간·조건과 실제 지급 확인 범위.")
     source_date: date = Field(description="근거 원문 공개일")
     source_url: HttpUrl = Field(description="이번 분석에서 확인한 SEC 원문 또는 발행사 공식 발표의 HTTPS 링크")
