@@ -354,24 +354,29 @@ def _render_quote_rank(p: dict[str, Any]) -> str:
     return "\n".join(L)
 
 
-async def _us_market_response(company, scope, since, as_of, freq, output_format, source="auto"):
+async def _us_market_response(company, scope, since, as_of, freq, output_format, source="auto", *, inline=False):
     from ._charts import with_trend_view
+    from ._meeting_views import MeetingText
 
     payload = await build_us_market(company, scope, since, as_of, freq, source=source)
     text = as_pretty_json(payload) if output_format == "json" else render_us_market(payload)
     if payload["status"] != "ok":
-        return text
-    return await with_trend_view(text, "us_market", payload)
+        reason = " ".join(payload["warnings"])
+        return MeetingText(text, "opm/chartStatus", reason) if inline else text
+    result = await with_trend_view(text, "us_market", payload)
+    if inline and not isinstance(result, MeetingText):
+        return MeetingText(text, "opm/chartStatus", "차트를 그리지 못했습니다. 조회된 값은 응답의 표에서 확인할 수 있습니다.")
+    return result
 
 
 async def us_market(company: str, scope: Literal["us_financials", "us_price"],
                     since: str = "", as_of: str = "", freq: str = "", source: Literal["auto", "yahoo"] = "auto") -> str:
     """미국 상장기업의 분기 실적·매출·영업이익, 주가·지수·미국 국채 금리를 조회해 첫 답변에 Yahoo 숫자와 대화형 차트·표를 표시한다.
-    auto는 누락된 최근 분기 금액에 SEC 근거를 확인한다. Yahoo 기준을 명시하면 source=yahoo. 공시 지연 이유·원문 근거는 us_filings.
+    auto는 Yahoo가 응답하지 않거나 최근 실적이 비면 SEC 공시를 확인한다. Yahoo 기준을 명시하면 source=yahoo. 배당·자사주·종류주 권리·공시 원문은 us_filings에서 조회한다.
     엔비디아 실적은 company=NVDA, scope=us_financials. 미국 10년물 금리는 company=^TNX, scope=us_price.
     기간은 선택 사항(YYYYMMDD), 주기는 재무 quarterly, 시세 daily/weekly/monthly. 매번 요청 시 조회한다.
     """
-    return await _us_market_response(company, scope, since, as_of, freq, "md", source)
+    return await _us_market_response(company, scope, since, as_of, freq, "md", source, inline=True)
 
 
 def register_tools(mcp):

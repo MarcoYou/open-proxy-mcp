@@ -1182,6 +1182,12 @@ function renderAgenda(view) {
   for (const note of view.notes || []) if (typeof note === "string") root.append(textNode("p", note, "muted"));
 }
 
+// Older saved US Market calls contain the upstream error only in Markdown.
+function savedMarketError(text) {
+  if (typeof text !== "string" || !text.includes("[Yahoo Finance 원문 열기](https://finance.yahoo.com/quote/")) return "";
+  return text.split("\n").find(line => /^(Yahoo Finance 연결에서 응답을 확인하지 못했습니다|Yahoo Finance가 요청량을 제한했습니다|해당 기간의 관측값이 없습니다)/.test(line)) || "";
+}
+
 function render(result) {
   const main = document.querySelector("main");
   const agenda = result?._meta?.["opm/agenda"];
@@ -1214,9 +1220,10 @@ function render(result) {
       el("status").hidden = false;
       // The host already has the full text for its conversational answer.
       const firstLine = text.split("\n", 1)[0];
-      const showReason = reason || /^(차트를 표시할 수 없어|계약 공시가 여러 건|조회 범위에서|전후 지분율을)/.test(firstLine);
-      el("status").textContent = showReason ? firstLine : "";
-      main.hidden = !showReason;
+      const message = reason || savedMarketError(text)
+        || (/^(차트를 표시할 수 없어|계약 공시가 여러 건|조회 범위에서|전후 지분율을)/.test(firstLine) ? firstLine : "");
+      el("status").textContent = message;
+      main.hidden = !message;
     }
     return;
   }
@@ -1313,6 +1320,9 @@ function renderChatGPT(globals) {
       }
     }
   }
+  const output = globals?.toolOutput;
+  const reason = savedMarketError(typeof output === "string" ? output : output?.result);
+  if (reason) render({_meta:{"opm/chartStatus":reason}});
 }
 window.addEventListener("openai:set_globals", event => renderChatGPT(event.detail?.globals));
 renderChatGPT(window.openai);

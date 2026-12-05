@@ -768,3 +768,10 @@ def test_only_keyed_initialization_provides_request_arrival(client, monkeypatch)
     assert len(starts) == 1
     tool, started = starts[0]
     assert tool == "initialize" and before <= started <= after
+
+
+def test_us_market_invalid_selection_returns_visible_widget_reason(client):
+    result = _post(client, {"jsonrpc": "2.0", "id": 31, "method": "tools/call", "params": {
+        "name": "us_market", "arguments": {"company": "^TNX", "scope": "us_financials"}}}).json()["result"]
+    assert "분기 손익은 기업 종목" in result["_meta"]["opm/chartStatus"]
+    assert result["_meta"]["opm/chartStatus"] in result["content"][0]["text"]

@@ -151,3 +151,32 @@ def test_currency_chart_keeps_missing_operating_income_and_full_precision_table(
     svg, _, view = render_chart("us_market", payload)
     assert svg and len(view["shapes"]) == 3
     assert view["table"]["rows"] == [["2026-09-30", "5,432", "—"], ["2026-06-30", "4,000", "-125"]]
+
+
+def test_quarterly_fallback_uses_sec_evidence_only_when_source_allows_it(monkeypatch):
+    async def limited(*args, **kwargs):
+        raise us_market.yahoo_api.YahooRateLimit
+
+    fetched = []
+
+    async def sec_quarters(symbol, start, end):
+        fetched.append(symbol)
+        ref = {"source": "SEC 정기보고서", "filed": "2026-10-29", "url": "https://www.sec.gov/Archives/example.htm"}
+        return [{"date": "2026-09-30", "currency": "USD", "revenue": 1100,
+                 "operating_income": 0, "evidence": {"revenue": ref, "operating_income": ref}}]
+
+    monkeypatch.delenv("OPM_YAHOO_LINKS_ONLY", raising=False)
+    monkeypatch.delenv("OPM_YAHOO_MCP_PORT", raising=False)
+    monkeypatch.setattr(us_market.yahoo_api, "observations", limited)
+    monkeypatch.setattr(us_market.us_earnings, "published_quarters", sec_quarters)
+    from open_proxy_mcp.tools.trading import us_market as tool
+
+    recovered = asyncio.run(tool("알파벳", "us_financials"))
+    chart = recovered.widget_meta["opm/chart"]
+    assert "SEC EDGAR · USD" in recovered and chart["svg"]
+    assert chart["table"]["rows"][0] == ["2026-09-30", "1,100", "0", "매출 · SEC 정기보고서 / 영업이익 · SEC 정기보고서"]
+    assert chart["filingSources"][0]["url"].endswith("example.htm")
+    for scope in ("us_financials", "us_price"):
+        result = asyncio.run(tool("GOOGL", scope, source="yahoo"))
+        assert "요청량을 제한" in result.widget_meta["opm/chartStatus"]
+    assert fetched == ["GOOGL"]

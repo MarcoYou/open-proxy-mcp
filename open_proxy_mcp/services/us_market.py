@@ -17,7 +17,7 @@ from open_proxy_mcp.services.trading_screen import _norm_dd, _to_date
 
 
 _ALIASES = {
-    "애플": "AAPL", "엔비디아": "NVDA", "마이크로소프트": "MSFT", "버크셔해서웨이B": "BRK-B",
+    **sec_edgar.ALIASES, "버크셔해서웨이B": "BRK-B",
     "S&P500": "^GSPC", "나스닥종합": "^IXIC", "나스닥100": "^NDX", "다우존스": "^DJI",
     "미국국채5년": "^FVX", "미국국채10년": "^TNX", "미국국채30년": "^TYX",
 }
@@ -116,8 +116,10 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         return {**base, "status": "unavailable_as_of", "data": data, "warnings": [
             "Yahoo의 현재 응답으로는 과거 기준일 당시 공개된 손익 수치를 검증할 수 없습니다."]}
     warnings = []
+    sec_fallback = financials and not historic and source == "auto"
+    yahoo_failure = None
     try:
-        with anyio.fail_after(30):
+        with anyio.fail_after(12 if sec_fallback else 30):
             if historic:
                 rows = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
                 unit = None
@@ -128,42 +130,51 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
                                                           yield_index=symbol in _TREASURY)
     except sec_edgar.SecError as exc:
         return {**base, "status": exc.status, "data": data, "warnings": [str(exc)]}
-    except yahoo_api.YahooRateLimit:
-        return {**base, "status": "rate_limited", "data": data,
-                "warnings": ["Yahoo Finance가 요청량을 제한했습니다. 잠시 후 다시 조회하세요."]}
-    except Exception:
-        return {**base, "status": "upstream_error", "data": data,
-                "warnings": ["SEC 연결에서 응답을 확인하지 못했습니다." if historic else "Yahoo Finance 연결에서 응답을 확인하지 못했습니다."]}
-    if (financials and not historic and source == "auto" and
-            (not rows or any(rows[-1].get(k) is None for k in us_earnings.TERM)
-             or (end - date.fromisoformat(rows[-1]["date"])).days > 125)):
+    except Exception as exc:
+        if historic:
+            return {**base, "status": "upstream_error", "data": data, "warnings": ["SEC 연결에서 응답을 확인하지 못했습니다."]}
+        if isinstance(exc, yahoo_api.YahooRateLimit):
+            yahoo_failure = "rate_limited"
+            warnings.append("Yahoo Finance가 요청량을 제한했습니다. 잠시 후 다시 조회하세요.")
+        else:
+            yahoo_failure = "upstream_error"
+            warnings.append("Yahoo Finance 연결에서 응답을 확인하지 못했습니다.")
+        if not sec_fallback:
+            return {**base, "status": yahoo_failure, "data": data, "warnings": warnings}
+        unit, rows = None, []
+    sec_only = historic
+    if sec_fallback and (not rows or any(rows[-1].get(k) is None for k in us_earnings.TERM)
+                         or (end - date.fromisoformat(rows[-1]["date"])).days > 125):
         try:
             with anyio.fail_after(18):
                 reports = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
+                sec_only = bool(reports) and not rows
                 rows = us_earnings.merge_latest(rows, reports, unit)
         except (sec_edgar.SecError, TimeoutError) as exc:
-            warnings.append(f"SEC 보완 조회를 마치지 못했습니다. {exc}")
+            warnings.append(str(exc) if isinstance(exc, sec_edgar.SecError) else "SEC 공시 조회 시간이 초과됐습니다.")
             if not rows:
                 return {**base, "status": getattr(exc, "status", "upstream_error"), "data": data, "warnings": warnings}
     if not rows:
-        return {**base, "status": "no_data", "data": data, "warnings": ["해당 기간의 관측값이 없습니다."]}
+        warnings.append("해당 기간의 SEC 공시에서 분기 손익을 확인하지 못했습니다." if sec_fallback or historic
+                        else "해당 기간의 관측값이 없습니다.")
+        return {**base, "status": yahoo_failure or "no_data", "data": data, "warnings": warnings}
     has_row_units = all(row.get("currency") for row in rows)
     if financials and has_row_units:
         units = {row["currency"] for row in rows}
         unit = next(iter(units)) if len(units) == 1 else None
     if not unit and not has_row_units:
         warnings.append("일부 값의 단위를 확인하지 못했습니다.")
-    if historic and any((date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days > 115
+    if sec_only and any((date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days > 115
                         for a,b in zip(rows,rows[1:])):
         warnings.append("일부 분기의 단독 금액을 확인하지 못해 해당 분기를 건너뛰었습니다.")
     for row in rows:
         if row.get("yahoo_date") and row["yahoo_date"] != row["date"]:
             warnings.append(f"회사 결산일 {row['date']} · Yahoo 표기 {row['yahoo_date']}.")
     has_sec = any(row.get("evidence") for row in rows)
-    display_source = "SEC EDGAR" if historic else ("Yahoo Finance · SEC EDGAR" if has_sec else "Yahoo Finance")
+    display_source = "SEC EDGAR" if sec_only else ("Yahoo Finance · SEC EDGAR" if has_sec else "Yahoo Finance")
     if financials and rows[-1].get("operating_income") is None:
         warnings.append(f'{rows[-1]["date"][:7]} 영업이익은 조회한 자료에서 확인되지 않았습니다.')
-    return {**base, "status": "ok", "data": {**data, "source": display_source, "url": ("https://www.sec.gov/edgar/search/" if historic else url), "unit": unit, "series": rows},
+    return {**base, "status": "ok", "data": {**data, "source": display_source, "url": ("https://www.sec.gov/edgar/search/" if sec_only else url), "unit": unit, "series": rows},
             "warnings": warnings}
 
 
