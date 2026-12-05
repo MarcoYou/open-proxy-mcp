@@ -8,7 +8,7 @@ related_disclosures: []
 related_concepts: []
 related_decisions: []
 created: 2026-11-30
-updated: 2026-12-03
+updated: 2026-12-06
 ---
 
 # display_chart
@@ -20,3 +20,9 @@ updated: 2026-12-03
 “삼성전자 주당배당금 추이를 그려줘”라고 물으면 배당 도구가 차트를 준비한다. 반환된 `display.view_id`로 이 도구를 호출하면 채팅에 차트와 근거 표가 열린다. 주총 안건표·정관 신구대조·의결권 보고서도 같은 방식으로 열린다.
 
 일반 조회, 누락 안내, 입력 오류에 대한 답변은 채팅 본문으로 전달한다. 화면 번호는 같은 연결에서 잠시 유효하다.
+
+## 기업 간 투자·구매 관계도
+
+`query.kind=contract_flow`는 이번 질문에서 확인한 공시와 회사 발표를 그림으로 표시한다. 회사나 거래 내역을 미리 채우지 않는다. 조회 기준일 `as_of`와 거래별 `edges`를 입력한다. 각 선은 지급자(`payer`)에서 수취인(`recipient`)을 향하며, 선택하면 조건(`terms`), 원문 공개일(`source_date`), 근거 링크(`source_url`)가 열린다. 서비스 대금은 구매자에서 공급자로 향한다.
+
+집행한 현금은 `cash`, 주식 등 비현금 교부는 `noncash`, 투자 약정은 `investment_commitment`, 구매 한도·주문은 `purchase_commitment`, 의향서는 `intent`, 조건부 보증은 `guarantee`다. `amount`에는 원문 통화와 상한 여부를 적는다. 공개되지 않은 개별 금액은 비워 두고 공동투자 총액은 조건에만 적는다. 계약액과 그 계약의 지급액은 합산하지 않는다.

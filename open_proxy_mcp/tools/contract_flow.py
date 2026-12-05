@@ -1,0 +1,53 @@
+"""Present dated, source-backed relationships supplied by a fresh filing analysis."""
+from datetime import date
+from typing import Annotated, Literal
+
+from mcp.types import CallToolResult, TextContent
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
+
+
+Party = Annotated[str, Field(min_length=1, max_length=80)]
+Status = Literal["cash", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee"]
+
+
+class ContractEdge(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    payer: Party = Field(description="돈·주식·보증을 제공하는 당사자. 서비스 구매자 → 공급자.")
+    recipient: Party
+    status: Status = Field(description="cash는 송금·납입 근거가 있는 경우만. 주식 교부는 noncash.")
+    amount: str | None = Field(default=None, max_length=110, description="원문 통화와 상한·합계 범위를 포함. 개별 금액 미공개는 null.")
+    terms: str = Field(min_length=1, max_length=700, description="계약 기간·조건과 실제 지급 확인 범위.")
+    source_date: date = Field(description="근거 원문 공개일")
+    source_url: HttpUrl = Field(description="이번 분석에서 확인한 SEC 원문 또는 발행사 공식 발표의 HTTPS 링크")
+
+    @field_validator("source_url")
+    @classmethod
+    def public_link(cls, value):
+        if value.scheme != "https" or value.username or value.password:
+            raise ValueError("근거 원문은 인증 정보 없는 HTTPS 주소여야 합니다.")
+        return value
+
+    @model_validator(mode="after")
+    def check_parties(self):
+        if self.payer.casefold() == self.recipient.casefold():
+            raise ValueError("지급자와 수취인을 구분하세요.")
+        return self
+
+
+class ContractFlowQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["contract_flow"]
+    as_of: date = Field(description="이번 분석의 공개 자료 기준일")
+    edges: list[ContractEdge] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def check_sources(self):
+        if any(edge.source_date > self.as_of for edge in self.edges):
+            raise ValueError("조회 기준일 이후에 공개된 근거가 있습니다.")
+        return self
+
+    def result(self):
+        view = self.model_dump(mode="json")
+        return CallToolResult(content=[TextContent(type="text", text=(
+            f"{self.as_of} 기준, 근거 원문이 있는 자금·계약 관계 {len(self.edges)}건. 선을 선택하면 조건과 출처가 열립니다."
+        ))], structured_content={"contract_flow": view}, meta={"opm/contract-flow": view})

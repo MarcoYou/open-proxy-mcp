@@ -775,3 +775,26 @@ def test_us_market_invalid_selection_returns_visible_widget_reason(client):
         "name": "us_market", "arguments": {"company": "^TNX", "scope": "us_financials"}}}).json()["result"]
     assert "분기 손익은 기업 종목" in result["_meta"]["opm/chartStatus"]
     assert result["_meta"]["opm/chartStatus"] in result["content"][0]["text"]
+
+
+def test_contract_flow_keeps_separate_cash_and_commitment_on_the_wire(client):
+    edge = dict(payer="Buyer", recipient="Supplier", terms="Annual capacity order",
+                source_url="https://www.sec.gov/Archives/edgar/example.htm", source_date="2025-01-03")
+    query = dict(kind="contract_flow", as_of="2025-01-04", edges=[
+        dict(edge, status="purchase_commitment"), dict(edge, status="cash", amount="USD 10")])
+
+    def call():
+        return _post(client, {"jsonrpc":"2.0", "id":1, "method":"tools/call",
+                              "params":{"name":"display_chart", "arguments":{"query":query}}}).json()["result"]
+
+    result = call()
+    assert not result.get("isError")
+    view = result["_meta"]["opm/contract-flow"]
+    assert view == result["structuredContent"]["contract_flow"]
+    assert [(r["status"], r["amount"]) for r in view["edges"]] == [
+        ("purchase_commitment", None), ("cash", "USD 10")]
+    query["as_of"] = "2024-12-31"
+    assert call()["isError"]
+    query["as_of"] = "2025-01-04"
+    query["edges"][0]["source_url"] = "javascript:alert(1)"
+    assert call()["isError"]

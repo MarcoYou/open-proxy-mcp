@@ -250,6 +250,24 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .market-diff-values {display:flex;gap:6px 20px;flex-wrap:wrap;padding:3px 0}
 .market-diff-values span {display:grid;gap:0;font-size:12px}
 .market-diff-values small {color:var(--muted);font-size:11px}
+
+.flow-list { margin-top: 8px; }
+.flow-item { border-bottom: 1px solid var(--rule); }
+.flow-edge { width:100%; padding:8px 3px; border:0; border-radius:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(90px,1.45fr) minmax(0,1fr); gap:7px; align-items:center; text-align:center; }
+.flow-edge strong { font-size:13px; overflow-wrap:anywhere; }
+.flow-edge strong:first-child { text-align:end; }
+.flow-edge strong:last-child { text-align:start; }
+.flow-edge[aria-expanded=true] { background:var(--soft); }
+.flow-track { color:var(--accent); min-width:0; font-size:12px; line-height:1.35; }
+.flow-track small { display:block; color:var(--muted); font-size:11px; }
+.flow-track i { display:block; position:relative; margin:5px 6px 3px 0; border-top:2px dashed currentColor; }
+.flow-track i::after { content:""; position:absolute; right:-2px; top:-5px; width:6px; height:6px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg); }
+.flow-track.cash { color:var(--gain); }
+.flow-track.cash i { border-top-style:solid; }
+.flow-track.noncash i { border-top:3px double; }
+.flow-track.intent i,.flow-track.guarantee i { border-top-style:dotted; }
+.flow-detail { margin:0 0 7px; padding:8px 12px; background:var(--soft); }
+.flow-detail a { display:inline-block; margin-top:3px; }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
@@ -1249,8 +1267,77 @@ async function recoverSavedMarket() {
   if (!renderedChart) el("status").textContent = savedMarketFailure;
 }
 
+function contractSource(url) {
+  const source = new URL(url);
+  const sec = source.hostname === "www.sec.gov" && source.pathname.startsWith("/Archives/edgar/");
+  const link = textNode("a", sec ? "SEC 공시 원문 ↗" : source.hostname + " · 발표 원문 ↗");
+  link.href = source.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  useHostForLink(link);
+  return link;
+}
+function useHostForLink(link) {
+  link.addEventListener("click", event => {
+    if (typeof window.openai?.openExternal === "function") {
+      event.preventDefault();
+      window.openai.openExternal({href:link.href});
+    } else if (bridgeLinks) {
+      event.preventDefault();
+      post({id:"source-" + (++sourceLinkId), method:"ui/open-link", params:{url:link.href}});
+    }
+  });
+}
+function renderContractFlow(view) {
+  const root = el("agenda");
+  const labels = {cash:"현금 집행", noncash:"비현금 교부", investment_commitment:"투자 약정",
+    purchase_commitment:"구매 계약", intent:"투자·구매 의향", guarantee:"조건부 보증"};
+  const list = textNode("div", "", "flow-list");
+  root.replaceChildren(textNode("h2","기업 간 투자와 서버 대금"),
+    textNode("p", view.as_of + " 기준 · 선을 선택하면 계약 조건과 원문이 열립니다.", "muted"), list);
+  const controls = [];
+  for (const [i, edge] of view.edges.entries()) {
+    const item = textNode("div", "", "flow-item");
+    const detail = textNode("div", "", "flow-detail");
+    detail.id = "contract-detail-" + i;
+    detail.hidden = true;
+    detail.append(textNode("p", edge.terms), textNode("small", edge.source_date + " · "));
+    try {
+      if (new URL(edge.source_url).protocol === "https:") detail.append(contractSource(edge.source_url));
+    } catch { /* A saved response can lack its original source link. */ }
+    const track = textNode("span", "", "flow-track " + edge.status);
+    track.append(textNode("span", edge.amount || "금액 미공개"), textNode("i", ""), textNode("small", labels[edge.status]));
+    const trigger = button("", () => {
+      const open = detail.hidden;
+      for (const [control,panel] of controls) {
+        panel.hidden = true;
+        control.setAttribute("aria-expanded","false");
+      }
+      detail.hidden = !open;
+      trigger.setAttribute("aria-expanded",String(open));
+      resize();
+    });
+    trigger.className = "flow-edge";
+    trigger.setAttribute("aria-label", edge.payer + " → " + edge.recipient + " · " + labels[edge.status] + " · " + (edge.amount || "금액 미공개"));
+    trigger.setAttribute("aria-expanded","false");
+    trigger.setAttribute("aria-controls",detail.id);
+    trigger.append(textNode("strong",edge.payer), track, textNode("strong",edge.recipient));
+    controls.push([trigger,detail]);
+    item.append(trigger,detail);
+    list.append(item);
+  }
+}
+
 function render(result) {
   const main = document.querySelector("main");
+  const flow = result?._meta?.["opm/contract-flow"] || result?.structuredContent?.contract_flow;
+  if (flow?.kind === "contract_flow" && flow.edges?.length) {
+    main.hidden = el("agenda").hidden = false;
+    el("status").hidden = el("chart").hidden = el("charter").hidden = true;
+    if (renderedChart !== flow) renderContractFlow(flow);
+    renderedChart = flow;
+    return;
+  }
   const agenda = result?._meta?.["opm/agenda"];
   if (agenda?.kind === "portfolio_unchanged") return;
   if (agenda) {
@@ -1564,15 +1651,7 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
     link.href = url.href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.addEventListener("click", event => {
-      if (typeof window.openai?.openExternal === "function") {
-        event.preventDefault();
-        window.openai.openExternal({href: link.href});
-      } else if (bridgeLinks) {
-        event.preventDefault();
-        post({id: "sec-source-" + (++sourceLinkId), method: "ui/open-link", params: {url: link.href}});
-      }
-    });
+    useHostForLink(link);
     sources.append(link);
   }
   const notes = chart.notes || [];
@@ -1625,13 +1704,14 @@ function renderChatGPT(globals) {
   for (const envelope of [globals?.toolResponseMetadata, globals?.toolOutput]) {
     if (!envelope) continue;
     for (const meta of [envelope, envelope._meta, envelope.mcp_tool_result?._meta, envelope.call_tool_result?._meta]) {
-      if (meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
+      if (meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
         render({_meta:meta});
         return;
       }
     }
   }
   const output = globals?.toolOutput;
+  if (output?.contract_flow) { render({structuredContent:output}); return; }
   const reason = savedMarketError(typeof output === "string" ? output : output?.result);
   if (reason) render({content:[{type:"text", text:typeof output === "string" ? output : output.result}]});
   else recoverSavedMarket();
