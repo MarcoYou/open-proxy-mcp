@@ -26,8 +26,8 @@ _FINANCIAL_SCOPES = {
     "quarterly_amounts": "quarterly", "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly", "annual_roe": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v33.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v32.html", "ui://openproxy/charts-v31.html", "ui://openproxy/charts-v30.html", "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v34.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v33.html", "ui://openproxy/charts-v32.html", "ui://openproxy/charts-v31.html", "ui://openproxy/charts-v30.html", "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 VALUE_UP_URI = "ui://openproxy/value-up-v5.html"
@@ -89,7 +89,14 @@ async def with_trend_view(text, name, payload):
         if rows:
             latest = rows[-1]
             links = {}
+            from open_proxy_mcp.services.us_earnings import difference_labels
+            marks["differences"] = [label for row in reversed(rows) for label in difference_labels(row)]
             for row in rows:
+                for diff in row.get("differences", {}).values():
+                    ref = diff["reference"]
+                    links[ref["url"]] = f"{row['date']} · 차이가 있는 공시 원문"
+                    if ref.get("nine_month_url"):
+                        links[ref["nine_month_url"]] = f"{row['date']} · 9개월 누적 원문"
                 for ref in row.get("evidence", {}).values():
                     if ref.get("nine_month_url"):
                         links[ref["url"]] = f"{row['date']} · 연간 원문"

@@ -172,14 +172,10 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         if yahoo_failure:
             return {**base, "status": yahoo_failure, "data": data, "warnings": warnings}
     sec_only = historic
-    if sec_fallback and (not rows or any(row.get(k) is None for row in rows for k in us_earnings.TERM)
-                         or (date.fromisoformat(rows[0]["date"]) - start).days > 105
-                         or (end - date.fromisoformat(rows[-1]["date"])).days > 125
-                         or any((date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days > 115
-                                for a, b in zip(rows, rows[1:]))):
+    if sec_fallback:
         try:
             with anyio.fail_after(18):
-                reports = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat(), rows, unit)
+                reports = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
                 sec_only = bool(reports) and not rows
                 rows = us_earnings.merge_latest(rows, reports, unit)
         except (sec_edgar.SecError, TimeoutError) as exc:
@@ -201,7 +197,7 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
         warnings.append("일부 분기의 단독 금액을 확인하지 못해 해당 분기를 건너뛰었습니다.")
     if any(row.get("yahoo_date") for row in rows):
         warnings.append("Yahoo의 월말 표기와 회사 결산일이 다른 분기는 공시로 대조한 결산일을 표시했습니다.")
-    has_sec = any(row.get("evidence") for row in rows)
+    has_sec = any(row.get("evidence") or row.get("differences") for row in rows)
     display_source = "SEC EDGAR" if sec_only else ("Yahoo Finance · SEC EDGAR" if has_sec else "Yahoo Finance")
     if financials and rows[-1].get("operating_income") is None:
         warnings.append(f'{rows[-1]["date"][:7]} 영업이익은 조회한 자료에서 확인되지 않았습니다.')
@@ -256,6 +252,9 @@ def render_us_market(payload):
                     citations.append(f"{label} [{ref['source']} · {ref['filed']}]({ref['url']})" if ref else f"{label} Yahoo Finance")
                 cells.append(" / ".join(citations))
             lines.append("| " + " | ".join([row["date"], *cells]) + " |")
+        for row in data["series"]:
+            for difference in us_earnings.difference_labels(row):
+                lines.append(difference)
         if len(data["series"]) > 36:
             lines.append("최근 36개 관측을 표시했습니다. 전체 기간은 JSON 응답에서 확인할 수 있습니다.")
     if data.get("url"):

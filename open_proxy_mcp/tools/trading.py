@@ -358,6 +358,18 @@ async def _us_market_response(company, scope, since, as_of, freq, output_format,
     from ._charts import with_trend_view
     from ._meeting_views import MeetingText
 
+    if scope == "us_compare" or (scope in {"us_price", "macro"} and "," in company):
+        from open_proxy_mcp.services.us_comparison import compare_us, comparison_table
+        payload = await compare_us(company, since, as_of, freq)
+        if payload["status"] != "ok":
+            reason = " ".join(payload["warnings"])
+            return MeetingText(reason, "opm/chartStatus", reason) if inline else reason
+        columns, rows = comparison_table(payload["data"])
+        md = ["# 미국 지표 비교", *payload["warnings"], "| " + " | ".join(columns) + " |",
+              "|" + "---|" * len(columns)]
+        md.extend("| " + " | ".join(row) + " |" for row in (rows if len(rows) <= 36 else [*rows[:35], rows[-1]]))
+        text = as_pretty_json(payload) if output_format == "json" else "\n".join(md)
+        return await with_trend_view(text, "us_compare", payload)
     payload = await build_us_market(company, scope, since, as_of, freq, source=source)
     text = as_pretty_json(payload) if output_format == "json" else render_us_market(payload)
     if payload["status"] != "ok":
@@ -369,9 +381,12 @@ async def _us_market_response(company, scope, since, as_of, freq, output_format,
     return result
 
 
-async def us_market(company: str, scope: Literal["us_financials", "us_price"],
+async def us_market(company: str, scope: Literal["us_financials", "us_price", "us_compare"],
                     since: str = "", as_of: str = "", freq: str = "", source: Literal["auto", "yahoo"] = "auto") -> str:
     """미국 상장기업의 분기 실적·매출·영업이익, 주가·지수·미국 국채 금리를 조회해 첫 답변에 Yahoo 숫자와 대화형 차트·표를 표시한다.
+    미국 시장·시황·매크로에서 두 지표 이상을 비교하면 us_compare를 한 번 호출한다. company에 지표를 쉼표로 함께 넣는다.
+    S&P 500과 나스닥은 "^GSPC,^IXIC", 주간 S&P 500과 국채는 "^GSPC,^TNX", 물가상승률과 실효 연방기금금리 및 금리차는 "CPI_YOY,FEDFUNDS".
+    첫 응답에 날짜·단위·추정 여부가 있는 통합 비교 차트와 표가 열린다. 기업 실적의 Yahoo와 공시 금액 차이도 us_financials에서 바로 확인한다.
     auto는 요청 기간에 빠진 분기와 금액을 같은 호출에서 SEC 공시로 채운다. Yahoo 기준을 명시하면 source=yahoo. 배당·자사주·종류주 권리·공시 원문은 us_filings에서 조회한다.
     엔비디아 실적은 company=NVDA, scope=us_financials. 미국 10년물 금리는 company=^TNX, scope=us_price.
     기간은 선택 사항(YYYYMMDD), 주기는 재무 quarterly, 시세 daily/weekly/monthly. 매번 요청 시 조회한다.
@@ -386,6 +401,7 @@ def register_tools(mcp):
                            as_of: str = "", since: str = "", scheme: str = "중분류",
                            bucket: str = "", freq: str = "", universe: str = "", sort: str = "") -> str:
         """desc: 거시지표(scope=macro): 서울·전국 아파트와 주택의 매매·전세·월세 가격지수, 아파트 실거래가격지수, 매매거래량, 미분양, 한국 국고채·환율과 미국 FRED 금리·물가·고용·GDP. company를 비우면 지표 목록, 한글 이름이나 코드로 시계열 조회.
+        미국 시장·지수·물가·연방기금금리의 비교 질문은 us_market(scope="us_compare") 한 번으로 묶는다.
         미국 종목·지수·국채 시세는 scope=us_price, 기업의 분기 매출·영업이익은 us_financials. 미국 실적·주가·국채 금리의 채팅 질문은 us_market으로 현재 수치와 차트·표를 한 번에 연다. ok이면 날짜·단위·실제 숫자를 답변에 표시하고 원문 링크는 뒤에 둔다. company에 미국 티커나 지수 기호(예: NVDA, BRK-B, ^IXIC, ^TNX). source_link 상태에서는 Yahoo 원문 링크를 표시하며 official_rate가 있으면 FRED로 출처를 밝힌다. 미국 공표 금리 자체는 scope=macro.
         거래·규모 데이터 — 종목의 주가·시가총액·상장주식수 시계열(주간 — DB 3년 + 보관본: 그 이전(2015-12~)은 DB 밖 보관본에서 이어 붙이고 `data.cold_until`·`data.sources` 로 밝힘, 보관본을 못 읽으면 최근 3년 + 안내 · 끝점은 보관된 최신 거래일 — 연말 값은 전체 기간), 시장·섹터 시총 집계 시계열(2015-12~ 전 구간), 특정 거래일 전체 시세(OHLC·거래량·거래대금·등락률), 업종(WICS 대분류 10·중분류 28)의 구성 종목·시총·업종 안 비중, **공식 지수(코스피·코스닥·코스피 200·코스닥 150·업종 지수 등)의 최신 포인트·전일 대비·1주·1개월·연초 이후·1년 수익률**, **여러 종목의 시세 순위표(등락률·거래대금·거래량 정렬 + 52주 고가·저가·신고가)**, **국고채 1년 금리의 최신값과 추이**. KRX 정보데이터시스템 공식값. 여러 종목의 주가·수익률 비교는 compare_stock_returns, 한 종목의 기간 수익률을 지수와 비교할 때는 display_chart의 performance 조회를 사용한다.
         when: "주가 추이"·"시총 얼마"·"상장주식수 변화"(scope=firm — **일간 주가 차트는 freq="daily"**, 비우면 주간) / "코스피 전체 시총"·"시장 규모 추이"(market) / "업종별 시총"·"반도체 섹터 비중"(sector, bucket 으로 특정 섹터 시계열) / "그날 거래량·거래대금·시고저가"(quote, as_of=YYYYMMDD) / **"코스피 시총 상위 100 이 뭐야"·"코스닥 상위 50 목록"·"유니버스 뽑아줘"(universe, universe="코스피 시총 상위 100" — 종목 순위표. 시총 순위 목록은 여기가 유일한 일괄 조회이며 종목마다 firm 을 부르지 말 것)** / **"반도체 업종 구성 종목이 뭐야"·"IT 대분류에서 시총 비중 큰 종목"·"코스닥 바이오 업종 상위 10"·"작년 말 기준 반도체 업종 비중"(universe, universe="반도체 업종"·"중분류 반도체와반도체장비"·"대분류 IT"·"코스피 IT 섹터 상위 10", 날짜는 as_of — 업종 합이 아니라 **구성 종목과 종목별 비중**)** / **"오늘 코스피 몇 포인트"·"코스닥 1년 수익률"·"코스피 200 연초 이후"(index, company="코스피" — 이름은 부분 일치, 이름 없이 부르면 대표 지수 목록)** / **"코스피 상위 100 등락률 순위"·"오늘 거래대금 상위"·"52주 신고가 종목"(quote, company 없이 universe="코스피 시총 상위 100", sort="등락률"·"거래대금"·"거래량")** / **"국고채 1년 금리"·"금리 추이"(rate — 기준금리·환율은 DB 에 없다고 밝힌다)**. **PER·PBR·배당수익률 배수는 `price_multiple_data`** — 여기는 가격·규모 그 자체만.
@@ -397,7 +413,7 @@ def register_tools(mcp):
         ref: price_multiple_data, screener, financial_metrics
         """
         sc = (scope or "firm").strip().lower()
-        if sc in ("us_price", "us_financials"):
+        if sc in ("us_price", "us_financials", "us_compare") or (sc == "macro" and "," in company):
             return await _us_market_response(company, sc, since, as_of, freq, format)
         if sc == "firm":
             payload = declare_inferred(

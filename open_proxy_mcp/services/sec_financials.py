@@ -174,7 +174,7 @@ def release_quarter(raw, filing, url, expected_currency):
                 "evidence": {k: dict(ref) for k in values}}
 
 
-async def quarters(client, cik, filings, start, cutoff, period="", accession="", *, market_covers=None):
+async def quarters(client, cik, filings, start, cutoff, period="", accession="", *, keep_verified=False):
     tree = {}
     try:
         tree = await sec.read(client, sec.DATA + f"/api/xbrl/companyfacts/CIK{cik}.json", json_data=True)
@@ -185,26 +185,25 @@ async def quarters(client, cik, filings, start, cutoff, period="", accession="",
         rows = []
     if period:
         rows = [r for r in rows if r["date"] == period]
-    if market_covers is not None and rows:
+    if keep_verified and rows:
         # Keep the already parsed filing figures if an optional exhibit outlasts
         # the market request. External cancellation still propagates.
         remaining = anyio.current_effective_deadline() - anyio.current_time()
         with anyio.move_on_after(max(0, remaining - 0.5)):
-            return await _with_releases(client, filings, start, cutoff, period, accession, tree, rows, market_covers)
+            return await _with_releases(client, filings, start, cutoff, period, accession, tree, rows)
         return rows
-    return await _with_releases(client, filings, start, cutoff, period, accession, tree, rows, market_covers)
+    return await _with_releases(client, filings, start, cutoff, period, accession, tree, rows)
 
 
-async def _with_releases(client, filings, start, cutoff, period, accession, tree, rows, market_covers):
+async def _with_releases(client, filings, start, cutoff, period, accession, tree, rows):
     candidates = [f for f in filings if f["form"].removesuffix("/A") == "8-K"
                   and "2.02" in f["items"] and f["filed"] >= (period or start)
                   and (not accession or f["accession"] == accession)]
     if not accession:
         # Bound optional exhibit reads on long histories. Older fourth quarters
         # keep the two-filing calculation when no standalone fact is available.
-        derived = [row for row in rows if any(ref.get("nine_month_url") for ref in row["evidence"].values())
-                   and not (market_covers and market_covers(row))]
-        for row in derived[-2:]:
+        derived = [row for row in rows if any(ref.get("nine_month_url") for ref in row["evidence"].values())]
+        for row in reversed(derived[-2:]):
             computed = {k: ref for k, ref in row["evidence"].items()
                         if ref.get("nine_month_url") and ref["form"] == "10-K"}
             if not computed:

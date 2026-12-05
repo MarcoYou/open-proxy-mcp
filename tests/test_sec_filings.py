@@ -170,10 +170,10 @@ def test_quarter_history_survives_stalled_optional_exhibit(monkeypatch, yahoo_av
 
     async def run():
         with anyio.fail_after(1):
-            reports = await us_earnings.published_quarters("1234", "2024-12-05", "2026-12-05", yahoo, "USD")
+            reports = await us_earnings.published_quarters("1234", "2024-12-05", "2026-12-05")
         return merge_latest(yahoo, reports, "USD")
 
     rows = asyncio.run(run())
     assert [r["date"] for r in rows] == ends
     assert all((r["revenue"], r["operating_income"]) == (100, 100) for r in rows)
-    assert len(consulted) == (0 if yahoo_available else 1)
+    assert len(consulted) == 1  # The standalone fourth quarter can differ even when Yahoo is complete.

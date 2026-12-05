@@ -14,7 +14,7 @@ def same_quarter(yahoo, report, unit):
     # Require a nearby closing date AND an exact corroborating GAAP amount.
     delta = abs((date.fromisoformat(yahoo["date"]) - date.fromisoformat(report["date"])).days)
     known = [k for k in TERM if yahoo.get(k) is not None and report.get(k) is not None]
-    return delta <= 7 and bool(known) and all(yahoo[k] == report[k] for k in known)
+    return delta <= 7 and any(yahoo[k] == report[k] and yahoo[k] != 0 for k in known)
 
 
 def merge_latest(rows, reports, unit):
@@ -31,6 +31,12 @@ def merge_latest(rows, reports, unit):
                 if row.get(key) is None and report[key] is not None:
                     row[key] = report[key]
                     row.setdefault("evidence", {})[key] = report["evidence"][key]
+                elif row.get(key) is not None and report[key] is not None and row[key] != report[key]:
+                    ref = report["evidence"][key]
+                    row.setdefault("differences", {})[key] = {
+                        "yahoo": row[key], "filing": report[key], "delta": row[key] - report[key],
+                        "currency": report["currency"], "reference": ref,
+                    }
             if row["date"] != report["date"]:
                 row["yahoo_date"] = row["date"]
                 row["date"] = report["date"]
@@ -40,18 +46,24 @@ def merge_latest(rows, reports, unit):
     return sorted(joined, key=lambda r: (r["date"], r.get("currency") or ""))
 
 
-async def published_quarters(company, start, end, market_rows=(), unit=None):
-    complete = [r for r in market_rows if all(r.get(k) is not None for k in TERM)]
-
-    def market_covers(report):
-        return any(same_quarter(r, report, unit) for r in complete)
-
+async def published_quarters(company, start, end):
     async with sec.sec_client() as client:
         cik = await sec.issuer(client, company)
         _, filings = await sec.submissions(client, cik, end, earliest=start)
-        return await quarters(client, cik, filings, start, end, market_covers=market_covers)
+        return await quarters(client, cik, filings, start, end, keep_verified=True)
 
 
 def sources(row):
     return " / ".join(f"{label} · {row.get('evidence', {}).get(k, {}).get('source', 'Yahoo Finance')}"
                       for k,label in TERM.items() if row.get(k) is not None)
+
+
+def difference_labels(row):
+    labels = []
+    for key, item in row.get("differences", {}).items():
+        source = item["reference"]["source"]
+        yahoo, filing, delta = (item[k] for k in ("yahoo", "filing", "delta"))
+        yahoo, filing, delta = [int(v) if float(v).is_integer() else v for v in (yahoo, filing, delta)]
+        labels.append(f"{row['date']} {TERM[key]} ({item['currency']}) · Yahoo {yahoo:,} · "
+                      f"{source} {filing:,} · 차이(Yahoo − 공시) {delta:+,}")
+    return labels

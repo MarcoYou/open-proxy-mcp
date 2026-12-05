@@ -211,10 +211,12 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .portfolio-pages button:disabled { opacity:.45; cursor:default; }
 @media (prefers-color-scheme:dark) { [data-tone=review] { color:#efbe6f; } }
 @media (max-width:450px) { .issuer-status { display:block; margin-left:17px; }.report-meta { grid-template-columns:1fr; } }
+#source-differences {border-inline-start:3px solid var(--muted);padding:4px 10px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+#source-differences p {margin:3px 0;font-size:13px}
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
-<section id="chart" hidden><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div>
+<section id="chart" hidden><div id="source-differences" hidden></div><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div>
 <label id="quarter-metric-label" hidden>비교 지표 <select id="quarter-metric"><option value="profit">영업이익 (금액)</option><option value="margin">영업이익률 (%)</option></select></label>
 <div id="drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
@@ -1193,7 +1195,7 @@ async function recoverSavedMarket() {
   // Only replay an old failed result when the host supplies its complete input.
   // A fiscal date, frequency or an explicit Yahoo-only choice must survive.
   if (!savedMarketFailure || marketRefreshAttempted || renderedChart || !savedMarketInput?.company
-      || !["us_financials", "us_price"].includes(savedMarketInput.scope)
+      || !["us_financials", "us_price", "us_compare"].includes(savedMarketInput.scope)
       || !(bridgeTools || typeof window.openai?.callTool === "function")) return;
   marketRefreshAttempted = true;
   el("status").textContent = "저장된 조회의 같은 종목과 기간을 다시 확인하고 있습니다.";
@@ -1266,6 +1268,14 @@ function render(result) {
 
 function drawChart(chart, selectedLabel, tableOpen = false) {
   groups = chart.groups;
+  const differences = el("source-differences");
+  const items = chart.differences || [];
+  differences.replaceChildren();
+  differences.hidden = !items.length;
+  if (items.length) {
+    differences.append(textNode("strong", "출처별 금액 차이"));
+    for (const item of items) differences.append(textNode("p", item));
+  }
   el("agenda").hidden = el("charter").hidden = true;
   el("chart-switch").hidden = !chart.table;
   if (chart.table) displayTable(chart.table, chart.table.caption || chart.title);

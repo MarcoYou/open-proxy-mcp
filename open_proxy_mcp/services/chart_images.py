@@ -72,7 +72,7 @@ def _figure_table(fig, head, rows, *, sample=False):
 
 
 def _us_market(payload):
-    from .us_earnings import sources
+    from .us_earnings import difference_labels, sources
     data = payload["data"]
     rows = data.get("series") or []
     unit = data.get("unit")
@@ -94,7 +94,7 @@ def _us_market(payload):
 
     head = ["기준일", *[f"{name} ({unit})" for name in names]]
     table_rows = [[r["date"], *(formatted(r[k]) for k in fields)] for r in reversed(rows)]
-    has_sec = any(r.get("evidence") for r in rows)
+    has_sec = any(r.get("evidence") or r.get("differences") for r in rows)
     display_rows = rows
     if separate_units:
         head = ["기준일", *names, "보고 통화"]
@@ -105,6 +105,10 @@ def _us_market(payload):
         head.append("숫자별 출처")
         for cells, row in zip(table_rows, reversed(display_rows)):
             cells.append(sources(row))
+    if any(row.get("differences") for row in display_rows):
+        head.append("출처별 금액 차이")
+        for cells, row in zip(table_rows, reversed(display_rows)):
+            cells.append(" / ".join(difference_labels(row)) or "—")
     table = _figure_table(fig, head, table_rows, sample=True)
     shown = rows[-8:] if financials else rows
     groups = [fig.chart_marks.group(
@@ -131,6 +135,44 @@ def _us_market(payload):
         ax.set_ylabel(unit)
     fig.supxlabel(f"{data.get('source', 'Yahoo Finance')} · {shown[0]['date']} – {shown[-1]['date']}", fontsize=9, color=_MUTED)
     return fig, f"**{title}**\n\n{table}"
+
+
+def _us_compare(payload):
+    from .us_comparison import comparison_table
+
+    data = payload["data"]
+    series, days, base = data["series"], data["dates"], data["base_day"]
+    title = " · ".join(s["label"] for s in series if s["unit"] != "%p") + " 비교"
+    units = ["수익률 (%)"] if base else list(dict.fromkeys(s["unit"] for s in series))
+    fig = _figure(title, height=2.15 + 1.5 * len(units))
+    axes = fig.subplots(len(units), 1, sharex=True, squeeze=False).ravel()
+    columns, rows = comparison_table(data)
+    summary = _figure_table(fig, columns, rows, sample=True)
+    x = [datetime.fromisoformat(day) for day in days]
+    groups = [fig.chart_marks.group(row[0], " · ".join(f"{name} {val}" for name, val in zip(columns, row)))
+              for row in reversed(rows)]
+    colors = [_PRIMARY, "#A66A36", "#47775F", "#796996", _REFERENCE]
+    for s, color in zip(series, colors):
+        ax = axes[0 if base else units.index(s["unit"])]
+        # A missing observation stays a gap. Other series' dates do not split
+        # a monthly line at every intervening trading day.
+        places = [i for i, d in enumerate(days) if d in s["points"]]
+        values = [s["points"][days[i]] for i in places]
+        if base:
+            ref = s["points"][base]
+            values = [100 * (v / ref - 1) if v is not None else None for v in values]
+        ax.plot([x[i] for i in places], [v if v is not None else nan for v in values],
+                color=color, linewidth=1.8, marker="." if len(places) <= 45 else None, label=s["label"])
+        for i, v in zip(places, values):
+            if v is not None:
+                fig.chart_marks.point(groups[i], ax, x[i], v)
+    for ax, unit in zip(axes, units):
+        ax.set_ylabel(unit)
+        ax.legend(frameon=False, loc="best", fontsize=8, ncols=2)
+    axes[-1].xaxis.set_major_locator(dates.AutoDateLocator(minticks=2, maxticks=6))
+    axes[-1].xaxis.set_major_formatter(dates.DateFormatter("%y-%m-%d"))
+    fig.supxlabel(payload["warnings"][0], fontsize=8, color=_MUTED)
+    return fig, f"**{title}**\n\n{summary}"
 
 
 def _performance(p):
@@ -798,7 +840,7 @@ def render_chart(name, payload):
 
 
 def _render_single_chart(name, payload):
-    renderer = {"us_market": _us_market, "annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
+    renderer = {"us_market": _us_market, "us_compare": _us_compare, "annual_roe": _annual_roe, "compared_returns": _compared_returns, "performance_analysis": _performance, "dividend_data": _dividend, "corp_gov_report": _governance,
                 "shareholder_meeting_results": _vote_results, "ownership_structure": _block_ownership,
                 "transfer_donut": _transfer_donut, "treasury_share": _treasury, "quarterly_performance": _quarterly_performance,
                 "quarterly_amounts": partial(_quarterly_performance, amounts=True),
