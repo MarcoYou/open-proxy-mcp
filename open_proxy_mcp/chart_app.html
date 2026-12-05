@@ -218,7 +218,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 <label id="quarter-metric-label" hidden>비교 지표 <select id="quarter-metric"><option value="profit">영업이익 (금액)</option><option value="margin">영업이익률 (%)</option></select></label>
 <div id="drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
-<output id="detail" for="choice" aria-live="polite"></output></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><pre id="notes"></pre></section></main>
+<output id="detail" for="choice" aria-live="polite"></output></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><div id="filing-sources"></div><pre id="notes"></pre></section></main>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
@@ -1271,6 +1271,18 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
     shape.classList.add("hit");
     shape.dataset.group = String(mark.group);
     plot.append(shape);
+  }
+  const sources = el("filing-sources");
+  sources.replaceChildren();
+  for (const source of chart.filingSources || []) {
+    let url;
+    try { url = new URL(source.url); } catch { continue; }
+    if (url.origin !== "https://www.sec.gov" || !url.pathname.startsWith("/Archives/edgar/data/")) continue;
+    const link = textNode("a", source.label);
+    link.href = url.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    sources.append(link);
   }
   const notes = chart.notes || [];
   // Controlling net income is not an input to either quarterly operating chart.

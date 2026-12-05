@@ -26,8 +26,8 @@ _FINANCIAL_SCOPES = {
     "quarterly_amounts": "quarterly", "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly", "annual_roe": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v30.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v31.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v30.html", "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 VALUE_UP_URI = "ui://openproxy/value-up-v5.html"
@@ -80,6 +80,12 @@ async def with_trend_view(text, name, payload):
     if not chart or not chart[0]:
         return text
     svg, _, marks = chart
+    if name == "us_market" and payload["data"].get("scope") == "us_financials":
+        rows = payload["data"].get("series", [])
+        if rows:
+            latest = rows[-1]
+            urls = dict.fromkeys(ref["url"] for ref in latest.get("evidence", {}).values() if ref.get("url"))
+            marks["filingSources"] = [{"label": f"{latest['date']} 종료 분기 · 공시 원문 표", "url": url} for url in urls]
     return MeetingText(text, "opm/chart", {**marks, "svg": svg, "notes": payload.get("warnings", [])})
 
 

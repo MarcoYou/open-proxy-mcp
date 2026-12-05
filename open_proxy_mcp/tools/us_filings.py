@@ -45,6 +45,7 @@ def earnings_table(name, rows):
     if not rows:
         return f"{name} · 지정한 기간과 공시에서 확인된 분기 손익이 없습니다."
     end = rows[-1]["date"]
+    links = {}
     lines = [f"# {name} · {end} 종료 분기", "| 항목 | 금액 | 통화 | 출처 · 제출일 |",
              "|---|---:|---|---|"]
     for row in rows:
@@ -53,7 +54,9 @@ def earnings_table(name, rows):
         for key, label in TERM.items():
             ref = row["evidence"].get(key)
             if ref:
+                links.setdefault(ref["url"], ref["form"])
                 lines.append(f"| {label} | {row[key]:,} | {row['currency']} | [{ref['source']} · {ref['form']} · {ref['filed']}]({ref['url']}) |")
+    lines.extend(f"\n[{form} · {end} 종료 분기 원문 표 바로 열기]({url})" for url, form in links.items())
     return "\n".join(lines)
 
 
@@ -63,7 +66,7 @@ async def us_filings(company: str, topic: Literal["recent", "delay", "earnings",
                      form: Literal["", "10-K", "10-Q", "20-F", "40-F", "8-K", "6-K", "DEF 14A"] = "", offset: int = 0,
                      analysis: Literal["management", "ownership", "both", "capital_returns"] = "management", holder: str = "") -> str:
     """미국 회사의 SEC 공시·첨부·원문을 찾는다. 제출 지연 이유/감사 이슈는 delay, '그 실적 숫자 어디서 나왔어?'는 earnings.
-    이전 답의 회사·실제 결산일(period_end) 또는 공시번호(accession)를 이어받는다. 단순 실적·시세 추이는 us_market.
+    답변에는 원문 표 바로 열기 링크의 # 위치까지 그대로 전달한다. 이전 답의 회사·실제 결산일(period_end) 또는 공시번호(accession)를 이어받는다. 단순 실적·시세 추이는 us_market.
     위험요인·MD&A·재무제표 주석은 section. section에 원문 제목이나 'Part I Item 2', 'Note 2', subsection에 하위 제목,
     footnote에 해당 범위 안의 표 각주 번호를 준다. 빈 제목은 목차, offset은 같은 절의 이어 읽기. 연차 10-K, 분기 10-Q.
     analysis는 경영진의 전망·실적 설명 비교(management, subsection으로 범위 지정), 위임장 지분 변화(ownership, holder는 주주명), 또는 both. 배당·자사주 매입·종류주 권리는 capital_returns.
