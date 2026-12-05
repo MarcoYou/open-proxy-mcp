@@ -156,7 +156,7 @@ def test_currency_chart_keeps_missing_operating_income_and_full_precision_table(
     assert svg and len(view["shapes"]) == 3
     native = view["market"]
     assert native["kind"] == "bars" and native["dates"] == ["2026-06-30", "2026-09-30"]
-    assert native["series"][1]["points"] == [[0, -125/1e9], [1, None]]
+    assert native["series"][1]["points"] == [[0, -0.125], [1, None]]
     assert view["table"]["rows"] == [["2026-09-30", "5,432", "—"], ["2026-06-30", "4,000", "-125"]]
 
 

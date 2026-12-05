@@ -135,7 +135,7 @@ async def compare_us(company, since="", as_of="", freq=""):
     if base_day:
         notes.append(f"차트는 공통 거래일 {base_day} 종가 대비 가격 수익률입니다. 수익률은 반올림 전 종가로 계산합니다.")
     return {"status": "ok", "subject": "미국 지표 비교", "data": {"scope": "us_compare",
-            "series": series, "dates": dates, "base_day": base_day}, "warnings": notes + warnings}
+            "series": series, "dates": dates, "as_of": end.isoformat(), "base_day": base_day}, "warnings": notes + warnings}
 
 
 def comparison_table(data):

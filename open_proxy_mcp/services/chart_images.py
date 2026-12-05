@@ -72,6 +72,7 @@ def _figure_table(fig, head, rows, *, sample=False):
 
 
 def _us_market(payload):
+    from .sec_edgar import ALIASES
     from .us_comparison import INDEX_NAMES
     from .us_earnings import difference_labels, sources
     from .us_yields import bp_cell
@@ -88,7 +89,7 @@ def _us_market(payload):
     unit = unit or "단위 미확인"
     names = ["매출", "영업이익"] if financials else ["수익률" if unit == "%" else "시세"]
     fields = ["revenue", "operating_income"] if financials else ["close"]
-    label = INDEX_NAMES.get(data["symbol"], data["symbol"])
+    label = INDEX_NAMES.get(data["symbol"]) or next((k for k,v in ALIASES.items() if v == data["symbol"]), data["symbol"])
     title = f"{label} · " + ("분기 매출과 영업이익" if financials else names[0])
     fig = _figure(title, height=3.6)
     ax = fig.subplots()
@@ -119,10 +120,18 @@ def _us_market(payload):
             cells.append(" / ".join(difference_labels(row)) or "—")
     table = _figure_table(fig, head, table_rows, sample=True)
     shown = rows[-8:] if financials else rows
-    scale = 1e9 if financials else 1
+    top = max((abs(r[k]) for r in shown for k in fields if _number(r[k])), default=0)
+    scale, prefix = next(((v, n) for v, n in [(1e9, "십억 "), (1e6, "백만 "), (1e3, "천 ")] if financials and top >= v), (1, ""))
+    market_unit = prefix + ("달러" if unit == "USD" else unit)
     fig.chart_marks.market = {
         "kind": "bars" if financials else "lines", "dates": [row["date"] for row in shown],
-        "series": [{"label": name if financials else label, "unit": f"십억 {unit}" if financials else unit,
+        "asOf": data.get("to") or shown[-1]["date"], "source": data.get("source", ""),
+        "status": "발표 실적" if financials else "관측값",
+        "differences": [{"day": r["date"], "metric": {"revenue":"매출", "operating_income":"영업이익"}[k],
+                         "reference": d["reference"]["source"], "currency": d["currency"],
+                         "yahoo": d["yahoo"], "filing": d["filing"], "delta": d["delta"]}
+                        for r in reversed(display_rows) for k,d in r.get("differences", {}).items()],
+        "series": [{"label": name if financials else label, "unit": market_unit,
                     "points": [[i, row[k] / scale if _number(row[k]) else None] for i, row in enumerate(shown)],
                     "columns": [j + 1] if financials else list(range(1, len(head)))}
                    for j, (name, k) in enumerate(zip(names, fields))]}
@@ -167,7 +176,10 @@ def _us_compare(payload):
     groups = [fig.chart_marks.group(row[0], " · ".join(f"{name} {val}" for name, val in zip(columns, row)))
               for row in reversed(rows)]
     colors = [_PRIMARY, "#A66A36", "#47775F", "#796996", _REFERENCE]
-    fig.chart_marks.market = {"kind": "lines", "dates": days, "series": []}
+    feeds = list(dict.fromkeys(s["source"].split(" · ")[0] for s in series if s["unit"] != "%p"))
+    fig.chart_marks.market = {"kind": "lines", "dates": days, "series": [],
+        "asOf": data.get("as_of", days[-1]), "source": " · ".join(feeds),
+        "status": "공식 추계 포함" if any("추계" in s["status"] for s in series) else "자체 추정 없음"}
     column = 1
     for s, color in zip(series, colors):
         ax = axes[0 if base else units.index(s["unit"])]
