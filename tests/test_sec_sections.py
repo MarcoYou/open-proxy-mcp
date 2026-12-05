@@ -122,3 +122,26 @@ def test_capital_returns_retains_class_allocation_and_execution_vs_authorization
     assert any("6.25%" in t for _,t,_ in r["우선주 배당 조건"])
     assert all("$70 billion" not in t for _,t,_ in r["자사주 매입 집행"])
     assert any("$70 billion" in t for _,t,_ in r["매입 승인·남은 한도"])
+
+
+def test_capital_returns_preserves_period_share_series_and_repurchase_table_footnotes():
+    from open_proxy_mcp.services.sec_capital_returns import classified
+    doc = b"""<h2 id="preferred">Note 17 - Preferred Stock</h2>
+    <p>Three and nine months ended September 30</p>
+    <table><tr><th>Series</th><th>Dividend declared per share</th></tr>
+    <tr><td>Series DD</td><td>$143.75</td></tr><tr><td>Series II</td><td>$165.36</td></tr></table>
+    <p>(a)Represented by depositary shares.</p>
+    <h2>Part II - Other Information</h2><h3>Item 2. Equity Securities</h3>
+    <h4 id="common">Repurchases under the common share repurchase program</h4>
+    <table><tr><th>Period</th><th>Number of shares repurchased</th><th>Aggregate price (millions)</th></tr>
+    <tr><td>Third quarter</td><td>3,089,479</td><td>1,057</td></tr>
+    <tr><td>Year-to-date</td><td>52,344,480</td><td>16,088</td></tr></table>
+    <p>(a)Excludes excise tax and commissions.</p>"""
+    found = classified(doc, FILING)
+    pref = found["우선주 배당 조건"][0]
+    buyback = found["자사주 매입 집행"][0]
+    assert pref[2].endswith("#preferred") and "Series DD | $143.75" in pref[1]
+    assert "Series II | $165.36" in pref[1] and "depositary shares" in pref[1]
+    assert buyback[2].endswith("#common") and "Aggregate price (millions)" in buyback[1]
+    assert "Third quarter | 3,089,479 | 1,057" in buyback[1]
+    assert "Year-to-date | 52,344,480 | 16,088" in buyback[1] and "excise tax" in buyback[1]

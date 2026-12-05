@@ -3,7 +3,7 @@ import asyncio
 import re
 
 from . import sec_edgar as sec
-from .sec_sections import outline
+from .sec_sections import FOOT, outline
 
 RULES = {
     "배당 지급·선언과 주당 금액": r"(?=.*dividend)(?=.*(?:per share|cash dividends (?:on common stock )?were|paid dividends|dividends paid))",
@@ -12,6 +12,42 @@ RULES = {
     "매입 승인·남은 한도": r"(?=.*repurchas)(?=.*(?:authoriz|remaining availability|remained available|program to repurchase up to|additional program))",
     "종류주 의결·배당 권리": r"(?=.*(?:Class [A-Z]|preferred stock|common stock))(?=.*(?:votes? per share|one vote on each|one vote for each|no voting rights|unequal per share dividends|liquidation and dividend rights))",
 }
+
+
+def return_tables(lines, heads):
+    """Keep period headers, units and issuer footnotes with each relevant table."""
+    i = 0
+    while i < len(lines):
+        if "|" not in lines[i]:
+            i += 1
+            continue
+        start = i
+        while i < len(lines) and "|" in lines[i]:
+            i += 1
+        table = "\n".join(lines[start:i])
+        parents = [h for h in heads if h.start <= start < h.end]
+        if not parents:
+            continue
+        heading = parents[-1]
+        title = heading.title
+        if (re.search(r"preferred (?:stock|shares)", title, re.I)
+                and re.search(r"series [A-Z]", table, re.I)
+                and re.search(r"dividend|contractual rate", table, re.I)):
+            label = "우선주 배당 조건"
+        elif (re.search(r"repurchases?|issuer purchases", title, re.I)
+              and re.search(r"class [A-Z]|shares .*?(?:purchased|repurchased)|average price paid", table, re.I)
+              and re.search(r"\d", table)):
+            label = "자사주 매입 집행"
+        else:
+            continue
+        end = i
+        while end < heading.end and FOOT.match(lines[end]):
+            end += 1
+        intro = lines[start-1] if start > heading.start + 1 else ""
+        block = "\n".join(filter(None, [intro, table, *lines[i:end]]))
+        if len(block) > 7000:
+            block = f"{title} · 전체 표와 각주는 section으로 이 절의 원문을 조회하세요."
+        yield label, block, heading.url
 
 
 def classified(raw, f, voting_only=False):
@@ -39,21 +75,9 @@ def classified(raw, f, voting_only=False):
             score = (int(any(h.rank == 3 for h in parents)), int(bool(re.search(r"class [abc]|per share|no repurchases|votes per share",line,re.I))))
             if not any(v[1] == line for v in found[label]):
                 found[label].append((score,line,where.url))
-    for note in ([] if voting_only else heads):
-        if not re.fullmatch(r"(?:share|stock) repurchases?", note.title, re.I) or not any("note" in title.casefold() for title in note.path):
-            continue
-        rows = lines[note.start+1:note.end]
-        for idx,line in enumerate(rows):
-            if "|" not in line or not re.search(r"class [A-Z]",line,re.I):
-                continue
-            first = max(0,idx-2)
-            end = idx+1
-            while end < len(rows) and "|" in rows[end]:
-                end += 1
-            block = "\n".join(rows[first:end])
-            if len(block) < 4000 and re.search(r"\d,\d{3}",block):
-                found["자사주 매입 집행"].append(((2,1),block,note.url))
-            break
+    if not voting_only:
+        for label, block, url in return_tables(lines, heads):
+            found[label].append(((2, 1), block, url))
     for values in found.values():
         values.sort(key=lambda x:x[0], reverse=True)
     return found
