@@ -145,3 +145,35 @@ def test_capital_returns_preserves_period_share_series_and_repurchase_table_foot
     assert buyback[2].endswith("#common") and "Aggregate price (millions)" in buyback[1]
     assert "Third quarter | 3,089,479 | 1,057" in buyback[1]
     assert "Year-to-date | 52,344,480 | 16,088" in buyback[1] and "excise tax" in buyback[1]
+
+
+def test_search_uses_company_xbrl_tags_continuation_and_excludes_hidden_facts():
+    from open_proxy_mcp.services.sec_note_search import indexed_passages
+    raw = b"""<div><ix:hidden><p>credit support NEVER_SHOW</p></ix:hidden>
+    <h2>Note 3 - Other</h2><p id="tagged"><ix:nonnumeric name="ex:GuaranteeTextBlock" continuedAt="continued">Maximum exposure was $70.</ix:nonnumeric></p>
+    <ix:continuation id="continued"><p>Expires in 2030.</p></ix:continuation>
+    <h2>Note 4 - Revenue</h2><p>Customer prepayments were $15 million.</p></div>"""
+    text = indexed_passages(raw, FILING, "보증", "Note 3")
+    assert "ex:GuaranteeTextBlock" in text and "#tagged)" in text and "$70" in text
+    assert "Expires in 2030" in text and "NEVER_SHOW" not in text and "$15" not in text
+    assert "$15" in indexed_passages(raw, FILING, "고객 선급금")
+    assert "찾지 못했습니다" in indexed_passages(raw, FILING, "보증", "Note 4")
+
+
+def test_search_reads_prospectus_table_without_note_number_and_pages_in_order():
+    from open_proxy_mcp.services.sec_note_search import indexed_passages
+    rows = "".join(f'<tr id="row{i}"><td>Investor Corp</td><td>{100+i} shares</td></tr>' for i in range(7))
+    raw = f'<div><h1>The Offering</h1><table>{rows}</table></div>'.encode()
+    first = indexed_passages(raw, FILING, "Investor Corp")
+    second = indexed_passages(raw, FILING, "Investor Corp", offset=5)
+    assert "Investor Corp | 100 shares" in first and "#row0)" in first and "offset=5" in first
+    assert "105 shares" not in first and "105 shares" in second and "offset=" not in second
+
+
+def test_customer_agreement_heading_prioritizes_contract_over_incidental_mentions():
+    from open_proxy_mcp.services.sec_note_search import indexed_passages
+    incidental = "".join(f"<p>Service agreement {i} was mentioned elsewhere.</p>" for i in range(8))
+    raw = ("<div><h1>Debt</h1>" + incidental + '<h1>Strategic Customer Agreement</h1>'
+           '<p id="signed">The customer will purchase capacity up to $10, subject to delivery.</p></div>').encode()
+    text = indexed_passages(raw, FILING, "고객 계약")
+    assert text.index("#signed)") < text.index("Service agreement")

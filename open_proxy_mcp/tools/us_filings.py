@@ -10,6 +10,7 @@ from bs4 import BeautifulSoup
 from open_proxy_mcp.services import sec_edgar as sec
 from open_proxy_mcp.services.sec_financials import REPORT, TERM, quarters
 from open_proxy_mcp.services.sec_sections import passage
+from open_proxy_mcp.services.sec_note_search import indexed_passages
 from open_proxy_mcp.services.sec_analysis import management, ownership
 from open_proxy_mcp.services.sec_capital_returns import capital_returns
 
@@ -68,12 +69,13 @@ def earnings_table(name, rows):
 async def us_filings(company: str, topic: Literal["recent", "delay", "earnings", "document", "section", "analysis"] = "recent",
                      period_end: str = "", as_of: str = "", accession: str = "",
                      section: str = "", subsection: str = "", footnote: str = "",
-                     form: Literal["", "10-K", "10-Q", "20-F", "40-F", "8-K", "6-K", "DEF 14A"] = "", offset: int = 0,
-                     analysis: Literal["management", "ownership", "both", "capital_returns"] = "management", holder: str = "") -> str:
+                     form: Literal["", "10-K", "10-Q", "20-F", "40-F", "8-K", "6-K", "DEF 14A", "424B4", "424B5", "S-1", "F-1"] = "", offset: int = 0,
+                     analysis: Literal["management", "ownership", "both", "capital_returns"] = "management", holder: str = "",
+                     keyword: str = "") -> str:
     """미국 회사의 SEC 공시·첨부·원문을 찾는다. 제출 지연 이유/감사 이슈는 delay, '그 실적 숫자 어디서 나왔어?'는 earnings.
     답변에는 원문 표 바로 열기 링크의 # 위치까지 그대로 전달한다. 이전 답의 회사·실제 결산일(period_end) 또는 공시번호(accession)를 이어받는다. 단순 실적·시세 추이는 us_market.
     위험요인·MD&A·재무제표 주석은 section. section에 원문 제목이나 'Part I Item 2', 'Note 2', subsection에 하위 제목,
-    footnote에 해당 범위 안의 표 각주 번호를 준다. 빈 제목은 목차, offset은 같은 절의 이어 읽기. 연차 10-K, 분기 10-Q.
+    주석 번호를 모르면 topic=section, keyword에 주제(고객 선급금, 보증, 사모 배정)나 상대방 영문명을 준다. 공시 본문·표·전자공시 태그를 함께 검색한다. 투자설명서 배정은 form=424B4. footnote에 해당 범위 안의 표 각주 번호를 준다. 빈 제목은 목차, offset은 같은 절의 이어 읽기. 연차 10-K, 분기 10-Q.
     analysis는 경영진의 전망·실적 설명 비교(management, subsection으로 범위 지정), 위임장 지분 변화(ownership, holder는 주주명), 또는 both. 배당·자사주 매입·종류주 권리는 capital_returns.
     날짜는 YYYY-MM-DD 또는 YYYYMMDD. recent는 최근 주요 공시, document는 지정한 공시 본문·첨부.
     """
@@ -83,6 +85,10 @@ async def us_filings(company: str, topic: Literal["recent", "delay", "earnings",
         period = sec.iso_day(period_end)
         if period > cutoff or (accession and not sec.ACCESSION.fullmatch(accession)):
             raise sec.SecError("invalid", "분기 종료일·조회 기준일·공시번호를 확인하세요.")
+        if keyword and topic == "recent":
+            topic = "section"
+        if keyword and (topic not in ("section", "document") or footnote):
+            raise sec.SecError("invalid", "문단 검색은 section 또는 document에서 쓰고, 표 각주는 검색 결과의 절을 지정해 따로 읽으세요.")
         async with sec.sec_client() as client:
             cik = await sec.issuer(client, company)
             earliest = period or None
@@ -100,7 +106,7 @@ async def us_filings(company: str, topic: Literal["recent", "delay", "earnings",
                     parts.append(await ownership(client, filings, holder, accession if analysis == "ownership" else "", period))
                 return "\n\n".join(parts)
             chosen = [f for f in filings if not accession or f["accession"] == accession]
-            if topic == "section" or (topic == "document" and (section or subsection or footnote)):
+            if topic == "section" or (topic == "document" and (section or subsection or footnote or keyword)):
                 allowed = {form} if form else {"10-Q", "10-K", "20-F", "40-F"}
                 docs = [f for f in chosen if (accession and not form or f["form"].removesuffix("/A") in allowed)
                         and (not period or f["period"] == period)]
@@ -110,6 +116,9 @@ async def us_filings(company: str, topic: Literal["recent", "delay", "earnings",
                 if filing["url"] == filing["index"]:
                     return f"{filing_line(filing)} · 이 공시의 HTML 본문을 식별하지 못했습니다."
                 body = await sec.read(client, filing["url"])
+                if keyword:
+                    return f"# {name}\n\n" + await asyncio.to_thread(
+                        indexed_passages, body, filing, keyword, section, subsection, offset)
                 return f"# {name}\n\n" + await asyncio.to_thread(passage, body, filing, section, subsection, footnote, offset)
             if topic == "earnings":
                 day = date.fromisoformat(cutoff)
@@ -131,8 +140,8 @@ async def us_filings(company: str, topic: Literal["recent", "delay", "earnings",
             elif period:
                 chosen = [f for f in chosen if f["period"] == period]
             if topic == "recent" and not accession:
-                chosen = [f for f in chosen if f["form"].removesuffix("/A") in
-                          ("10-Q", "10-K", "8-K", "6-K", "20-F", "40-F", "NT 10-Q", "NT 10-K", "NT 20-F")]
+                forms = {form} if form else {"10-Q", "10-K", "8-K", "6-K", "20-F", "40-F", "NT 10-Q", "NT 10-K", "NT 20-F"}
+                chosen = [f for f in chosen if f["form"].removesuffix("/A") in forms]
                 return f"# {name} · {cutoff}까지 주요 공시\n" + ("\n".join(filing_line(f) for f in chosen[:10]) or "해당 공시 없음")
             if topic == "document" and not accession:
                 return "본문을 열 공시번호가 필요합니다. recent에서 회사의 공시 목록을 확인하세요."

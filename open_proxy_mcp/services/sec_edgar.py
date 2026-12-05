@@ -14,7 +14,8 @@ WEB = "https://www.sec.gov"
 ACCESSION = re.compile(r"\d{10}-\d{2}-\d{6}")
 FILENAME = re.compile(r"[\w.-]+", re.ASCII)
 ALIASES = {"엔비디아": "NVDA", "마이크로소프트": "MSFT", "애플": "AAPL",
-           "테슬라": "TSLA", "아마존": "AMZN", "알파벳": "GOOGL"}
+           "테슬라": "TSLA", "아마존": "AMZN", "알파벳": "GOOGL",
+           "오라클": "ORCL", "코어위브": "CRWV", "앤트로픽": "Anthropic"}
 
 
 class SecError(Exception):
@@ -54,15 +55,16 @@ async def issuer(client, company):
         return query.zfill(10)
     ticker = ALIASES.get(query, query.upper()).replace(".", "-")
     listing = await read(client, WEB + "/files/company_tickers.json", json_data=True)
+    company_name = ALIASES.get(query, query).casefold()
     exact_names, partial = set(), set()
     for row in listing.values():
         cik = str(row["cik_str"]).zfill(10)
         if row["ticker"] == ticker:
             return cik
         name = row["title"].casefold()
-        if name == query.casefold():
+        if name == company_name:
             exact_names.add(cik)
-        elif len(query) >= 3 and re.match(re.escape(query.casefold()) + r"\b", name):
+        elif len(company_name) >= 3 and re.match(re.escape(company_name) + r"\b", name):
             partial.add(cik)
     matches = exact_names or partial
     if len(matches) == 1:

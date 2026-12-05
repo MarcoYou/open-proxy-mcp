@@ -120,15 +120,19 @@ def document_blocks(root):
             yield node, text, heading_rank(node, text)
 
 
-def outline(raw, base):
+def document_root(raw):
     try:
         root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True))
     except (ValueError, etree.ParserError) as exc:
         raise SecError("unsupported", "SEC HTML 본문을 판독할 수 없습니다.") from exc
     for e in root.xpath('//script|//style|//*[local-name()="ix:header" or local-name()="ix:hidden"]|//*[@hidden]'):
         e.drop_tree()
+    return root
+
+
+def outline(raw, base):
     lines, heads, stack = [], [], []
-    for node, text, rank in document_blocks(root):
+    for node, text, rank in document_blocks(document_root(raw)):
         if rank:
             while stack and stack[-1].rank >= rank:
                 stack.pop().end = len(lines)
