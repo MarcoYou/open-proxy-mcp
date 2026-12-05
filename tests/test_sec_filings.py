@@ -112,3 +112,68 @@ def test_quarter_year_columns_use_current_quarter_beside_prior_year_and_annual_t
         <tr><td>Income from operations</td><td>30,972</td><td>35,934</td><td>129,039</td></tr></table>"""
     q = release_quarter(html, FILING, "https://www.sec.gov/example.htm", "USD")
     assert (q["date"], q["revenue"], q["operating_income"]) == ("2025-12-31", 113828000000, 35934000000)
+
+
+@pytest.mark.parametrize("yahoo_available", [True, False])
+def test_quarter_history_survives_stalled_optional_exhibit(monkeypatch, yahoo_available):
+    import asyncio
+    from datetime import date, timedelta
+
+    import anyio
+    import httpx
+
+    from open_proxy_mcp.services import us_earnings
+
+    ends = ["2024-12-28", "2025-03-29", "2025-06-28", "2025-09-27",
+            "2025-12-27", "2026-03-28", "2026-06-27", "2026-09-26"]
+    recent = {k: [] for k in ("accessionNumber", "filingDate", "reportDate", "items", "form", "primaryDocument")}
+    facts = []
+
+    def filing(end, form, items=""):
+        accession = f"0000001234-26-{len(recent['form']) + 1:06d}"
+        filed = (date.fromisoformat(end) + timedelta(days=24)).isoformat()
+        document = {"accessionNumber": accession, "filingDate": filed, "reportDate": end,
+                    "items": items, "form": form, "primaryDocument": "report.htm"}
+        for key, value in document.items():
+            recent[key].append(value)
+        return dict(end=end, filed=filed, accn=accession, form=form)
+
+    for i, end in enumerate(ends):
+        if i == 3:
+            facts.append(dict(filing(end, "10-K"), start="2024-09-29", fp="FY", val=400))
+            filing(end, "8-K", "2.02")
+        else:
+            start = (date.fromisoformat(end) - timedelta(days=90)).isoformat()
+            report = filing(end, "10-K" if i == 7 else "10-Q")
+            facts.append(dict(report, start=start, val=100))
+            if i == 2:
+                facts.append(dict(report, start="2024-09-29", fp="Q3", val=300))
+    consulted = []
+
+    async def respond(request):
+        if "/submissions/" in request.url.path:
+            return httpx.Response(200, json={"name": "Example", "filings": {"recent": recent}})
+        if "/companyfacts/" in request.url.path:
+            concept = {"units": {"USD": facts}}
+            return httpx.Response(200, json={"facts": {"us-gaap": {
+                "Revenues": concept, "OperatingIncomeLoss": concept}}})
+        assert request.url.path.endswith("-index.htm")
+        consulted.append(request.url.path)
+        await anyio.sleep_forever()
+
+    async def throttle(_):
+        pass
+
+    monkeypatch.setattr(sec, "throttle_web_request", throttle)
+    monkeypatch.setattr(sec, "sec_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    yahoo = [dict(date=end, revenue=100, operating_income=100) for end in ends[3:]] if yahoo_available else []
+
+    async def run():
+        with anyio.fail_after(1):
+            reports = await us_earnings.published_quarters("1234", "2024-12-05", "2026-12-05", yahoo, "USD")
+        return merge_latest(yahoo, reports, "USD")
+
+    rows = asyncio.run(run())
+    assert [r["date"] for r in rows] == ends
+    assert all((r["revenue"], r["operating_income"]) == (100, 100) for r in rows)
+    assert len(consulted) == (0 if yahoo_available else 1)

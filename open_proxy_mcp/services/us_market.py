@@ -179,7 +179,7 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
                                 for a, b in zip(rows, rows[1:]))):
         try:
             with anyio.fail_after(18):
-                reports = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat())
+                reports = await us_earnings.published_quarters(symbol, start.isoformat(), end.isoformat(), rows, unit)
                 sec_only = bool(reports) and not rows
                 rows = us_earnings.merge_latest(rows, reports, unit)
         except (sec_edgar.SecError, TimeoutError) as exc:
@@ -199,9 +199,8 @@ async def build_us_market(company, scope, since="", as_of="", freq="", source="a
     if sec_only and any((date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days > 115
                         for a,b in zip(rows,rows[1:])):
         warnings.append("일부 분기의 단독 금액을 확인하지 못해 해당 분기를 건너뛰었습니다.")
-    for row in rows:
-        if row.get("yahoo_date") and row["yahoo_date"] != row["date"]:
-            warnings.append(f"회사 결산일 {row['date']} · Yahoo 표기 {row['yahoo_date']}.")
+    if any(row.get("yahoo_date") for row in rows):
+        warnings.append("Yahoo의 월말 표기와 회사 결산일이 다른 분기는 공시로 대조한 결산일을 표시했습니다.")
     has_sec = any(row.get("evidence") for row in rows)
     display_source = "SEC EDGAR" if sec_only else ("Yahoo Finance · SEC EDGAR" if has_sec else "Yahoo Finance")
     if financials and rows[-1].get("operating_income") is None:

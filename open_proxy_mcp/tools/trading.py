@@ -372,7 +372,7 @@ async def _us_market_response(company, scope, since, as_of, freq, output_format,
 async def us_market(company: str, scope: Literal["us_financials", "us_price"],
                     since: str = "", as_of: str = "", freq: str = "", source: Literal["auto", "yahoo"] = "auto") -> str:
     """미국 상장기업의 분기 실적·매출·영업이익, 주가·지수·미국 국채 금리를 조회해 첫 답변에 Yahoo 숫자와 대화형 차트·표를 표시한다.
-    auto는 Yahoo가 응답하지 않거나 최근 실적이 비면 SEC 공시를 확인한다. Yahoo 기준을 명시하면 source=yahoo. 배당·자사주·종류주 권리·공시 원문은 us_filings에서 조회한다.
+    auto는 요청 기간에 빠진 분기와 금액을 같은 호출에서 SEC 공시로 채운다. Yahoo 기준을 명시하면 source=yahoo. 배당·자사주·종류주 권리·공시 원문은 us_filings에서 조회한다.
     엔비디아 실적은 company=NVDA, scope=us_financials. 미국 10년물 금리는 company=^TNX, scope=us_price.
     기간은 선택 사항(YYYYMMDD), 주기는 재무 quarterly, 시세 daily/weekly/monthly. 매번 요청 시 조회한다.
     """

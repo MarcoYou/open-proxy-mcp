@@ -163,7 +163,7 @@ def test_quarterly_fallback_uses_sec_evidence_only_when_source_allows_it(monkeyp
 
     fetched = []
 
-    async def sec_quarters(symbol, start, end):
+    async def sec_quarters(symbol, start, end, market_rows, unit):
         fetched.append(symbol)
         ref = {"source": "SEC 정기보고서", "filed": "2026-10-29", "url": "https://www.sec.gov/Archives/example.htm"}
         return [{"date": "2026-09-30", "currency": "USD", "revenue": 1100,

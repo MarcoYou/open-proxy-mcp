@@ -31,7 +31,7 @@ def merge_latest(rows, reports, unit):
                 if row.get(key) is None and report[key] is not None:
                     row[key] = report[key]
                     row.setdefault("evidence", {})[key] = report["evidence"][key]
-            if row.get("evidence"):
+            if row["date"] != report["date"]:
                 row["yahoo_date"] = row["date"]
                 row["date"] = report["date"]
         elif not any(abs((date.fromisoformat(report["date"]) - date.fromisoformat(r["date"])).days) <= 7
@@ -40,11 +40,16 @@ def merge_latest(rows, reports, unit):
     return sorted(joined, key=lambda r: (r["date"], r.get("currency") or ""))
 
 
-async def published_quarters(company, start, end):
+async def published_quarters(company, start, end, market_rows=(), unit=None):
+    complete = [r for r in market_rows if all(r.get(k) is not None for k in TERM)]
+
+    def market_covers(report):
+        return any(same_quarter(r, report, unit) for r in complete)
+
     async with sec.sec_client() as client:
         cik = await sec.issuer(client, company)
         _, filings = await sec.submissions(client, cik, end, earliest=start)
-        return await quarters(client, cik, filings, start, end)
+        return await quarters(client, cik, filings, start, end, market_covers=market_covers)
 
 
 def sources(row):
