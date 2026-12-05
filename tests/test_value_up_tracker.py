@@ -406,6 +406,7 @@ def test_multiyear_progress_compares_like_components_and_preserves_partial_and_j
     assert [q["executed"] for q in separate["annual"][1]["quarters"]] == [None, 10, None, None]
     assert separate["waterfall"]["closing"] == result["waterfall"]["closing"]
     flow=result["waterfall"]
+    assert not flow["estimated"]
     assert flow["closing"] == 65 and [a["years"] for a in flow["activity"]] == [[2024,2025],[2026]]
     assert multiyear_progress(dict(rule,target=60),[])["waterfall"]["closing"] == -5
 
@@ -414,6 +415,9 @@ def test_multiyear_progress_compares_like_components_and_preserves_partial_and_j
     formula = dict(rule, kind="formula", target=None, label="잉여현금흐름", inputs=[actual,dict(year=2025,value=None),estimated], rate="50")
     view = multiyear_progress(formula, [formula])
     assert view["waterfall"]["opening"] == 75 and view["waterfall"]["basis"] == "known_inputs"
+    assert view["waterfall"]["estimated"]
+    actual_only = dict(formula, inputs=[actual, dict(year=2026, value=None, estimate=True)])
+    assert not multiyear_progress(actual_only, [])["waterfall"]["estimated"]
     assert view["annual"][1]["modeled"] is None
     assert view["annual"][2]["modeled"]["amount"] == 0 and view["annual"][2]["modeled"]["executed_pct"] is None
     assert multiyear_progress(dict(formula,inputs=[]),[])["waterfall"]["closing"] is None

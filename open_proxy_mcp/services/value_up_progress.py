@@ -194,6 +194,10 @@ def multiyear_progress(policy, policies, ledger=()):
         else:
             basis = "activity_only"
     total_spent = policy["executed"]
+    if basis == "known_inputs":
+        estimated = any(inputs[year].get("estimate", False) for year in contributions)
+    else:
+        estimated = basis == "issuer_outlook" or (basis == "policy" and bool(policy.get("estimate")))
     closing = (
         opening - total_spent - policy["approved"]
         if opening is not None and total_spent is not None
@@ -204,6 +208,7 @@ def multiyear_progress(policy, policies, ledger=()):
         waterfall=dict(
             opening=opening,
             basis=basis,
+            estimated=estimated,
             activity=grouped,
             closing=closing,
             contribution_years=list(contributions),

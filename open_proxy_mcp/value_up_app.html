@@ -162,6 +162,7 @@ function flowChart(policy){
   fig.append(el("figcaption",title));
   if(onlyActivity)fig.append(el("p","총재원이 확인되지 않아 공시에 나온 환원액만 누적했습니다.","muted"));
   const outlook=policy.outlook;
+  const estimated=flow.estimated ?? (!onlyActivity && Boolean(outlook || policy.estimate));
   if(outlook){
     const line=el("p","정책기간 예상 규모 "+outlookRange(outlook)+" · 막대는 중간값 기준 ");
     line.append(link(outlook.date+" 공시",outlook.source));fig.append(line);
@@ -171,11 +172,11 @@ function flowChart(policy){
       fig.append(basis);
     }
   }
-  if(!outlook && policy.estimate)fig.append(el("small","재원에 컨센서스 추정치 포함"));
+  if(!outlook && estimated)fig.append(el("small","컨센서스 추정치 포함"+(policy.threshold==="하한"?" · 정책 하한 기준":"")));
   if(!outlook && policy.target_high!=null)fig.append(el("p","재원 범위 "+won(policy.target)+" – "+won(policy.target_high)+" · 하단 기준","muted"));
   if(partial){
     const knownYears=flow.contribution_years.map(y=>"FY"+y).join(" · ");
-    fig.append(el("p",knownYears+" 입력으로 계산한 부분 재원입니다. "+policy.reason,"warn"));
+    fig.append(el("p",knownYears+"만 재원에 반영했습니다. "+(policy.reason||""),"warn"));
   }else if(!outlook && policy.reason)fig.append(el("p",policy.reason,"warn"));
   if(partial){
     for(const y of policy.progress.annual){
@@ -191,7 +192,9 @@ function flowChart(policy){
   fig.append(unit);
   const groups=[],direction=onlyActivity?1:-1;
   let level=flow.opening??0;
-  if(!onlyActivity)groups.push({name:outlook?"예상 환원규모":partial?"확인분 재원":policy.threshold==="하한"?"기간 재원 하한":"기간 재원",value:level,end:level,marks:[[0,level,"pool"]]});
+  const openingLabel=estimated?"추정 재원":partial?"실적 기준 재원":policy.threshold==="하한"?"기간 재원 하한":"기간 재원";
+  const closingLabel=estimated?"추정 잔액":partial?"실적 기준 잔액":"결의 반영 잔액";
+  if(!onlyActivity)groups.push({name:openingLabel,value:level,end:level,marks:[[0,level,"pool"]]});
   for(const x of flow.activity){
     const afterPaid=level+direction*x.executed,afterVote=afterPaid+direction*x.approved;
     const parts=[[level,afterPaid,"paid"],[afterPaid,afterVote,"voted"]];
@@ -201,7 +204,7 @@ function flowChart(policy){
   }
   if(flow.activity.length){
     const balance=onlyActivity?level:flow.closing;
-    groups.push({name:onlyActivity?"확인액 누계":partial?"확인분 차액":balance<0?"기준 초과":"결의 반영 잔여",
+    groups.push({name:onlyActivity?"확인액 누계":!estimated&&!partial&&balance<0?"기준 초과":closingLabel,
       value:balance,marks:[[0,balance,"left"]]});
   }
   if(!groups.length){fig.append(el("p","조회된 금액 근거가 없습니다."));return fig}
@@ -231,7 +234,10 @@ function flowChart(policy){
       won(outlook.low-used)+" – "+won(outlook.high-used)));
   }
   if(!flow.activity.length)fig.append(el("p","집행·결의를 확인할 자료가 없어 잔여액 계산을 보류합니다.","muted"));
-  else if(partial)fig.append(el("p","확인분 차액은 위 부분 재원에서 현재까지 확인한 환원액을 차감한 값입니다.","muted"));
+  else if(estimated || partial){
+    const explain=closingLabel+"은 "+openingLabel+"에서 집행액과 아직 집행되지 않은 결의액을 뺀 금액입니다.";
+    fig.append(el("p",explain+(flow.closing<0?" 음수는 집행·결의액이 재원을 초과했다는 뜻입니다.":""),"muted"));
+  }
   if(flow.activity.some(g=>g.years.length>1))fig.append(el("p","회사가 여러 해의 합계로 공시한 실적은 한 막대에 표시했습니다.","muted"));
   return fig;
 }
