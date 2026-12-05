@@ -84,12 +84,13 @@ def test_ten_year_weekly_change_uses_fred_history_outside_display_window(monkeyp
     monday, friday = date(2026, 11, 30), date(2026, 12, 4)
     def read(sql, params=()):
         if "extra_catalog" in sql:
-            return [("DGS10", "Treasury", "%", "D", "FRED")]
+            return [("DGS10", "Treasury", "Percent", "D", "FRED")]
         assert params == ("DGS10", date(2026, 11, 23), friday)
         return [("DGS10", date(2026, 11, 27), Decimal("4.936")),
                 ("DGS10", monday, Decimal("5.001")), ("DGS10", friday, Decimal("5.022"))]
     monkeypatch.setattr(macro_history.db, "pg_rows", read)
     p = asyncio.run(macro_history.build_macro("DGS10", "20261130", "20261204", "weekly"))
     assert p["data"]["weekly_changes"] == {"2026-12-04": {"base_date": "2026-11-27", "change_bp": 8.6}}
+    assert p["data"]["unit"] == "%"
     assert p["data"]["observations"] == 2 and p["data"]["series"] == [{"asof": "20261204", "value": 5.022}]
     assert "| 2026-12-04 | 5.02 | +8.60 |" in macro_history.render_macro(p)

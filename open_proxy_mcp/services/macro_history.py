@@ -46,7 +46,8 @@ async def build_macro(name="", since="", as_of="", freq=""):
             label = FRED_NAMES.get(ident, title)
             catalog[ident] = label
             if name and _key(name) in {_key(ident), _key(title), _key(label)}:
-                code, cycle, unit, source = ident, periodicity, measure, provider
+                code, cycle, source = ident, periodicity, provider
+                unit = "%" if measure == "Percent" else measure
         if not name:
             return {**base, "status": "ok", "data": {"scope": "macro", "catalog": catalog}}
         if not code:
