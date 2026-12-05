@@ -57,7 +57,7 @@ def _near(table, before):
                 if len(other.xpath(".//tr")) > 2 or len(other.xpath(".//td|.//th|.//te|.//tu")) > 3:
                     return
             s = cell_text(other)
-            if s:
+            if s and not re.fullmatch(r"[_─━―—–-]{3,}", s):
                 # DART sometimes starts the next numbered heading in the
                 # tail of the same paragraph immediately after a note.
                 heading_tail = re.search(r"(?<=[.。])\s*\d+[.]\s+[가-힣]", s) if NOTE.match(s) else None

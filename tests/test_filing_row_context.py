@@ -39,7 +39,7 @@ def test_repeated_values_keep_their_own_periods():
 def test_numbered_footnotes_remain_with_the_marked_row_or_header():
     raw = b"""<div><table><tr><th>Item</th><th>2025 (b)</th></tr>
     <tr><td>Borrowings</td><td>100</td></tr>
-    <tr><td>Hedge adjustment (a)</td><td>(8)</td></tr></table>
+    <tr><td>Hedge adjustment (a)</td><td>(8)</td></tr></table><div>__________</div>
     <p>(a) Swaps affect the adjustment.</p><p>(b) At year end.</p></div>"""
     plain = indexed_passages(raw, FILING, "Borrowings")
     hedge = indexed_passages(raw, FILING, "Hedge adjustment")

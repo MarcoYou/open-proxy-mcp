@@ -93,7 +93,10 @@ def indexed_passages(raw, filing, keyword, section="", subsection="", offset=0, 
             score += 1
         left = max(0, direct.start() - 280) if direct else 0
         excerpt = ("…" if left else "") + text[left:left + 1400] + ("…" if len(text) > left + 1400 else "")
-        label = " › ".join(h.title for h in stack[-2:]) or "본문"
+        # A preceding bold segment name can belong to the previous table.
+        # Cite the enclosing numbered section and use the actual table caption.
+        headings = [h for h in stack if h.rank <= 3] if table is not None else stack
+        label = " › ".join(h.title for h in headings[-2:]) or ("표 원문" if table is not None else "본문")
         # Pipes separate cells in our output and do not occur in the source HTML.
         target = next((cell.strip() for cell in text.split(" | ") if cell.strip()), text) if node.tag == "tr" else text
         url = source_url(node, filing["url"], target[:85])
