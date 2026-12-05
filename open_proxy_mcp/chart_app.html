@@ -643,6 +643,7 @@ function workbookButton(file) {
   return control;
 }
 let watchTimer, watchRequest, hostTools = false, watchSequence = 0, updatePortfolio;
+let bridgeLinks = false, sourceLinkId = 0;
 let bridgeMessage = false, bridgeTools = false, hostMessage = false, hostSampling = false, requestedBatch = "", samplingBusy = false, samplingClosed = false;
 const bridgeReplies = new Map();
 const attemptedSampling = new Set();
@@ -1282,6 +1283,15 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
     link.href = url.href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
+    link.addEventListener("click", event => {
+      if (typeof window.openai?.openExternal === "function") {
+        event.preventDefault();
+        window.openai.openExternal({href: link.href});
+      } else if (bridgeLinks) {
+        event.preventDefault();
+        post({id: "sec-source-" + (++sourceLinkId), method: "ui/open-link", params: {url: link.href}});
+      }
+    });
     sources.append(link);
   }
   const notes = chart.notes || [];
@@ -1325,6 +1335,7 @@ window.addEventListener("message", event => {
   }
   if (msg.id === 1 && msg.result && !ready) {
     hostName=String(msg.result.hostInfo?.name || "");
+    bridgeLinks=Boolean(msg.result.hostCapabilities?.openLinks);
     bridgeTools=Boolean(msg.result.hostCapabilities?.serverTools);
     hostTools=bridgeTools || typeof window.openai?.callTool==="function";
     bridgeMessage=Boolean(msg.result.hostCapabilities?.message?.text);
