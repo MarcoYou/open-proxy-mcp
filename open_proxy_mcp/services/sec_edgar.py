@@ -98,14 +98,14 @@ async def submissions(client, cik, cutoff, *, earliest=None, accession=""):
     rows = recent_filings(cik, history["recent"], cutoff)
     if not rows or (earliest and min(history["recent"]["filingDate"], default=cutoff) > earliest) or (
             accession and not any(r["accession"] == accession for r in rows)):
-        for file in history.get("files", []):
+        for file in sorted(history.get("files", []), key=lambda f: f["filingTo"], reverse=True):
             if file["filingFrom"] > cutoff or (earliest and file["filingTo"] < earliest):
                 continue
             if not re.fullmatch(r"CIK\d{10}-submissions-\d+\.json", file["name"]):
                 continue
             page = await read(client, DATA + "/submissions/" + file["name"], json_data=True)
             rows.extend(recent_filings(cik, page, cutoff))
-            if not accession or any(r["accession"] == accession for r in rows):
+            if (not earliest or file["filingFrom"] <= earliest) and (not accession or any(r["accession"] == accession for r in rows)):
                 break
     return data["name"], sorted(rows, key=lambda f: (f["filed"], f["accession"]), reverse=True)
 

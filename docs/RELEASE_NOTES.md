@@ -4,6 +4,8 @@ OpenProxy MCP의 버전별 변경 이력입니다. [English](RELEASE_NOTES_ENG.m
 
 ## 2026-12-05
 
+- SEC 공시에서 MD&A와 하위 절, 재무제표 주석과 표 각주를 열고 전기 경영진 설명과 위임장 지분 변화를 비교할 수 있습니다.
+
 미국 회사의 분기 실적에 SEC 근거를 표시하고, 제출 지연 사유와 실적발표 첨부를 읽을 수 있습니다. [us_filings](../wiki/tools/us_filings.md)
 
 미국 기업 분기 매출·영업이익과 미국 주가·지수·국채 수익률을 요청 시 조회해 채팅에 숫자·차트·표로 표시합니다. [us_market](../wiki/tools/us_market.md)

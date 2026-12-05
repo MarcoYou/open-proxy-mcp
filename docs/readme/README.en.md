@@ -117,6 +117,9 @@ Explore US quarterly results in a chart or table, then open the filing behind a 
 - [Which gained more over the past year, Samsung Electronics or SK hynix? How did each compare with the KOSPI?](../../wiki/tools/performance_analysis.md)
 
 - [How have NVIDIA’s quarterly revenue and operating income changed?](../../wiki/tools/us_market.md)
+- [What drove earnings according to NVIDIA’s management, and how did Jensen Huang’s disclosed stake change?](../../wiki/tools/us_filings.md)
+- [How do dividends and buybacks differ across Alphabet’s share classes?](../../wiki/tools/us_filings.md)
+- [Show iPhone and Services sales in Apple’s revenue note.](../../wiki/tools/us_filings.md)
 - [Where did the company report that operating income?](../../wiki/tools/us_filings.md)
 
 </details>

@@ -117,6 +117,9 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 - [지난 1년 삼성전자랑 SK하이닉스 중 누가 더 올랐어? 코스피랑도 비교해줘.](wiki/tools/performance_analysis.md)
 
 - [엔비디아 분기별 매출이랑 영업이익 어떻게 변했어?](wiki/tools/us_market.md)
+- [엔비디아 경영진이 실적 변화를 어떻게 설명했고, 젠슨 황 지분은 어떻게 바뀌었어?](wiki/tools/us_filings.md)
+- [알파벳 A·B·C주는 배당과 자사주 매입이 어떻게 달라?](wiki/tools/us_filings.md)
+- [애플 매출 주석에서 아이폰과 서비스 매출을 보여줘.](wiki/tools/us_filings.md)
 - [그 영업이익을 회사가 발표한 자료로 보여줘.](wiki/tools/us_filings.md)
 
 </details>

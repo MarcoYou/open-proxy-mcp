@@ -117,6 +117,9 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - [过去一年三星电子和 SK 海力士谁涨得更多？跟同期 KOSPI 指数比呢？](../../wiki/tools/performance_analysis.md)
 
 - [英伟达的季度营收和营业利润有什么变化？](../../wiki/tools/us_market.md)
+- [英伟达管理层如何解释业绩变化？黄仁勋披露的持股比例有何变化？](../../wiki/tools/us_filings.md)
+- [Alphabet 的 A、B、C 类股票在分红和回购上有什么区别？](../../wiki/tools/us_filings.md)
+- [从苹果财报的收入附注中查看 iPhone 和服务收入。](../../wiki/tools/us_filings.md)
 - [这个营业利润来自公司发布的哪份材料？](../../wiki/tools/us_filings.md)
 
 </details>
