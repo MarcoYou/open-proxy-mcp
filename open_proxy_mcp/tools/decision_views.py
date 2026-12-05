@@ -10,6 +10,7 @@ from open_proxy_mcp.services.performance_analysis import build_performance_paylo
 from ._charts import render_for_chat
 from ._meeting_views import MeetingText
 from .shareholder_meeting_notice import shareholder_meeting_notice
+from .trading import us_market
 
 
 def common_returns(reports, benchmark):
@@ -98,6 +99,8 @@ async def screen_audit_reelections(year: int = 0, page: int = 1) -> str:
 
 
 def register_tools(mcp):
+    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                                        idempotentHint=True, openWorldHint=True))(us_market)
     annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
     for fn in (quarterly_earnings, compare_stock_returns, meeting_agenda, screen_audit_reelections):
         mcp.tool(annotations=annotations)(fn)

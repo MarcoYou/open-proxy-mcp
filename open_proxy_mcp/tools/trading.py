@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from mcp.types import ToolAnnotations
-
 from open_proxy_mcp.macro_series import resolve as resolve_macro
 from open_proxy_mcp.services.macro_history import build_macro, render_macro
 from open_proxy_mcp.services.us_market import build_us_market, render_us_market
@@ -376,8 +374,6 @@ async def us_market(company: str, scope: Literal["us_financials", "us_price"],
 
 
 def register_tools(mcp):
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
-                                        idempotentHint=True, openWorldHint=True))(us_market)
 
     @mcp.tool()
     async def trading_data(company: str = "", scope: str = "firm", format: str = "md",
