@@ -183,6 +183,7 @@ def test_quarterly_fallback_uses_sec_evidence_only_when_source_allows_it(monkeyp
     assert "SEC EDGAR · USD" in recovered and chart["svg"]
     assert chart["table"]["rows"][0] == ["2026-09-30", "1,100", "0", "매출 · SEC 정기보고서 / 영업이익 · SEC 정기보고서"]
     assert chart["filingSources"][0]["url"].endswith("example.htm")
+    assert [s["sources"] for s in chart["market"]["series"]] == [["SEC"], ["SEC"]]
     for scope in ("us_financials", "us_price"):
         result = asyncio.run(tool("GOOGL", scope, source="yahoo"))
         assert "요청량을 제한" in result.widget_meta["opm/chartStatus"]

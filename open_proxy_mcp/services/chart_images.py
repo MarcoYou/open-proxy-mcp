@@ -135,6 +135,12 @@ def _us_market(payload):
                     "points": [[i, row[k] / scale if _number(row[k]) else None] for i, row in enumerate(shown)],
                     "columns": [j + 1] if financials else list(range(1, len(head)))}
                    for j, (name, k) in enumerate(zip(names, fields))]}
+    if financials:
+        for series, metric in zip(fig.chart_marks.market["series"], fields):
+            series["sources"] = list(dict.fromkeys(
+                "SEC" if metric in (row.get("evidence") or {}) or data.get("source") == "SEC EDGAR" else "Yahoo Finance"
+                for row in shown if _number(row.get(metric))
+            ))
     groups = [fig.chart_marks.group(
         row["date"], row["date"] + " · " + " / ".join(
             f"{name} {formatted(row[k])} {unit}" for name, k in zip(names, fields)) + (" · " + sources(row) if has_sec else "")
@@ -193,7 +199,7 @@ def _us_compare(payload):
             ref = s["points"][base]
             values = [100 * (v / ref - 1) if v is not None else None for v in values]
         width = 1 + int("weekly_changes" in s) + int(bool(base or s["price"]))
-        fig.chart_marks.market["series"].append({"label": s["label"], "unit": "수익률 (%)" if base else s["unit"],
+        fig.chart_marks.market["series"].append({"label": s["label"], "sources": feeds if s["unit"] == "%p" else [s["source"].split(" · ")[0]], "unit": "수익률 (%)" if base else s["unit"],
             "points": list(zip(places, values)), "columns": list(range(column, column + width))})
         column += width
         ax.plot([x[i] for i in places], [v if v is not None else nan for v in values],
@@ -904,6 +910,20 @@ def _render_single_chart(name, payload):
         marks = fig.chart_marks.export(canvas, fig._suptitle.get_text())
         if name in {"us_market", "us_compare", "compared_returns"}:
             marks["market"] = fig.chart_marks.market
+        if "market" in marks:
+            # The human-facing description can include a feed definition in addition to its name.
+            marks["copySources"] = [s for s in marks["market"]["source"].split(" · ")
+                                    if s and s != "미국 연방준비제도"]
+        elif name == "performance_analysis":
+            total_return = payload["data"]["coverage"]["dividend"]["basis"] == "total"
+            marks["copySources"] = ["KRX", "DART"] if total_return else ["KRX"]
+        elif name == "shareholder_meeting_results" and (payload["data"].get("results") or {}).get("source") == "kind_scraping":
+            marks["copySources"] = ["KIND"]
+        else:
+            marks["copySources"] = ["DART"]
+        fig._suptitle.set_gid("opm-view-title")
+        if fig._supxlabel is not None:
+            fig._supxlabel.set_gid("opm-view-note")
         marks["table"] = {**fig.chart_marks.table, "caption": summary.split("\n", 1)[0].replace("**", "")}
         if name in {"quarterly_performance", "quarterly_amounts"}:
             marks["quarterly"] = fig.chart_marks.quarterly

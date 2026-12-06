@@ -398,7 +398,8 @@ function displayTable(table, title) {
   el("data-table").replaceChildren(element);
 }
 function chartMode(tableOpen) {
-  opmFigureCopy(el("chart"),el("chart-heading")).hidden=tableOpen;
+  const copy=el("chart-heading").querySelector(".figure-copy");
+  if (copy) copy.hidden=tableOpen;
   el("drawing").hidden = tableOpen;
   el("data-table").hidden = !tableOpen;
   el("as-chart").setAttribute("aria-pressed", String(!tableOpen));
@@ -621,7 +622,7 @@ function tally(groups, subtitle) {
     cells.append(cell);
   }
   panel.append(cells,distribution(counts),textNode("p",subtitle,"muted"));
-  opmFigureCopy(panel,cells);
+  opmFigureCopy(panel,cells,".vote-counts,.distribution",()=>["DART"]);
   return panel;
 }
 function publicationFrame(publication) {
@@ -940,7 +941,7 @@ function renderPortfolio(root, view) {
   }
   updateHeader();
   root.replaceChildren(panel);
-  opmFigureCopy(root,heading);
+  opmFigureCopy(panel,heading,".company-mix,.issue-filters",()=>roster.some(r=>r.receipt) ? ["DART"] : []);
 
   if (view.invalid_records) root.append(textNode("p",`이 연결에서 확인되지 않은 기록 ${view.invalid_records}건`,"muted"));
   const controls=textNode("div","","portfolio-controls");
@@ -1500,12 +1501,13 @@ function renderContractFlow(view) {
     draw();
   };
   function draw() {
-    opmFigureCopy(root,root.querySelector("h2")).hidden=tableMode;
     width = Math.max(280,root.clientWidth);
     center.value=focus; toggle.textContent=tableMode?"관계도 보기":"표 보기";
     caption.hidden=legend.hidden=expand.hidden=amountToggle.hidden=tableMode;
     const core=coreParties();
     const shown=showAll?edges:edges.filter(e=>isCoreEdge(e,core));
+    opmFigureCopy(root,root.querySelector("h2"),".flow-legend,.flow-map",
+      ()=>shown.flatMap(edge=>[edge.source_url,edge.supporting_source_url])).hidden=tableMode;
     expand.textContent=showAll?"핵심 관계":"전체 관계";
     expand.hidden=edges.every(e=>isCoreEdge(e,core));
     const statuses=new Set(shown.map(e=>e.status));
@@ -1738,6 +1740,7 @@ function drawMarket(chart) {
       redraw();
     }, true);
     control.setAttribute("aria-label", s.label);
+    control.dataset.series=i;
     control.style.setProperty("--series-color", color(i));
     const name = textNode("span", s.label.replace("(월평균)",""), "series-name"), value = textNode("strong",""), change = textNode("small","");
     control.append(name,value,change);
@@ -1939,6 +1942,11 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
   el("agenda").hidden = el("charter").hidden = true;
   el("chart-switch").hidden = !chart.table;
   if (chart.table) displayTable(chart.table, chart.table.caption || chart.title);
+  opmFigureCopy(el("chart"),el("chart-heading"),native ? ".market-legend,.market-canvas" : "#plot",()=>{
+    const checked = [...el("market-chart").querySelectorAll(".market-legend [aria-pressed=true]")];
+    const feeds = native ? checked.flatMap(b=>chart.market.series[Number(b.dataset.series)]?.sources || []) : [];
+    return feeds.length ? feeds : chart.copySources || [chart.market?.source,chart.quarterly?.source?.includes("DART") ? "DART" : ""].filter(Boolean);
+  });
   chartMode(tableOpen);
   el("market-chart").hidden = !native;
   el("legacy-drawing").hidden = native;

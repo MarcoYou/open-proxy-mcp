@@ -110,7 +110,6 @@ function drawChart(group, domainMax=0){
   const caption=el("figcaption",metric+" "+(targeted?(actual?"목표와 실적":"목표"):"실적"));
   if(basis)caption.append(el("small"," · "+basis));
   fig.append(caption);
-  opmFigureCopy(fig,caption);
 
   const min=Math.min(0,...points.map(p=>p.low)),max=Math.max(0,domainMax,...points.map(p=>p.high));
   const rough=((max-min)||1)/4,order=10**Math.floor(Math.log10(rough));
@@ -121,6 +120,7 @@ function drawChart(group, domainMax=0){
   const scale=unit==="원" && peak>=1e12?[1e12,"조원"]:unit==="원" && peak>=1e8?[1e8,"억원"]:[1,unit];
   const fmt=new Intl.NumberFormat("ko-KR",{maximumFractionDigits:2,maximumSignificantDigits:6});
   caption.append(el("small"," · "+scale[1]));
+  opmFigureCopy(fig,caption,".chart-scroll",()=>points.map(p=>p.source),scale[1]);
   const scroll=el("div",null,"chart-scroll"),frame=el("div",null,"plot-frame");
   frame.style.setProperty("--count",points.length);
   frame.style.minWidth=(52+points.length*88)+"px";
@@ -159,12 +159,19 @@ function won(n){
 const fy=ys=>ys?.length?(ys.length===1?"FY"+ys[0]:ys[0]+"–"+ys.at(-1)+"년"):"기간 미확인";
 const outlookRange=g=>g.low===g.high?won(g.low):won(g.low)+" – "+won(g.high);
 const pctLabel=n=>n.toLocaleString("ko-KR",{maximumFractionDigits:1})+"%";
+function policySources(policy){
+  const inputs=(policy.inputs || []).filter(i=>i.value!=null);
+  return [policy.source,policy.outlook?.source,policy.outlook?.bridge_source,
+    ...(!policy.outlook && policy.progress?.waterfall.basis!=="activity_only" ? inputs.map(i=>i.source || (i.estimate ? "컨센서스" : "")) : []),
+    ...(policy.progress?.waterfall?.activity || []).flatMap(a=>a.sources || []),
+    ...(policy.evidence || []).flatMap(a=>a.sources || [])];
+}
 function flowChart(policy){
   const flow=policy.progress.waterfall,onlyActivity=flow.basis==="activity_only",partial=flow.basis==="known_inputs";
   const fig=el("figure",null,"fund-chart");
   const title=fy(policy.years)+" 환원재원 워터폴";
   fig.append(el("figcaption",title));
-  opmFigureCopy(fig,fig.firstElementChild);
+  opmFigureCopy(fig,fig.firstElementChild,".period-legend,.flow-scroll",()=>policySources(policy));
   if(onlyActivity)fig.append(el("p","총재원이 확인되지 않아 공시에 나온 환원액만 누적했습니다.","muted"));
   const outlook=policy.outlook;
   const estimated=flow.estimated ?? (!onlyActivity && Boolean(outlook || policy.estimate));
@@ -193,8 +200,11 @@ function flowChart(policy){
       line.append(" ",link("목표 공시",b.source));fig.append(line);
     }
   }
-  const unit=el("small","진한 초록은 집행 완료, 빗금은 집행 증빙을 기다리는 결의입니다.");
-  fig.append(unit);
+  const legend=el("div",null,"period-legend");
+  for(const [name,style] of [["집행 완료","paid"],["결의 후 미집행","voted"]]){
+    const key=el("span"); key.append(el("i",null,style),document.createTextNode(name)); legend.append(key);
+  }
+  fig.append(legend);
   const groups=[],direction=onlyActivity?1:-1;
   let level=flow.opening??0;
   const openingLabel=estimated?"추정 재원":partial?"실적 기준 재원":policy.threshold==="하한"?"기간 재원 하한":"기간 재원";
@@ -266,7 +276,8 @@ function cycleBalance(progress,endYear){
 }
 function periodRows(policy,options){
   const progress=policy.progress,years=progress.annual,cycle=options.rollup==="policy";
-  const full={basis:"policy_total",amount:policy.outlook?progress.waterfall.opening:policy.target,estimate:!!policy.outlook||policy.estimate,threshold:policy.threshold,source:policy.outlook?.source||policy.source};
+  const full={basis:"policy_total",amount:policy.outlook?progress.waterfall.opening:policy.target,estimate:!!policy.outlook||policy.estimate,threshold:policy.threshold,source:policy.outlook?.source||policy.source,
+    input_sources:policy.outlook ? [policy.outlook.bridge_source] : (policy.inputs || []).filter(i=>i.value!=null).map(i=>i.source || (i.estimate ? "컨센서스" : ""))};
   const basis=y=>options.basis==="modeled"?(y.modeled||y.disclosed):(y.disclosed||y.modeled);
   if(options.period==="year")return years.map(y=>{
     const point={...y,label:"FY"+y.year,benchmark:cycle?full:basis(y)};
@@ -310,7 +321,9 @@ function progressBars(points,unit,caption){
   const ticks=Math.ceil(peak/factor/step),ceiling=ticks*step*factor;
   const fig=el("figure",null,"period-chart");
   const title=el("figcaption",caption);title.append(el("small"," · "+symbol));fig.append(title);
-  opmFigureCopy(fig,title);
+  opmFigureCopy(fig,title,".period-legend,.chart-scroll",()=>points.flatMap(p=>[
+    ...(p.sources || []),pct ? p.benchmark?.source : "",...(pct ? p.benchmark?.input_sources || [] : [])
+  ]),symbol);
   const legend=el("div",null,"period-legend");
   for(const [series,css] of [["집행 완료","paid"],["결의 포함","voted"]]){
     const item=el("span");item.append(el("i",null,css),document.createTextNode(series));legend.append(item);
@@ -514,7 +527,7 @@ function fundingView(f,selection,references){
       if(!p.progress){
       const fig=el("figure",null,"fund-chart");
       fig.append(el("figcaption",(p.estimate?"컨센서스 추정 재원":p.kind==="amount"?"회사 공시 목표":"산식 기준 재원")+" · "+won(p.target)+(p.target_high!=null?" – "+won(p.target_high):p.threshold==="하한"?" 이상":"")));
-      opmFigureCopy(fig,fig.firstElementChild);
+      opmFigureCopy(fig,fig.firstElementChild,".fund-bars",()=>policySources(p));
       if(p.reason)fig.append(el("p",p.reason,"warn"));
       const bars=el("div",null,"fund-bars");
       const amounts=[[p.rate_high?"재원 하단":"재원 기준",p.target,"pool"],["집행 완료",p.executed,"paid"],["결의 확인",p.approved,"voted"],[p.rate_high?"하단까지 잔여":"결의 반영 후 잔여",p.remaining,"left"]];

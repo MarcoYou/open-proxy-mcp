@@ -118,6 +118,8 @@ def multiyear_progress(policy, policies, ledger=()):
                 executed,
                 approved,
                 estimate=target["estimate"],
+                input_sources=[i.get("source") or ("컨센서스" if i.get("estimate") else "")
+                               for i in target.get("inputs", []) if i.get("value") is not None],
                 threshold=target["threshold"],
                 date=target["date"],
             )
@@ -131,6 +133,7 @@ def multiyear_progress(policy, policies, ledger=()):
                 executed,
                 approved,
                 estimate=value["estimate"],
+                input_sources=[value.get("source") or ("컨센서스" if value["estimate"] else "")],
                 date=value["as_of"],
                 input=value["value"],
                 rate=policy["rate"],
