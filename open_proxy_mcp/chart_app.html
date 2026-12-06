@@ -1472,7 +1472,18 @@ function renderContractFlow(view) {
       points.set(id,{x:isHub?cx:cx+rx*Math.cos(angle),y:isHub?cy:cy+ry*Math.sin(angle),w,h:isHub?34:29,name});
     }
     place(focus,0);
-    ring.forEach((id,i)=>place(id,ring.length<=2 ? i*Math.PI : -Math.PI/2+2*Math.PI*i/ring.length));
+    const rightCount=Math.ceil((ring.length-2)/2);
+    ring.forEach((id,i)=>{
+      let angle=ring.length<=2 ? i*Math.PI : -Math.PI/2+2*Math.PI*i/ring.length;
+      if (ring.length>4) {
+        // One company at each pole, with even vertical spacing down either side.
+        // Two adjacent labels at the bottom of a narrow ellipse can hide the arrow between them.
+        const bottom=rightCount+1;
+        angle=i<=bottom ? Math.asin(-1+2*i/bottom)
+                        : Math.PI-Math.asin(1-2*(i-bottom)/(ring.length-bottom));
+      }
+      place(id,angle);
+    });
     const pairs=new Map();
     for (const bundle of bundles.values()) {
       if (!points.has(bundle.from) || !points.has(bundle.to)) continue;
@@ -1489,41 +1500,46 @@ function renderContractFlow(view) {
       node.addEventListener("click",fn);
       node.addEventListener("keydown",ev=>{if (ev.key==="Enter" || ev.key===" ") {ev.preventDefault();fn();}});
     }
-    for (const group of pairs.values()) group.forEach((b,i)=>{
-      const a=points.get(b.from),z=points.get(b.to),dx=z.x-a.x,dy=z.y-a.y;
-      const length=Math.hypot(dx,dy), nx=-dy/length,ny=dx/length;
-      const mx=(a.x+z.x)/2,my=(a.y+z.y)/2;
-      let bend=(i-(group.length-1)/2)*Math.min(31,112/group.length)*(b.from<b.to?1:-1);
-      if (b.from!==focus && b.to!==focus) {
-        const dist=(mx-cx)*nx+(my-cy)*ny;
-        if (Math.abs(dist)<58) bend+=(dist>=0?1:-1)*(120-2*Math.abs(dist));
-      }
-      // Route around unrelated companies so a crossing cannot suggest a third party to a contract.
-      const obstacles=[...points.values()].filter(p=>p!==a && p!==z);
-      let d="",best=Infinity;
-      for (const shift of [0,24,-24,48,-48,80,-80,120,-120,172,-172]) {
-        const qx=mx+nx*(bend+shift),qy=my+ny*(bend+shift);
-        const start=port(a,qx,qy),end=port(z,qx,qy);
-        let penalty=0;
-        for (let tick=1;tick<24;tick++) {
-          const t=tick/24,u=1-t;
-          const x=u*u*start[0]+2*u*t*qx+t*t*end[0],y=u*u*start[1]+2*u*t*qy+t*t*end[1];
-          if (x<2 || x>width-2 || y<2 || y>h-2) penalty+=2;
-          if (obstacles.some(p=>Math.abs(x-p.x)<p.w/2+3 && Math.abs(y-p.y)<p.h/2+3)) penalty++;
+    for (const group of pairs.values()) {
+      const usedControls=[];
+      group.forEach((b,i)=>{
+        const a=points.get(b.from),z=points.get(b.to),dx=z.x-a.x,dy=z.y-a.y;
+        const length=Math.hypot(dx,dy), nx=-dy/length,ny=dx/length;
+        const mx=(a.x+z.x)/2,my=(a.y+z.y)/2;
+        let bend=(i-(group.length-1)/2)*Math.min(31,112/group.length)*(b.from<b.to?1:-1);
+        if (b.from!==focus && b.to!==focus) {
+          const dist=(mx-cx)*nx+(my-cy)*ny;
+          if (Math.abs(dist)<58) bend+=(dist>=0?1:-1)*(120-2*Math.abs(dist));
         }
-        if (penalty<best) {
-          best=penalty; d="M"+start.join(" ")+" Q"+qx+" "+qy+" "+end.join(" ");
-          if (!penalty) break;
+        // Route around unrelated companies so a crossing cannot suggest a third party to a contract.
+        const obstacles=[...points.values()].filter(p=>p!==a && p!==z);
+        let d="",best=Infinity,control;
+        for (const shift of [0,24,-24,48,-48,80,-80,120,-120,172,-172]) {
+          const qx=mx+nx*(bend+shift),qy=my+ny*(bend+shift);
+          const start=port(a,qx,qy),end=port(z,qx,qy);
+          // Keep reciprocal arrows independently tappable through the middle of the curve.
+          let penalty=usedControls.some(q=>Math.hypot(q.x-qx,q.y-qy)<30)?50:0;
+          for (let tick=1;tick<24;tick++) {
+            const t=tick/24,u=1-t;
+            const x=u*u*start[0]+2*u*t*qx+t*t*end[0],y=u*u*start[1]+2*u*t*qy+t*t*end[1];
+            if (x<2 || x>width-2 || y<2 || y>h-2) penalty+=2;
+            if (obstacles.some(p=>Math.abs(x-p.x)<p.w/2+3 && Math.abs(y-p.y)<p.h/2+3)) penalty++;
+          }
+          if (penalty<best) {
+            best=penalty; control={x:qx,y:qy}; d="M"+start.join(" ")+" Q"+qx+" "+qy+" "+end.join(" ");
+            if (!penalty) break;
+          }
         }
-      }
-      const cls=b.from===focus || b.to===focus ? "flow-connection" : "flow-connection secondary";
-      const paths=svgElement("g",{class:cls,tabindex:0,role:"button","data-edges":b.indices.join(","),"aria-label":picker.options[b.indices[0]].text});
-      const [color,dash]=flowStyle[b.status] || flowStyle.intent;
-      paths.append(svgElement("path",{d,stroke:color,"stroke-dasharray":dash,"marker-end":"url(#flow-tip-"+b.status+")",class:"flow-stroke"}),
-        svgElement("path",{d,class:"flow-hit"}));
-      activate(paths,()=>selectEdge(b.indices.includes(selected)?selected:b.indices[0]));
-      svg.append(paths);
-    });
+        usedControls.push(control);
+        const cls=b.from===focus || b.to===focus ? "flow-connection" : "flow-connection secondary";
+        const paths=svgElement("g",{class:cls,tabindex:0,role:"button","data-edges":b.indices.join(","),"aria-label":picker.options[b.indices[0]].text});
+        const [color,dash]=flowStyle[b.status] || flowStyle.intent;
+        paths.append(svgElement("path",{d,stroke:color,"stroke-dasharray":dash,"marker-end":"url(#flow-tip-"+b.status+")",class:"flow-stroke"}),
+          svgElement("path",{d,class:"flow-hit"}));
+        activate(paths,()=>selectEdge(b.indices.includes(selected)?selected:b.indices[0]));
+        svg.append(paths);
+      });
+    }
     for (const [id,p] of points) {
       const node=svgElement("g",{class:"flow-company"+(id===focus?" is-hub":""),transform:"translate("+p.x+" "+p.y+")",tabindex:0,role:"button","aria-label":p.name+" 중심으로 보기"});
       const title=svgElement("title",{}); title.textContent=p.name;
