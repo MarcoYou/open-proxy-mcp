@@ -1,5 +1,6 @@
 """Trace counterparties from a single issuer and return the public relationship widget."""
 import asyncio
+from collections import Counter
 import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -24,7 +25,18 @@ ANNOUNCEMENTS = (
     ("2026-02-27", AWS, "OpenAI", "Amazon", "purchase_commitment", "추가 USD 100 billion", "오픈AI가 AWS와 맺은 기존 클라우드 계약을 8년간 확대하기로 발표한 증액분."),
     ("2025-11-18", AZURE, "NVIDIA", "Anthropic", "investment_commitment", "최대 USD 10 billion", "엔비디아가 앤트로픽에 투자하기로 한 상한. 회사 공동 발표 기준."),
     ("2025-11-18", AZURE, "Microsoft", "Anthropic", "investment_commitment", "최대 USD 5 billion", "마이크로소프트가 앤트로픽에 투자하기로 한 상한. 회사 공동 발표 기준."),
-    ("2025-11-18", AZURE, "Anthropic", "Microsoft", "purchase_commitment", "USD 30 billion", "앤트로픽이 마이크로소프트 Azure 컴퓨팅 용량을 구매하기로 약정했다."),
+    ("2025-11-18", AZURE, "Anthropic", "Microsoft", "purchase_commitment", "USD 30 billion", "Azure 용량 300억 달러 구매 약정과 최대 1GW의 추가 용량 계약을 발표했다."),
+)
+# Signed historical orders and completed issuances may drop out of the latest
+# periodic report. Index both the event and the filing date used to substantiate it.
+ARCHIVED_CONTRACTS = (
+    ContractEdge(payer="NVIDIA", recipient="CoreWeave", status="purchase_commitment", amount="초기 $6.3 billion",
+                 terms="서비스 인도·가용성 조건 충족 시 2032년 4월까지 미판매 잔여 용량을 구매. 최초 주문서 가치이며 누적 지급액은 공개하지 않았다.",
+                 source_date="2025-09-15", source_url="https://www.sec.gov/Archives/edgar/data/1769628/000176962825000047/crwv-20250909.htm"),
+    ContractEdge(payer="CoreWeave", recipient="OpenAI", status="noncash", amount="$350 million",
+                 terms="2025년 3월 31일 보통주 875만 주를 주당 40달러로 발행. 코어위브가 대가로 받은 현금은 없다. 투자설명서에서 배정 대상과 발행 조건을 확인할 수 있다.",
+                 source_date="2025-05-15", source_url="https://www.sec.gov/Archives/edgar/data/1769628/000176962825000014/crwv-20250331.htm",
+                 supporting_source_url="https://www.sec.gov/Archives/edgar/data/1769628/000119312525067651/d899798d424b4.htm"),
 )
 NAMES = {"NVDA": "NVIDIA", "MSFT": "Microsoft", "AMZN": "Amazon", "CRWV": "CoreWeave",
          "TSLA": "Tesla", "ORCL": "Oracle", "오픈AI": "OpenAI", "오픈에이아이": "OpenAI",
@@ -36,7 +48,7 @@ def connected(edges, focus):
     peers = {p.casefold() for e in direct for p in (e.payer, e.recipient)}
     result, seen = [], set()
     for edge in [*direct, *edges]:
-        identity = (edge.payer.casefold(), edge.recipient.casefold(), edge.status, edge.terms)
+        identity = (edge.payer.casefold(), edge.recipient.casefold(), edge.status, edge.terms, edge.period, edge.amount)
         if identity not in seen and peers.intersection((identity[0], identity[1])):
             result.append(edge)
             seen.add(identity)
@@ -81,30 +93,42 @@ async def company_money_flows(company: str, as_of: date | None = None) -> CallTo
             focus, found, warnings = await discover(client, company, cutoff.isoformat(), name)
         except sec.SecError as exc:
             return CallToolResult(is_error=True, content=[TextContent(type="text", text=str(exc))])
-        edges = [ContractEdge(**e) for e in found] + announcements
+        edges = [ContractEdge(**e) for e in found] + announcements + [e for e in ARCHIVED_CONTRACTS if e.source_date <= cutoff]
         initial = connected(edges, focus)
-        # Follow one directly identified party to its own latest periodic report.
-        # Prefer a listed peer and only keep transactions involving that peer.
-        by_name = {v.casefold(): k for k, v in NAMES.items() if k.isascii() and k.isupper()}
-        peers = dict.fromkeys(p for e in initial if focus.casefold() in (e.payer.casefold(), e.recipient.casefold())
-                              for p in (e.payer, e.recipient) if p.casefold() != focus.casefold())
-        ordered = sorted(peers, key=lambda p: p.casefold() not in by_name)
-        for peer in ordered[:2] if not warnings else []:
+        if initial and not warnings:
+            # A private customer may name no investor in its own filing. Read the
+            # issuers on both sides of its known transactions, including suppliers
+            # and co-investors reached via that customer.
+            partners = Counter(p for e in initial for p in (e.payer, e.recipient) if p != focus)
+            tickers = {v: k for k, v in NAMES.items() if k.isascii() and k.isupper()}
             try:
-                cik = await sec.issuer(client, by_name.get(peer.casefold(), peer))
-                _, filings = await sec.submissions(client, cik, cutoff.isoformat(), form_filter=lambda f: f in {"10-K", "10-Q", "20-F"})
-                report = next((f for f in filings if f["form"] in {"10-K", "10-Q", "20-F"}), None)
-                if report:
-                    raw = await sec.read(client, report["url"])
-                    extra = await asyncio.to_thread(filing_edges, raw, report, peer)
-                    edges.extend(ContractEdge(**e) for e in extra)
-                break
+                listing = await sec.read(client, sec.WEB + "/files/company_tickers.json", json_data=True)
             except sec.SecError as exc:
-                if exc.status != "not_found":
-                    warnings.append(str(exc))
+                listing = {}
+                warnings.append(str(exc))
+            read_count = 0
+            for peer, _ in partners.most_common():
+                try:
+                    cik = sec.listed_issuer(listing, tickers.get(peer, peer))
+                except sec.SecError:
+                    continue
+                if read_count >= 6:
                     break
+                read_count += 1
+                try:
+                    forms = {"10-K", "10-Q", "20-F", "424B4"}
+                    _, filings = await sec.submissions(client, cik, cutoff.isoformat(), form_filter=forms.__contains__)
+                    report = next((f for f in filings if f["form"] in forms), None)
+                    if report:
+                        raw = await sec.read(client, report["url"])
+                        extra = await asyncio.to_thread(filing_edges, raw, report, peer)
+                        edges.extend(ContractEdge(**e) for e in extra)
+                except sec.SecError as exc:
+                    warnings.append(f"{peer} · {exc}")
+                    if exc.status in {"rate_limited", "access_denied"}:
+                        break
     edges = connected(edges, focus)
-    scope = "조회한 SEC 공시와 날짜가 확인된 회사 발표 기준. 계약 한도와 실제 집행액은 합산하지 않습니다."
+    scope = "조회한 SEC 공시와 날짜가 확인된 회사 발표 기준. 기간 매출과 기말 미수금은 수금액이 아닙니다. 투자 약정과 실제 집행액은 합산하지 않습니다."
     if warnings:
         scope += " 일부 조회 미완료 · " + " ".join(dict.fromkeys(warnings))
     if not edges:

@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from . import sec_edgar as sec
+from .sec_counterparty_notes import counterparty_note_edges
 from .sec_sections import document_blocks, document_root, source_url
 
 
@@ -36,6 +37,7 @@ def filing_edges(raw, filing, issuer):
     for node, paragraph, rank in document_blocks(document_root(raw)):
         if rank or node.tag == "tr":
             continue
+        records.extend(counterparty_note_edges(node, paragraph, filing, issuer))
         for pattern, status, inbound in RULES:
             hit = pattern.search(paragraph)
             if not hit:
@@ -57,6 +59,18 @@ def filing_edges(raw, filing, issuer):
             if len(peer) < 2 or peer.casefold() in {issuer.casefold(), "the", "the company", "company", "us"}:
                 continue
             amount = hit.groupdict().get("amount")
+            if pattern is REVENUE:
+                # A two-period disclosure can give revenue and costs together.
+                # Only label the two amounts immediately preceding "of revenues".
+                periods = re.search(r"[Ii]n the three and nine months ended ([A-Z][a-z]+ \d{1,2}, \d{4}), "
+                                    r"we recognized (" + MONEY + r") and (" + MONEY + r") of revenues?, respectively",
+                                    excerpt)
+                if periods:
+                    for months, value in (("three", periods[2]), ("nine", periods[3])):
+                        records.append(dict(payer=peer, recipient=issuer, status=status, amount=value,
+                                            period=f"{months} months ended {periods[1]}", terms=excerpt,
+                                            source_date=filing["filed"], source_url=source_url(node, filing["url"], hit.group()[:85])))
+                    continue
             if pattern is PLACEMENT:
                 # Confirm who issued the equity before inferring the direction.
                 if not re.search(r"(?:our|[Cc]ompany[’']s|[Rr]egistrant[’']s) (?:Class [AB] )?(?:common|preferred) (?:stock|shares)", excerpt, re.I):

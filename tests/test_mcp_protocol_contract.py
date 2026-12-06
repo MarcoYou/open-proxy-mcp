@@ -134,6 +134,17 @@ def test_company_snapshot_prompt_references_available_tools(client):
     assert references and references <= {t["name"] for t in tools}
 
 
+def test_funding_template_accepts_one_company_and_opens_its_tool(client):
+    listing = _post(client, {"jsonrpc": "2.0", "id": 11, "method": "prompts/list", "params": {}}).json()
+    prompt = next(p for p in listing["result"]["prompts"] if p["name"] == "trace_company_funding")
+    assert prompt["title"] == "기업 간 투자와 서버 대금"
+    assert [(a["name"], a["required"]) for a in prompt["arguments"]] == [("company", True)]
+    result = _post(client, {"jsonrpc": "2.0", "id": 12, "method": "prompts/get",
+                            "params": {"name": prompt["name"], "arguments": {"company": "엔비디아"}}}).json()
+    text = result["result"]["messages"][0]["content"]["text"]
+    assert all(term in text for term in ("엔비디아", "`company_money_flows`", "기말 미수금"))
+
+
 def test_tools_guide_resource_over_the_wire(client):
     """기능 안내가 발견·열람되고, 서빙 중인 도구를 빠짐없이 한 번씩 소개한다."""
     def rpc(method, params):

@@ -29,13 +29,13 @@ def test_as_of_and_upstream_error_remain_visible(monkeypatch):
     async def unavailable(*args, **kwargs):
         raise sec.SecError("access_denied", "SEC 거절")
     monkeypatch.setattr(sec, "read", unavailable)
-    old = asyncio.run(company_money_flows("엔비디아", date(2025, 11, 17)))
+    old = asyncio.run(company_money_flows("엔비디아", date(2025, 4, 1)))
     assert old.is_error and not old.structured_content
     partial = asyncio.run(company_money_flows("엔비디아", date(2025, 11, 18)))
     view = partial.structured_content["contract_flow"]
     assert "일부 조회 미완료" in view["scope"]
     assert all(e["source_date"] <= "2025-11-18" for e in view["edges"])
-    assert {e["recipient"] for e in view["edges"]} == {"Anthropic", "Microsoft"}
+    assert {e["recipient"] for e in view["edges"]} == {"Anthropic", "Microsoft", "CoreWeave", "OpenAI"}
 
 
 def test_same_placement_at_two_reporting_dates_has_one_arrow():
@@ -50,3 +50,24 @@ def test_same_placement_at_two_reporting_dates_has_one_arrow():
     view = connected([note, cash], "Funder")
     assert view == [cash]
     assert str(view[0].supporting_source_url) == str(note.source_url)
+
+
+def test_related_party_quarter_revenue_and_receivable_are_not_cash():
+    html = b"""<p>ExampleCo is a related party. For the three months ended September 30, 2026, we recorded revenue from commercial arrangements with ExampleCo, inclusive of revenue-sharing payments, of $10.0 billion. Accounts receivable from ExampleCo as of September 30, 2026 and June 30, 2026 was $7.2 billion and $6.0 billion, respectively. We have made total funding commitments of $13.0 billion related to our investment, of which $12.0 billion has been funded as of September 30, 2026.</p>"""
+    edges = filing_edges(html, FILING, "Issuer")
+    assert [(e["payer"], e["recipient"], e["status"], e["amount"]) for e in edges] == [
+        ("ExampleCo", "Issuer", "recognized_revenue", "$10.0 billion"),
+        ("ExampleCo", "Issuer", "receivable", "$7.2 billion"),
+        ("Issuer", "ExampleCo", "investment_commitment", "$13.0 billion"),
+        ("Issuer", "ExampleCo", "investment_executed", "$12.0 billion"),
+    ]
+    assert edges[0]["period"].startswith("three months") and edges[1]["period"] == "September 30, 2026"
+    ambiguous = html.replace(b"receivable from ExampleCo", b"receivable from OtherCo")
+    assert len(filing_edges(ambiguous, FILING, "Issuer")) == 2
+
+
+def test_same_pair_separate_cash_and_non_cash_from_historical_filing():
+    from open_proxy_mcp.tools.company_money_flows import ARCHIVED_CONTRACTS, connected
+    edges = connected(ARCHIVED_CONTRACTS, "NVIDIA")
+    assert [(e.payer, e.recipient, e.status) for e in edges] == [
+        ("NVIDIA", "CoreWeave", "purchase_commitment"), ("CoreWeave", "OpenAI", "noncash")]

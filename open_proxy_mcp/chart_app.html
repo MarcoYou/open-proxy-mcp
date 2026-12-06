@@ -1304,10 +1304,10 @@ function useHostForLink(link) {
   });
 }
 const flowLabels = {investment_executed:"투자 집행", cash:"현금 집행", noncash:"주식 등 비현금 교부", investment_commitment:"투자 약정",
-  purchase_commitment:"구매 계약", intent:"의향", guarantee:"보증", recognized_revenue:"매출 인식"};
+  purchase_commitment:"구매 계약", intent:"의향", guarantee:"보증", receivable:"미수금 잔액", financing_available:"미집행 한도", recognized_revenue:"매출 인식"};
 const flowStyle = {investment_executed:["var(--gain)","2 2"], cash:["var(--gain)",""], noncash:["var(--gain)","7 2 1 2"],
   investment_commitment:["var(--accent)","8 4"], purchase_commitment:["var(--accent)","4 4"],
-  intent:["var(--muted)","1 4"], guarantee:["var(--muted)","8 3 1 3"], recognized_revenue:["var(--flow-revenue)","2 3"]};
+  intent:["var(--muted)","1 4"], guarantee:["var(--muted)","8 3 1 3"], receivable:["var(--flow-revenue)","7 3 2 3"], financing_available:["var(--muted)","6 3"], recognized_revenue:["var(--flow-revenue)","2 3"]};
 
 function labelFlowAmount(svg, text) {
   if (!svg) return;
@@ -1388,7 +1388,7 @@ function renderContractFlow(view) {
     selected=index;
     const e=edges[index];
     picker.value=String(index);
-    body.replaceChildren(textNode("strong",e.payer+" → "+e.recipient),textNode("p",flowLabels[e.status]+" · "+(e.amount || "금액은 원문 참조"),"flow-amount"),textNode("p",e.terms));
+    body.replaceChildren(textNode("strong",e.payer+" → "+e.recipient),textNode("p",flowLabels[e.status]+" · "+(e.amount || "금액은 원문 참조"),"flow-amount"),textNode("p",(e.period ? e.period+" · " : "")+e.terms));
     const source=textNode("small",e.source_date+" · ");
     try { if (new URL(e.source_url).protocol==="https:") source.append(contractSource(e.source_url)); } catch {}
     if (e.supporting_source_url) {
@@ -1399,11 +1399,16 @@ function renderContractFlow(view) {
       } catch {}
     }
     body.append(source);
-    const related=bundles.get(JSON.stringify([key(e.payer),key(e.recipient),e.status])).indices;
+    const parties=new Set([key(e.payer),key(e.recipient)]);
+    const related=edges.map((edge,i)=>({edge,i})).filter(({edge})=>parties.has(key(edge.payer)) && parties.has(key(edge.recipient)));
     if (related.length>1) {
       const choices=textNode("div","","chips");
-      choices.setAttribute("aria-label","같은 방향의 거래");
-      for (const j of related) choices.append(button(edges[j].source_date+" · "+(edges[j].amount || "금액은 원문 참조"),()=>selectEdge(j),j===index));
+      choices.setAttribute("role","group");
+      choices.setAttribute("aria-label","두 회사의 거래");
+      for (const {edge,i} of related) {
+        const label=edge.payer+" → "+edge.recipient+" · "+flowLabels[edge.status]+" · "+(edge.amount || "원문 참조");
+        choices.append(button(label,()=>selectEdge(i),i===index));
+      }
       body.append(choices);
     }
     for (const path of surface.querySelectorAll("[data-edges]")) {
@@ -1512,6 +1517,7 @@ function renderContractFlow(view) {
         const length=Math.hypot(dx,dy), nx=-dy/length,ny=dx/length;
         const mx=(a.x+z.x)/2,my=(a.y+z.y)/2;
         let bend=(i-(group.length-1)/2)*Math.min(31,112/group.length)*(b.from<b.to?1:-1);
+        if (!bend && Math.abs(dy)<1) bend=5;
         if (b.from!==focus && b.to!==focus) {
           const dist=(mx-cx)*nx+(my-cy)*ny;
           if (Math.abs(dist)<58) bend+=(dist>=0?1:-1)*(120-2*Math.abs(dist));

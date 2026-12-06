@@ -54,8 +54,12 @@ async def issuer(client, company):
         raise SecError("invalid", "회사명이나 미국 종목 티커를 입력하세요.")
     if re.fullmatch(r"\d{1,10}", query):
         return query.zfill(10)
-    ticker = ALIASES.get(query, query.upper()).replace(".", "-")
     listing = await read(client, WEB + "/files/company_tickers.json", json_data=True)
+    return listed_issuer(listing, query)
+
+
+def listed_issuer(listing, query):
+    ticker = ALIASES.get(query, query.upper()).replace(".", "-")
     company_name = ALIASES.get(query, query).casefold()
     exact_names, partial = set(), set()
     for row in listing.values():

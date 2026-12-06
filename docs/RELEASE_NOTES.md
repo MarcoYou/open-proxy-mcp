@@ -4,6 +4,8 @@ OpenProxy MCP의 버전별 변경 이력입니다. [English](RELEASE_NOTES_ENG.m
 
 ## 2026-12-06
 
+거래 상대의 공시를 함께 읽어 투자 약정·집행과 반대 방향의 기간 매출·기말 미수금을 같은 관계도에서 선택할 수 있습니다.
+
 한 기업의 투자·서버 대금 관계를 상대 회사 공시까지 찾아 클릭 가능한 관계도로 표시합니다. [company_money_flows](../wiki/tools/company_money_flows.md)
 
 ## 2026-12-05

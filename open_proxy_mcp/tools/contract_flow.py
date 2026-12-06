@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 
 
 Party = Annotated[str, Field(min_length=1, max_length=80)]
-Status = Literal["cash", "investment_executed", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee", "recognized_revenue"]
+Status = Literal["cash", "investment_executed", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee", "recognized_revenue", "receivable", "financing_available"]
 
 
 class ContractEdge(BaseModel):
@@ -16,6 +16,7 @@ class ContractEdge(BaseModel):
     recipient: Party
     status: Status = Field(description="cash는 송금·납입 근거가 있는 경우만. 주식 교부는 noncash. 매출만 인식했고 수금은 확인되지 않으면 recognized_revenue.")
     amount: str | None = Field(default=None, max_length=110, description="원문 통화와 상한·합계 범위를 포함. 개별 금액이 공개되지 않았으면 생략.")
+    period: str = Field(default="", max_length=110, description="원문에 표시된 매출 집계기간 또는 잔액·누적 집행 기준일")
     terms: str = Field(min_length=1, max_length=700, description="계약 기간·조건과 실제 지급 확인 범위.")
     source_date: date = Field(description="근거 원문 공개일")
     source_url: HttpUrl = Field(description="이번 분석에서 확인한 SEC 원문 또는 발행사 공식 발표의 HTTPS 링크")
@@ -56,6 +57,6 @@ class ContractFlowQuery(BaseModel):
             view["scope"] = scope
             lines.append(scope)
         if include_edges:
-            lines.extend(f"{e.payer} → {e.recipient} · {e.status} · {e.amount or '원문 참조'} · {e.terms} [{e.source_date}]({e.source_url})" for e in self.edges)
+            lines.extend(f"{e.payer} → {e.recipient} · {e.status} · {e.amount or '원문 참조'} · {e.period} {e.terms} [{e.source_date}]({e.source_url})" for e in self.edges)
         return CallToolResult(content=[TextContent(type="text", text="\n".join(lines))],
                               structured_content={"contract_flow": view}, meta={"opm/contract-flow": view})
