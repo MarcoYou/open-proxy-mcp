@@ -21,6 +21,16 @@
     "threshold_decree": "자산·자본금 임계를 실제로 정하는 대통령령(상법 시행령) 조문. 임계는 법이 아니라 시행령이 정하므로(예: '자산 2조'=시행령 §33) 출처를 명시. 없으면 null(임계 없는 모든 상장사/회사 적용).",
     "paragraphs": "이 개정이 실제로 손댄 항(paragraph) 번호 배열. article 에 '제N항'이 있으면 그 항, 없고 이 배열도 null 이면 조문 전체. law_lookup 이 as_of 기준 시행예정·유예 중인 항을 항 단위로 표시하는 데 쓴다(260903). 원문 <개정 YYYY.M.D> 마커로 대조."
   },
+  "inheritance_and_gift_tax": {
+    "listed_share_valuation": {
+      "article": "제63조 제4항~제6항 및 부칙 제9조",
+      "bill_no": "2223416",
+      "passed_date": "2026-12-02",
+      "effective_date": "2028-01-01",
+      "event": "상속 개시 또는 증여",
+      "source": "https://likms.assembly.go.kr/filegate/servlet/FileGate?bookId=17fd2829-6227-4992-8723-f2a66d7c3b1c&type=1#page=19"
+    }
+  },
   "provisions": [
     {
       "provision_id": "§382의3_이사충실의무_1차",

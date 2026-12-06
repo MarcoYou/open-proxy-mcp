@@ -2,8 +2,8 @@
 type: tool
 title: screener — 전체시장 공시 스크리너 / 아침 디제스트
 domain: action
-updated: 2026-11-28
-scope: [core preset, all, 유형 CSV, 흐름 보기, 기금출연 보기, 정관·발행 보기, 거버넌스단서 보기]
+updated: 2026-12-07
+scope: [core preset, all, 유형 CSV, 흐름 보기, 기금출연 보기, 정관·발행 보기, 거버넌스단서 보기, 주가누르기방지법]
 data_source: [DART OpenAPI list.json (corp_code 無 전체시장 필러) + 일별 시세 저장분 (보관된 최신 거래일의 시총·유니버스 순위, DART 0콜) + 유형별 파서 재사용(details) + 공시 이벤트 원장 dart_events (흐름 보기, DART 0콜)]
 related: [order_contracts, treasury_share, dividend_disclosure, dilutive_issuance, shareholder_meeting_notice, ownership_structure]
 ---
@@ -18,6 +18,29 @@ related: [order_contracts, treasury_share, dividend_disclosure, dilutive_issuanc
 
 개별 tool(order_contracts·dividend_disclosure 등)이 **한 회사를 깊게** 판다면, screener는 **전체시장을 얕게**
 훑어 "무엇이 떴나"를 싸게 답한다. 거버넌스는 유형의 부분집합 — 범용 공시 디제스트다.
+
+## 주가누르기방지법 사전 점검
+
+“거래소 저PBR 명단에 없어도 상속·증여 때 주식 평가를 따져볼 회사가 있어?”라고 물으면 코스피와 코스닥을 함께 조회한다. “업종 순위 예외 기준을 간신히 넘긴 곳만 보여줘”에서는 회사별 반기 순위와 근거 공시를 펼쳐볼 수 있다. 거래소 지정 명단 자체는 [거래소 공식 명단](value_up.md#거래소-공식-명단)에서 조회한다.
+
+| 원하는 결과 | 조사 대상 |
+|---|---|
+| 분기말 공표 PBR이 0.80 미만인 회사 | `candidates` |
+| 최근 여섯 반기 중 업종 상위 절반을 세 번 이상 관측 | `peer` |
+| 여섯 반기 모두 순위 확인, 상위 절반 정확히 세 번 | `borderline` |
+| 여섯 반기 모두 하위 25% 밖이고 밸류업 공시 또는 주당배당 증가를 확인 | `returns` |
+| 자본잠식·회생·파산을 사유로 한 거래소 관리종목 지정 | `distress` |
+| 여섯 반기와 관련 자료를 조회했고 가격 후보에 공개 예외 단서 미확인 | `review` |
+| 지표 누락, 반올림 경계, 반기·배당 자료 부족 등 | `unknown` |
+| 개별 상속·증여 건에 대해 검수된 공개 결정 | `applied`, `exempt` |
+
+화면은 `display_chart(query={"kind":"tax_screen"})`으로 연다. 데이터는 `screener(view="주가누르기방지법", tax_filters={...}, format="json")`에서 같은 기준으로 제공한다. `group`과 시장, 업종, 회사명·종목코드, PBR 범위, 주당배당 증가, 거래소 지정 여부를 조합한다. `designated=false`는 해당 시장 명단을 실제로 읽었을 때만 일치한다. 지정 명단에만 있는 회사는 가격을 미확인으로 표시한다. `group="all"`이면 가격과 관계없이 원자료를 볼 수 있다. 그룹은 겹칠 수 있다.
+
+국회 의결안은 2028년 1월 1일 이후 상속이 개시되거나 증여받는 주식에 평가 규정을 적용한다. 거래별로 대통령령상 최대주주 등 해당 여부, 평가기준일의 시가와 법정 순자산가치, 예외 및 조세회피 목적이 없다는 소명을 확인해야 한다. 제63조 제5항의 적용 배제와 제6항의 위임사항도 개별 판단에 들어간다. [국회 의결안 제63조](https://likms.assembly.go.kr/filegate/servlet/FileGate?bookId=17fd2829-6227-4992-8723-f2a66d7c3b1c&type=1#page=19) · [부칙 제9조](https://likms.assembly.go.kr/filegate/servlet/FileGate?bookId=17fd2829-6227-4992-8723-f2a66d7c3b1c&type=1#page=25)
+
+분기말 PBR과 거래소 지정 당시 PBR은 기준일과 산식이 다를 수 있다. 반기 순위는 각 반기 마지막 거래주의 시총, 그때 가용한 지배자본, 당시 OPM 업종 분류로 추정한다. 주주환원 단서에는 최근 3년 KIND 공시와 DART 보통주 연간 주당배당의 최근 연속 두 결산기가 쓰인다. 순위 경계의 동률, 결측, 공개 결정의 수집 범위를 화면에서 확인한다.
+
+조회 시 거래소 자료를 한 시간, 국회 처리 결과와 법령·시행령 판본 및 OPM 보조 자료를 여섯 시간까지 재사용한다. 법령 판본 변경이나 원본 조회 실패를 표시한다. 회사별 적용·예외 결정은 당국이나 법원의 개별 공개 원문을 검수해서 추가한다. [국회 처리 현황](https://likms.assembly.go.kr/bill/billDetail.do?billId=PRC_268145733FEB442382832A44369A39) · [법령정보센터](https://www.law.go.kr/법령/상속세및증여세법/제63조)
 
 ### 회계기간 메타데이터
 

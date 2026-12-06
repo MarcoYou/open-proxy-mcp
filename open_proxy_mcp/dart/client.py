@@ -4060,6 +4060,17 @@ class DartClient:
         response.raise_for_status()
         return response.text
 
+    async def kind_admin_issue_page(self, page: int, size: int) -> str:
+        await self._throttle_kind()
+        url = "https://kind.krx.co.kr/investwarn/adminissue.do"
+        response = await self._http.post(url, timeout=30,
+            headers={"Referer": url + "?method=searchAdminIssueList"},
+            data={"method": "searchAdminIssueSub", "forward": "adminissue_sub", "locale": "ko_KR",
+                  "currentPageSize": str(size), "pageIndex": str(page)})
+        _check_web_response(response, "kind_admin_issue")
+        response.raise_for_status()
+        return response.text
+
     async def kind_search_value_up(
         self,
         *,

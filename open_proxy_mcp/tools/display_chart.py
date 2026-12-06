@@ -6,12 +6,26 @@ from pydantic import BaseModel, ConfigDict, Field
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
 from open_proxy_mcp.services.widget_views import open_view
+from open_proxy_mcp.services.tax_screen import TaxFilters
 from .contract_flow import ContractEdge, ContractFlowQuery, Party
 
 
 class _ChartQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     company: str = Field(min_length=1, description="분석할 회사 한 곳")
+
+
+class TaxQuery(TaxFilters):
+    kind: Literal["tax_screen"]
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=15, ge=1, le=50)
+
+
+class RosterQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["krx_low_pbr"]
+    market: Literal["", "KOSPI", "KOSDAQ"] = ""
+    company: str = ""
 
 
 class TimelineQuery(_ChartQuery):
@@ -53,10 +67,11 @@ def register_tools(mcp):
 
     @mcp.tool(annotations=read_only)
     async def display_chart(
-        view_id: str = "", query: TimelineQuery | MeetingQuery | PerformanceQuery | FinancialQuery | SupplyQuery | ContractFlowQuery | None = None,
+        view_id: str = "", query: RosterQuery | TaxQuery | TimelineQuery | MeetingQuery | PerformanceQuery | FinancialQuery | SupplyQuery | ContractFlowQuery | None = None,
         edges: list[ContractEdge] | None = None, as_of: date | None = None, focus: Party | None = None,
     ) -> CallToolResult:
         """경영권 분쟁·지분변동·공개매수·증자·소송·의결권·주총 등 여러 사건의 흐름/연표는 query.kind="governance_timeline"과 회사명으로 한 화면에 표시한다. 주총이 함께 언급돼도 시간순 흐름이면 이 유형을 먼저 호출한다.
+        거래소가 지정한 저PBR 기업은 kind=krx_low_pbr로 KIND 공표 명단을 연다. 주가누르기방지법에서 예외 기준을 간신히 넘길 만한 회사는 kind=tax_screen, group=borderline으로 반기별 근거가 있는 별도 명단을 연다.
         주총 안건·주주제안, 정관 변경, 주가와 지수 수익률 비교, 분기 매출과 영업이익률, 현금흐름·차입금 추이를 채팅에서 바로 보여준다.
         제품을 어디에 파는지, 장비를 누가 공급하는지 묻는 첫 질문은 query.kind="supply_chain", company=회사 또는 브랜드, product=품목으로 채팅에 공급망 앱을 연다.
         분기별 매출·영업이익의 변화나 이익률 질문에는 quarterly_earnings를 먼저 호출한다. 해당 질문은 회사명과 query.kind로 직접 조회한다. 여러 회사의 주가 비교는 compare_stock_returns, 연간 자기자본이익률은 annual_roe로 조회한다.
@@ -74,6 +89,24 @@ def register_tools(mcp):
             return CallToolResult(is_error=True, content=[TextContent(type="text", text="화면 번호 또는 조회 조건 중 하나를 입력하세요.")])
         if isinstance(query, ContractFlowQuery):
             return query.result()
+        if isinstance(query, RosterQuery):
+            from open_proxy_mcp.services.kind_value_up_rosters import roster, render_roster
+            result = await roster("low_pbr_list", query.company, 0, "", "", query.market, 1, 3000)
+            if result["status"] != "ok":
+                return CallToolResult(is_error=True, content=[TextContent(type="text", text=result["message"])])
+            view = dict(result, kind="tax_screen", mode="exchange")
+            excerpt = dict(result, rows=result["rows"][:15])
+            return CallToolResult(content=[TextContent(type="text", text=render_roster(excerpt))],
+                                  structured_content={"tax_screen": view}, meta={"opm/tax-screen": view})
+        if isinstance(query, TaxQuery):
+            from open_proxy_mcp.services.tax_screen import screen, render
+            filters = TaxFilters(**query.model_dump(exclude={"kind", "offset", "limit"}))
+            result = await screen(filters, query.offset, query.limit)
+            if "rows" not in result:
+                return CallToolResult(is_error=True, content=[TextContent(type="text", text=result["message"])],
+                                      meta={"opm/chartStatus": result["message"]})
+            return CallToolResult(content=[TextContent(type="text", text=render(result))],
+                                  structured_content={"tax_screen": result}, meta={"opm/tax-screen": result})
         if isinstance(query, TimelineQuery):
             from .governance_timeline import governance_timeline
             return await governance_timeline(query.company, query.start_date, query.end_date)

@@ -1,12 +1,18 @@
 ---
 type: readme
 title: rules/laws/ — 한국 자본시장 법령 자료
-updated: 2026-09-03
+updated: 2026-12-07
 ---
 
 # wiki/rules/laws/ — 한국 자본시장 법령 자료
 
 > 한국 상장사 거버넌스 관련 강행규정 + 우회 catalog. 의결권 권고 엔진의 법령 layer 출처.
+
+## 최대주주 상속·증여 주식평가
+
+상증세법 제63조 제4항부터 제6항의 국회 의결안과 부칙 적용일은 `law_provisions.json`의 `inheritance_and_gift_tax.listed_share_valuation`에서 관리한다. 국회 의결 상태, 법률 또는 시행령 판본이 바뀌면 원문과 소급·경과 규정, 반기 순위 산식을 검토한 뒤 기준을 갱신한다. [국회 의결 원문](https://likms.assembly.go.kr/filegate/servlet/FileGate?bookId=17fd2829-6227-4992-8723-f2a66d7c3b1c&type=1#page=19)
+
+개별 적용 또는 예외 결정을 등록할 때는 공개 결정 기관, 원문 주소, 종목코드, 상속개시일 또는 증여일, 결정일, 판단 사유를 함께 기록한다. 조회 화면에서 거래 단위로 확인할 수 있다. 시장 지표로 조사할 회사를 고르는 방법은 [스크리너 사용법](../../tools/screener.md#주가누르기방지법-사전-점검)에 있다.
 
 ## ⚠ 런타임 데이터는 여기 없다 (260814 규칙 · 261025 corpus, 패키지로 이동)
 

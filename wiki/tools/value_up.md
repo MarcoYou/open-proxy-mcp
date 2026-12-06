@@ -9,7 +9,7 @@ related_concepts: [주주환원, 배당성향]
 related_decisions: [DART-KIND-매핑-화이트리스트-2026-04]
 
 created: 2026-05-01
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # value_up
@@ -27,6 +27,8 @@ updated: 2026-12-01
 - `start_date`와 `end_date`는 행사일 범위다. 분기만 지정하면 거래소에서 분기말 이후 120일 동안 열린 행사를 찾는다. 분기를 표기하지 않은 자료는 표지 확인 후보로 돌려준다. 회사 공식 자료실에서 행사일을 확인할 수 없는 파일은 행사일 범위 검색에서 제외한다.
 
 ## 거래소 공식 명단
+
+상속·증여 주식평가와 예외를 물으면 [주가누르기방지법 사전 점검](screener.md#주가누르기방지법-사전-점검)을 연다. 거래소 등재 여부는 독립 조건으로 조회한다.
 
 - “거래소가 공표한 저PBR 기업 알려줘.” → `scope="low_pbr_list"`. 회사별 공표일과 PBR 기준일, PBR, GICS 업종, 결산월을 함께 읽는다. `year`와 날짜 범위는 공표일 기준이다. [KIND 저PBR기업](https://kind.krx.co.kr/valueup/lowpbr.do?method=valueupLowpbrMain)
 - “분리과세 고배당기업 명단에 하이트진로 있어?” → `scope="high_dividend_list", company="000080"`. 최근 기업가치 제고 계획 공시의 ‘해당’ 표시와 근거 공시, 최근 종료 사업연도, 배당성향과 이익배당금 증가율을 읽는다. KIND의 사업연도와 고배당기업 해당 연도는 다를 수 있다. [KIND 고배당기업](https://kind.krx.co.kr/valueup/dividend.do?method=valueupHighDividendMain)
@@ -281,3 +283,5 @@ KIND fallback +1, 진단검색 +2, role backfill +1, treasury cross-ref +1.
 - 2026-05-01: tool wiki 페이지 작성
 
 정기보고서에만 주주환원 방침이 있는 기업도 배당정책을 확인합니다. 공시에서 환원율의 분모와 기간을 확인하면 회사가 발표한 연간 실적을 목표와 대조합니다. 보통주 주당배당금 하한은 연간 실적과 원 단위로 비교하고, 컨센서스에는 ‘예상’을 표시합니다. 다년 재원의 일부만 계산되는 경우 같은 기간에 별도로 공시된 연간 금액 목표와 집행·결의 포함 달성률을 함께 표시합니다.
+
+거래소 공표 명단을 채팅에서 펼치려면 `display_chart(query.kind="krx_low_pbr")`를 호출합니다.

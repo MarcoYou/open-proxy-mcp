@@ -42,6 +42,9 @@ def _parse(html, scope, page, size=_BATCH):
             raise ValueError("KIND 명단의 페이지 순서를 확인할 수 없습니다.")
         row = {"company": fields[1], "market": cells[1].img.get("alt")}
         if scope == "low_pbr_list":
+            identifier = re.search(r"companysummary_open\('([0-9A-Z]{5})'\)", cells[1].a.get("onclick", ""))
+            if identifier:
+                row["kind_issuer_id"] = identifier[1]
             row.update(published_on=fields[2], pbr=fields[3], gics_sector=fields[4],
                        pbr_as_of=fields[5], closing_month=fields[6])
         else:

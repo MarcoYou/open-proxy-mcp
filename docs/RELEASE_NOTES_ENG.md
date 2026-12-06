@@ -2,6 +2,10 @@
 
 Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
+## 2026-12-07
+
+Explore the KRX low-PBR publication roster or screen for companies near the shareholder tax valuation exception threshold. Expand a company for its source evidence, named largest holder, documented age and reported inheritance or gift events.
+
 ## 2026-12-06
 
 Trace products from suppliers through distributors to named buyers. Select an arrow to inspect the product, stage and primary source.

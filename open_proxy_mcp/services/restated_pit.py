@@ -205,14 +205,15 @@ def _cols(con, table: str) -> set[str]:
                                       "AND table_name=%s", (table,))}
 
 
-def load_annual(con, fye_for=None, today=None) -> dict[str, PitFin]:
+def load_annual(con, fye_for=None, today=None, *, since_year: int | None = None) -> dict[str, PitFin]:
     """연간 표 전부 → `{종목: PitFin{fy: (지배순이익, 지배자본)}}`(값 = 지금, 문 = 정정 칸 출처 공시일). `fye_for(종목)` = 공시 달력(결산월·외국 상장사 기한),
     없으면 12월 결산. 출처 칸(`restated_rcept_no`)이 없는 표(그 칸을 만드는 이행 전 — 시험용 최소 표)면 모두 추정 공시일로 본다."""
     rc = "restated_rcept_no" if "restated_rcept_no" in _cols(con, "dart_finstat_y") else "NULL"
     t_ = _today(today)
     out: dict[str, PitFin] = {}
-    for t, fy, ni, eq, ni_r, eq_r, r in con.execute(
-            f"SELECT ticker, fy, ni, eq, ni_restated, eq_restated, {rc} FROM dart_finstat_y"):
+    sql = f"SELECT ticker, fy, ni, eq, ni_restated, eq_restated, {rc} FROM dart_finstat_y"
+    rows = con.execute(sql) if since_year is None else con.execute(sql + " WHERE fy >= %s", (since_year,))
+    for t, fy, ni, eq, ni_r, eq_r, r in rows:
         fy = int(fy)
         now, g = annual_cell(fy, ni, eq, ni_r, eq_r, r, fye_for(t) if fye_for else 12, t_)
         f = out.setdefault(t, PitFin())
@@ -222,14 +223,15 @@ def load_annual(con, fye_for=None, today=None) -> dict[str, PitFin]:
     return out
 
 
-def load_quarter(con, fye_for=None, today=None) -> dict[str, PitFin]:
+def load_quarter(con, fye_for=None, today=None, *, since_year: int | None = None) -> dict[str, PitFin]:
     """분기 표 1~3분기 칸 전부 → `{종목: PitFin{(fy, quarter): (지배순이익 누적, 지배자본)}}`. 사업보고서 칸(Q4 seed 사본)은 읽지 않는다(과거 시점은 연간 표).
     결산기 칸 종목은 뒤이어 `period_cells.apply_marked` 가 그 칸으로 바꾼다(문 = 그 칸 공시일)."""
     why = WHY_RCEPT_SQL.format(col="restate_why") if "restate_why" in _cols(con, "dart_finstat_q") else "NULL"
     t_ = _today(today)
     out: dict[str, PitFin] = {}
-    for t, fy, q, ni, eq, ni_r, eq_r, r in con.execute(
-            f"SELECT ticker, fy, quarter, ni_cum, eq, ni_cum_restated, eq_restated, {why} FROM dart_finstat_q WHERE quarter != 4"):
+    sql = f"SELECT ticker, fy, quarter, ni_cum, eq, ni_cum_restated, eq_restated, {why} FROM dart_finstat_q WHERE quarter != 4"
+    rows = con.execute(sql) if since_year is None else con.execute(sql + " AND fy >= %s", (since_year,))
+    for t, fy, q, ni, eq, ni_r, eq_r, r in rows:
         k = (int(fy), int(q))
         now, g = quarter_cell(k[0], k[1], ni, eq, ni_r, eq_r, r, fye_for(t) if fye_for else 12, t_)
         f = out.setdefault(t, PitFin())

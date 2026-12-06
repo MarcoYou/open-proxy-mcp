@@ -8,10 +8,12 @@ related_disclosures: []
 related_concepts: []
 related_decisions: []
 created: 2026-11-30
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # display_chart
+
+주가누르기방지법 적용 후보·예외 단서를 물으면 `query.kind="tax_screen"`으로 시작한다. 회사 행에서 반기별 순위와 공시를 확인하고 거래소 저PBR 등재 여부를 별도로 고를 수 있다. [대상과 판단 기준](screener.md#주가누르기방지법-사전-점검)
 
 분기별 실적 변화를 물으면 [분기 실적](quarterly_earnings.md)에서 곧바로 금액 비교가 열린다. 화면 안에서 이익률로 전환할 수 있다.
 
@@ -32,3 +34,5 @@ updated: 2026-12-06
 집행한 현금은 `cash`, 주식 등 비현금 교부는 `noncash`, 투자 약정은 `investment_commitment`, 구매 한도·주문은 `purchase_commitment`, 의향서는 `intent`, 조건부 보증은 `guarantee`다. `customer`는 공시에서 확인한 고객 관계, `debt_issued`는 발행을 마친 채권을 뜻한다. `amount`에는 원문 통화와 상한 여부를 적는다. 공개되지 않은 개별 금액은 비워 두고 공동투자 총액은 조건에만 적는다. 계약액과 그 계약의 지급액은 합산하지 않는다.
 
 제품 공급망은 [공급망](supply_chain.md) 또는 같은 위젯의 `query.kind="supply_chain"`에 회사·품목을 전달한다.
+
+거래소 지정 저PBR 명단은 `query.kind=krx_low_pbr`, 세법상 업종 예외 경계 후보는 `query.kind=tax_screen, group=borderline`으로 조회합니다. 회사를 누르면 근거와 최대주주 공시가 열립니다.
