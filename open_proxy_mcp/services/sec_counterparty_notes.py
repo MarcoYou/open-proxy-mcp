@@ -41,6 +41,33 @@ AFFILIATE_SUPPLY = re.compile(r"agreements with (?P<party>[A-Z][A-Za-z0-9.]+) LL
                               r"an aggregate of (?P<amount>up to " + MONEY + r")")
 
 
+FACT_NAMES = {
+    "recognized_revenue": r"revenuefromcontractwithcustomer",
+    "receivable": r"accountsreceivable",
+    "investment_commitment": r"fundingcommitments",
+    "investment_executed": r"investmentsfunded",
+}
+
+
+def amount_source(node, url, hit, status, amount):
+    # Related-party notes can put several tagged amounts in the same paragraph.
+    # Link directly to a fact only when its meaning, displayed value and scale match uniquely.
+    fact_name = FACT_NAMES.get(status)
+    value = re.fullmatch(r"\$\s*([\d,.]+) (million|billion|thousand)", amount)
+    if fact_name and value:
+        scale = {"thousand": "3", "million": "6", "billion": "9"}[value[2]]
+        matches = [child for child in node.iterdescendants()
+                   if child.tag == "ix:nonfraction" and child.get("id") and child.get("scale") == scale
+                   and re.search(fact_name, child.get("name", ""), re.I)
+                   and child.text_content().strip() == value[1]]
+        if len(matches) == 1:
+            return source_url(matches[0], url, hit.group())
+    phrase = hit.group()
+    if len(phrase) > 80:
+        phrase = phrase[:80].rsplit(" ", 1)[0]
+    return source_url(node, url, phrase)
+
+
 def counterparty_note_edges(node, paragraph, filing, issuer):
     edges = []
 
@@ -54,7 +81,7 @@ def counterparty_note_edges(node, paragraph, filing, issuer):
         payer, recipient = (party, issuer) if inbound else (issuer, party)
         edges.append(dict(payer=payer, recipient=recipient, status=status, amount=amount,
                           period=period, terms=terms, source_date=filing["filed"],
-                          source_url=source_url(node, filing["url"], hit.group()[:85])))
+                          source_url=amount_source(node, filing["url"], hit, status, amount)))
 
     revenues = list(REVENUE.finditer(paragraph))
     for hit in revenues:

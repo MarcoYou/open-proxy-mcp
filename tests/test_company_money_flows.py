@@ -71,3 +71,11 @@ def test_same_pair_separate_cash_and_non_cash_from_historical_filing():
     edges = connected(ARCHIVED_CONTRACTS, "NVIDIA")
     assert [(e.payer, e.recipient, e.status) for e in edges] == [
         ("NVIDIA", "CoreWeave", "purchase_commitment"), ("CoreWeave", "OpenAI", "noncash")]
+
+
+def test_receivable_link_opens_matching_fact_not_prior_balance():
+    html = b"""<p>Accounts receivable from Customer as of September 30, 2026 and June 30, 2026 was
+    $<ix:nonfraction name="us-gaap:AccountsReceivableNet" scale="9" id="current">7.2</ix:nonfraction> billion and
+    $<ix:nonfraction name="us-gaap:AccountsReceivableNet" scale="9" id="prior">6.0</ix:nonfraction> billion, respectively.</p>"""
+    edge, = filing_edges(html, FILING, "Issuer")
+    assert edge["amount"] == "$7.2 billion" and edge["source_url"] == FILING["url"] + "#current"
