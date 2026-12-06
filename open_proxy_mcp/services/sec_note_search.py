@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 from .sec_edgar import SecError
 from .sec_sections import document_blocks, document_root, find_headings, Heading, normalized, source_url
-from .filing_table_context import FilingTable
+from .sec_table_context import FilingTable
 
 # Filing vocabulary varies by issuer. The original words and tags remain in the results.
 TOPICS = {

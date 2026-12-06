@@ -13,6 +13,7 @@ DATA = "https://data.sec.gov"
 WEB = "https://www.sec.gov"
 ACCESSION = re.compile(r"\d{10}-\d{2}-\d{6}")
 FILENAME = re.compile(r"[\w.-]+", re.ASCII)
+XSL_DOCUMENT = re.compile(r"xsl[\w-]+/[\w-][\w.-]*\.xml", re.ASCII | re.I)
 ALIASES = {"엔비디아": "NVDA", "마이크로소프트": "MSFT", "애플": "AAPL",
            "테슬라": "TSLA", "아마존": "AMZN", "알파벳": "GOOGL",
            "오라클": "ORCL", "코어위브": "CRWV", "앤트로픽": "Anthropic"}
@@ -88,17 +89,27 @@ def recent_filings(cik, recent, cutoff):
         doc = recent["primaryDocument"][i]
         base = archive(cik, accession)
         index = base + accession + "-index.htm"
+        primary = base + doc if FILENAME.fullmatch(doc) and doc not in (".", "..") else index
+        raw_xml = ""
+        if XSL_DOCUMENT.fullmatch(doc):
+            primary = base + doc
+            raw_xml = base + doc.split("/")[1]
+        elif primary != index and doc.lower().endswith(".xml"):
+            raw_xml = primary
         filings.append({"accession": accession, "form": recent["form"][i], "filed": filed,
                         "period": recent["reportDate"][i], "items": recent["items"][i],
-                        "url": base + doc if FILENAME.fullmatch(doc) else index, "index": index})
+                        "url": primary, "index": index, "xml_url": raw_xml})
     return sorted(filings, key=lambda f: (f["filed"], f["accession"]), reverse=True)
 
 
-async def submissions(client, cik, cutoff, *, earliest=None, accession=""):
+async def submissions(client, cik, cutoff, *, earliest=None, accession="", form_filter=None, count=1):
     data = await read(client, DATA + f"/submissions/CIK{cik}.json", json_data=True)
     history = data["filings"]
     rows = recent_filings(cik, history["recent"], cutoff)
-    if not rows or (earliest and min(history["recent"]["filingDate"], default=cutoff) > earliest) or (
+    def need_form():
+        return form_filter and sum(form_filter(row["form"]) for row in rows) < count
+
+    if not rows or need_form() or (earliest and min(history["recent"]["filingDate"], default=cutoff) > earliest) or (
             accession and not any(r["accession"] == accession for r in rows)):
         for file in sorted(history.get("files", []), key=lambda f: f["filingTo"], reverse=True):
             if file["filingFrom"] > cutoff or (earliest and file["filingTo"] < earliest):
@@ -107,23 +118,24 @@ async def submissions(client, cik, cutoff, *, earliest=None, accession=""):
                 continue
             page = await read(client, DATA + "/submissions/" + file["name"], json_data=True)
             rows.extend(recent_filings(cik, page, cutoff))
-            if (not earliest or file["filingFrom"] <= earliest) and (not accession or any(r["accession"] == accession for r in rows)):
+            if not need_form() and (not earliest or file["filingFrom"] <= earliest) and (not accession or any(r["accession"] == accession for r in rows)):
                 break
     return data["name"], sorted(rows, key=lambda f: (f["filed"], f["accession"]), reverse=True)
 
 
-async def attachments(client, filing):
+async def attachments(client, filing, *, all_exhibits=False):
     soup = BeautifulSoup(await read(client, filing["index"]), "lxml")
     base = filing["index"].rsplit("/", 1)[0] + "/"
     docs = []
     for row in soup.select("table.tableFile tr"):
         cells = row.find_all("td", recursive=False)
-        if len(cells) < 4 or not cells[3].get_text(strip=True).upper().startswith("EX-99"):
+        prefix = "EX-" if all_exhibits else "EX-99"
+        if len(cells) < 4 or not cells[3].get_text(strip=True).upper().startswith(prefix):
             continue
         link = cells[2].find("a", href=True)
         if link:
             filename = unquote(urlsplit(link["href"]).path.rsplit("/", 1)[-1])
-            if FILENAME.fullmatch(filename) and filename.lower().endswith((".htm", ".html")):
+            if FILENAME.fullmatch(filename) and filename.lower().endswith((".htm", ".html", ".txt", ".pdf") if all_exhibits else (".htm", ".html")):
                 docs.append((cells[3].get_text(strip=True), base + filename))
     return docs
 

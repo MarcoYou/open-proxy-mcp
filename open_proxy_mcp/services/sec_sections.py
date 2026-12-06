@@ -6,7 +6,7 @@ from urllib.parse import quote
 from lxml import etree, html
 
 from .sec_edgar import SecError
-from .filing_table_context import CELLS
+from .sec_table_context import CELLS
 
 PART = re.compile(r"^part\s+([ivx]+)\b", re.I)
 ITEM = re.compile(r"^item\s+(\d+[a-z]?(?:\.\d+)?)\b", re.I)
