@@ -33,10 +33,12 @@ def test_xml_keeps_zero_gift_price_and_only_its_applicable_note():
     assert "Another note" not in result and "Unrelated holding" not in result
 
 
-def test_schedule_numbered_item_scope_and_keyword():
+@pytest.mark.parametrize("container", [b"items", b"items1To7"])
+def test_schedule_numbered_item_scope_and_keyword(container):
     raw = b"""<edgarSubmission xmlns="urn:sec"><formData><items>
     <item4><transactionPurpose>Portfolio management</transactionPurpose></item4>
     <item6><contracts>Portfolio derivatives</contracts></item6></items></formData></edgarSubmission>"""
+    raw = raw.replace(b"items", container)
     selected = current.xml_text(raw, "portfolio", "Item 4")
     assert "Portfolio management" in selected and "derivatives" not in selected
     assert not current.xml_text(raw, "derivatives", "Item 4")

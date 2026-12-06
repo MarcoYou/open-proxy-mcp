@@ -105,7 +105,8 @@ def xml_text(raw, keyword="", section=""):
         for part in form_data:
             if part.tag == "headerData":
                 continue
-            if part.tag in {"items", "reportingPersons", "coverPageHeaderReportingPersons"}:
+            if any(re.fullmatch(r"item[0-9]+[a-z]?", child.tag, re.I) for child in part
+                   if isinstance(child.tag, str)) or part.tag in {"reportingPersons", "coverPageHeaderReportingPersons"}:
                 nodes.extend(part)
             else:
                 nodes.append(part)
