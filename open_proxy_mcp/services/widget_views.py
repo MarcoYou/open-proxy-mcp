@@ -70,7 +70,7 @@ def offer_view(result):
         hint = (f'이행 현황을 화면으로 보여줄 때는 같은 응답에서 이 회사·기간의 표시 도구를 아직 호출하지 않았다면 '
                 f'display_value_up(view_id="{handle}")을 지금 호출하세요. 화면 번호는 조회 준비가 끝났다는 뜻입니다.')
     else:
-        hint = f'이 조회에 맞는 화면을 같은 답변에서 display_chart(view_id="{handle}")로 표시하세요.'
+        hint = f'사용자가 이 조회 자체를 요청한 경우 같은 답변에서 display_chart(view_id="{handle}")로 표시하세요. 다른 분석의 참고자료로만 조회한 경우에는 그 분석에 맞는 화면을 여세요.'
     # Keep the first JSON block machine-readable, including top-level arrays.
     if result.content and isinstance(result.content[0], TextContent) and not result.content[0].text.lstrip().startswith(("{", "[")):
         result.content[0].text = hint + "\n\n" + result.content[0].text

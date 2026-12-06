@@ -104,11 +104,21 @@ def contract_edges(data, product):
 async def lookup(company, product, direction):
     name, part = norm(company), norm(product)
     hd = name in {"267260", "01205851", "현대일렉트릭", norm(HD), "hdhyundaielectric"}
-    space = name in {"starlink", "spacex", "스페이스엑스", "스타링크", norm(STARLINK)}
+    brands = {"starlink", "spacex", "스페이스엑스", "스페이스x", "스타링크"}
+    parts = {norm(s) for s in re.findall(r"[a-zA-Z0-9가-힣]+", company)}
+    space = bool(parts & brands) or name == norm(STARLINK)
     if space:
         general = {"", "starlink", "스타링크", "장비", "통신장비", "위성통신장비", "위성통신", "위성인터넷",
                    "통신", "장비공급", "satellitecommunications", "communicationsequipment", "telecomequipment"}
-        edges = TELECOM if part in general else [e for e in TELECOM if matches(product, e.item)]
+        # A host may include the brand, the English translation or a list of product synonyms.
+        terms = [norm(s) for s in re.split(r"[,/·()（）]|\s+and\s+", product) if s.strip()]
+        for brand in brands:
+            terms = [term.removeprefix(brand) for term in terms]
+        general.update({"통신장비공급사", "위성통신단말기", "위성통신단말", "통신장비및부품", "위성통신장비및부품",
+                        "communicationshardware", "satellitecommunicationsequipment", "satellitecommunicationequipment",
+                        "satellitecommunicationshardware", "telecommunicationsequipment", "통신장비부품", "통신장비공급망"})
+        broad = part in general or any(t and t in general for t in terms)
+        edges = TELECOM if broad else [e for e in TELECOM if any(t and t in norm(e.item) for t in terms)]
         if direction == "customers":
             edges = [e for e in edges if e.buyer != STARLINK]
         return STARLINK, list(edges), "장비 공급과 국내 서비스 유통을 양사 발표에서 확인한 경로입니다."

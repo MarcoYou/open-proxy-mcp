@@ -31,3 +31,12 @@ def test_starlink_product_legs_and_service_legs_have_distinct_evidence():
     assert all(e["source"].startswith("https://") and e["published"] for e in view["edges"])
     unrelated = asyncio.run(supply_chain("Starlink", "변압기"))
     assert not unrelated.structured_content
+
+
+def test_starlink_brand_and_translated_product_from_chat():
+    from open_proxy_mcp.services.supply_chain import lookup
+    for name, product in [("스타링크 (SpaceX)", "Starlink 위성 통신장비"), ("SpaceX / Starlink", "satellite communications equipment")]:
+        _, edges, _ = asyncio.run(lookup(name, product, "suppliers"))
+        assert any(edge.supplier == "Filtronic" for edge in edges)
+    _, edges, _ = asyncio.run(lookup("스타링크", "로켓 엔진", "suppliers"))
+    assert not edges

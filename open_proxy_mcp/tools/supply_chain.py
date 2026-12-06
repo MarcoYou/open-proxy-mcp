@@ -18,7 +18,8 @@ async def supply_chain(
     """
     focus, edges, scope = await lookup(company.strip(), product.strip(), direction)
     if not edges:
-        return CallToolResult(content=[TextContent(type="text", text=f"{focus} {product} · {scope} 표시할 거래를 확인하지 못했습니다.")])
+        message = f"{focus} {product} · {scope} 표시할 거래를 확인하지 못했습니다."
+        return CallToolResult(content=[TextContent(type="text", text=message)], meta={"opm/chartStatus": message})
     view = {"kind": "supply_chain", "focus": focus, "product": product.strip(), "scope": scope,
             "edges": [e.row() for e in edges],
             "regions": {p: REGIONS[p] for e in edges for p in (e.supplier, e.buyer) if p in REGIONS}}
