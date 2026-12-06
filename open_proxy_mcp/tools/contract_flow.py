@@ -7,23 +7,25 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 
 
 Party = Annotated[str, Field(min_length=1, max_length=80)]
-Status = Literal["cash", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee"]
+Status = Literal["cash", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee", "recognized_revenue"]
 
 
 class ContractEdge(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     payer: Party = Field(description="돈·주식·보증을 제공하는 당사자. 서비스 구매자 → 공급자.")
     recipient: Party
-    status: Status = Field(description="cash는 송금·납입 근거가 있는 경우만. 주식 교부는 noncash.")
+    status: Status = Field(description="cash는 송금·납입 근거가 있는 경우만. 주식 교부는 noncash. 매출만 인식했고 수금은 확인되지 않으면 recognized_revenue.")
     amount: str | None = Field(default=None, max_length=110, description="원문 통화와 상한·합계 범위를 포함. 개별 금액이 공개되지 않았으면 생략.")
     terms: str = Field(min_length=1, max_length=700, description="계약 기간·조건과 실제 지급 확인 범위.")
     source_date: date = Field(description="근거 원문 공개일")
     source_url: HttpUrl = Field(description="이번 분석에서 확인한 SEC 원문 또는 발행사 공식 발표의 HTTPS 링크")
 
-    @field_validator("source_url")
+    supporting_source_url: HttpUrl | None = Field(default=None, description="배정표와 거래 종결 등 다른 원문이 필요한 경우의 보충 근거")
+
+    @field_validator("source_url", "supporting_source_url")
     @classmethod
     def public_link(cls, value):
-        if value.scheme != "https" or value.username or value.password:
+        if value is not None and (value.scheme != "https" or value.username or value.password):
             raise ValueError("근거 원문은 인증 정보 없는 HTTPS 주소여야 합니다.")
         return value
 
@@ -38,6 +40,7 @@ class ContractFlowQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["contract_flow"]
     as_of: date = Field(description="이번 분석의 공개 자료 기준일")
+    focus: Party | None = Field(default=None, description="질문에서 중심으로 보고 싶은 회사. edges에 있는 당사자 이름을 사용한다.")
     edges: list[ContractEdge] = Field(min_length=1, max_length=40)
 
     @model_validator(mode="after")

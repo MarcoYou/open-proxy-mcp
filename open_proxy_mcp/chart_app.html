@@ -251,23 +251,38 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .market-diff-values span {display:grid;gap:0;font-size:12px}
 .market-diff-values small {color:var(--muted);font-size:11px}
 
-.flow-list { margin-top: 8px; }
-.flow-item { border-bottom: 1px solid var(--rule); }
-.flow-edge { width:100%; padding:8px 3px; border:0; border-radius:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(90px,1.45fr) minmax(0,1fr); gap:7px; align-items:center; text-align:center; }
-.flow-edge strong { font-size:13px; overflow-wrap:anywhere; }
-.flow-edge strong:first-child { text-align:end; }
-.flow-edge strong:last-child { text-align:start; }
-.flow-edge[aria-expanded=true] { background:var(--soft); }
-.flow-track { color:var(--accent); min-width:0; font-size:12px; line-height:1.35; }
-.flow-track small { display:block; color:var(--muted); font-size:11px; }
-.flow-track i { display:block; position:relative; margin:5px 6px 3px 0; border-top:2px dashed currentColor; }
-.flow-track i::after { content:""; position:absolute; right:-2px; top:-5px; width:6px; height:6px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg); }
-.flow-track.cash { color:var(--gain); }
-.flow-track.cash i { border-top-style:solid; }
-.flow-track.noncash i { border-top:3px double; }
-.flow-track.intent i,.flow-track.guarantee i { border-top-style:dotted; }
-.flow-detail { margin:0 0 7px; padding:8px 12px; background:var(--soft); }
-.flow-detail a { display:inline-block; margin-top:3px; }
+.flow-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:9px 0 5px; }
+.flow-controls label,.flow-detail label { color:var(--muted); font-size:12px; }
+.flow-controls select { margin-inline-start:4px; }
+.flow-controls button { margin-inline-start:auto; }
+.flow-legend { display:flex; flex-wrap:wrap; gap:2px 12px; color:var(--muted); font-size:12px; }
+.flow-legend span { display:inline-flex; align-items:center; gap:4px; }
+.flow-surface { --flow-revenue:#915d1d; overflow-x:auto; }
+#agenda { --flow-revenue:#915d1d; }
+@media(prefers-color-scheme:dark) { #agenda,.flow-surface { --flow-revenue:#e4b97e; } }
+.flow-map { display:block; }
+.flow-connection,.flow-company { cursor:pointer; outline:none; }
+.flow-stroke { stroke-width:1.7; fill:none; }
+.flow-hit { stroke:transparent; stroke-width:14; fill:none; pointer-events:stroke; }
+.flow-connection[aria-pressed=true] .flow-stroke,.flow-connection:is(:hover,:focus-visible) .flow-stroke { stroke-width:3.4; }
+.flow-connection.secondary:not([aria-pressed=true]) .flow-stroke { opacity:.72; }
+.flow-note { fill:var(--ink); stroke:var(--paper); stroke-width:5px; paint-order:stroke; font-size:12px; font-weight:650; pointer-events:none; }
+.flow-company rect { fill:var(--paper); stroke:var(--muted); stroke-width:1; }
+.flow-company text { fill:var(--ink); font-family:inherit; font-size:13px; font-weight:600; }
+.flow-company.is-hub rect { fill:var(--ink); stroke:var(--ink); }
+.flow-company.is-hub text { fill:var(--paper); font-weight:750; }
+.flow-company:is(:hover,:focus-visible) rect { stroke:var(--focus); stroke-width:3; }
+.flow-detail { border-top:1px solid var(--rule); margin-top:5px; padding-top:8px; }
+.flow-detail label { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+.flow-detail select { min-width:0; flex:1; text-overflow:ellipsis; }
+.flow-detail strong { display:block; margin-top:6px; }
+.flow-detail p { margin:2px 0; }
+.flow-detail .flow-amount { color:var(--accent); font-weight:650; }
+.flow-detail small { color:var(--muted); }
+.flow-detail .chips { flex-wrap:wrap; }
+.flow-surface table { width:100%; margin:6px 0; font-size:13px; }
+.flow-surface th,.flow-surface td { padding:5px 4px; }
+.flow-surface td button { padding:1px 3px; }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
@@ -1288,44 +1303,246 @@ function useHostForLink(link) {
     }
   });
 }
+const flowLabels = {cash:"현금 집행", noncash:"주식 등 비현금 교부", investment_commitment:"투자 약정",
+  purchase_commitment:"구매 계약", intent:"의향", guarantee:"보증", recognized_revenue:"매출 인식"};
+const flowStyle = {cash:["var(--gain)",""], noncash:["var(--gain)","7 2 1 2"],
+  investment_commitment:["var(--accent)","8 4"], purchase_commitment:["var(--accent)","4 4"],
+  intent:["var(--muted)","1 4"], guarantee:["var(--muted)","8 3 1 3"], recognized_revenue:["var(--flow-revenue)","2 3"]};
+
+function labelFlowAmount(svg, text) {
+  if (!svg) return;
+  svg.querySelector(".flow-note")?.remove();
+  const line=svg.querySelector('[aria-pressed=true] .flow-stroke');
+  if (!line) return;
+  const label=svgElement("text",{class:"flow-note","text-anchor":"middle"});
+  label.textContent=text; svg.append(label);
+  const w=label.getComputedTextLength(), box=svg.viewBox.baseVal;
+  if (w>box.width-10) { label.remove(); return; }
+  const nodes=[...svg.querySelectorAll(".flow-company")].map(n=>{
+    const rect=n.querySelector("rect"), {e:x,f:y}=n.transform.baseVal[0].matrix;
+    return {x,y,w:rect.width.baseVal.value,h:rect.height.baseVal.value};
+  });
+  for (const t of [.5,.35,.65,.2,.8]) {
+    const pt=line.getPointAtLength(line.getTotalLength()*t);
+    const x=Math.max(w/2+3,Math.min(box.width-w/2-3,pt.x));
+    for (const y of [pt.y-6,pt.y+16,pt.y-24,pt.y+33,pt.y-40,pt.y+50]) {
+      if (y<14 || y>box.height-3 || nodes.some(n=>Math.abs(x-n.x)<(w+n.w)/2+3 && Math.abs(y-5-n.y)<(13+n.h)/2+3)) continue;
+      label.setAttribute("x",x);label.setAttribute("y",y);return;
+    }
+  }
+  label.remove();
+}
+
 function renderContractFlow(view) {
   const root = el("agenda");
-  const labels = {cash:"현금 집행", noncash:"비현금 교부", investment_commitment:"투자 약정",
-    purchase_commitment:"구매 계약", intent:"투자·구매 의향", guarantee:"조건부 보증"};
-  const list = textNode("div", "", "flow-list");
-  root.replaceChildren(textNode("h2","기업 간 투자와 서버 대금"),
-    textNode("p", view.as_of + " 기준 · 선을 선택하면 계약 조건과 원문이 열립니다.", "muted"), list);
-  const controls = [];
-  for (const [i, edge] of view.edges.entries()) {
-    const item = textNode("div", "", "flow-item");
-    const detail = textNode("div", "", "flow-detail");
-    detail.id = "contract-detail-" + i;
-    detail.hidden = true;
-    detail.append(textNode("p", edge.terms), textNode("small", edge.source_date + " · "));
-    try {
-      if (new URL(edge.source_url).protocol === "https:") detail.append(contractSource(edge.source_url));
-    } catch { /* A saved response can lack its original source link. */ }
-    const track = textNode("span", "", "flow-track " + edge.status);
-    track.append(textNode("span", edge.amount || "금액 미공개"), textNode("i", ""), textNode("small", labels[edge.status]));
-    const trigger = button("", () => {
-      const open = detail.hidden;
-      for (const [control,panel] of controls) {
-        panel.hidden = true;
-        control.setAttribute("aria-expanded","false");
-      }
-      detail.hidden = !open;
-      trigger.setAttribute("aria-expanded",String(open));
-      resize();
-    });
-    trigger.className = "flow-edge";
-    trigger.setAttribute("aria-label", edge.payer + " → " + edge.recipient + " · " + labels[edge.status] + " · " + (edge.amount || "금액 미공개"));
-    trigger.setAttribute("aria-expanded","false");
-    trigger.setAttribute("aria-controls",detail.id);
-    trigger.append(textNode("strong",edge.payer), track, textNode("strong",edge.recipient));
-    controls.push([trigger,detail]);
-    item.append(trigger,detail);
-    list.append(item);
+  const edges = view.edges;
+  const key = name => name.trim().replace(/\s+/g," ").toLowerCase();
+  const companies = new Map(), bundles = new Map();
+  for (const [i, e] of edges.entries()) {
+    const from = key(e.payer), to = key(e.recipient);
+    for (const [id,name,peer] of [[from,e.payer,to],[to,e.recipient,from]]) {
+      if (!companies.has(id)) companies.set(id,{name,peers:new Set()});
+      companies.get(id).peers.add(peer);
+    }
+    const id = JSON.stringify([from,to,e.status]);
+    if (!bundles.has(id)) bundles.set(id,{from,to,status:e.status,indices:[]});
+    bundles.get(id).indices.push(i);
   }
+  const ranked = [...companies.keys()].sort((a,b)=>companies.get(b).peers.size-companies.get(a).peers.size);
+  let focus = companies.has(key(view.focus || "")) ? key(view.focus) : ranked[0];
+  let selected = edges.findIndex(e => key(e.payer)===focus || key(e.recipient)===focus);
+  let tableMode = false, width = 0;
+  const controls = textNode("div","","flow-controls");
+  const center = textNode("select","");
+  center.setAttribute("aria-label","중심 기업");
+  for (const id of ranked) center.add(new Option(companies.get(id).name,id));
+  const caption = textNode("label","중심 기업 ");
+  caption.append(center);
+  const toggle = button("표 보기",()=>{ tableMode=!tableMode; draw(); });
+  controls.append(caption,toggle);
+  const legend = textNode("div","","flow-legend");
+  for (const status of new Set(edges.map(e=>e.status))) {
+    const entry = textNode("span","");
+    const sample = svgElement("svg",{width:23,height:10,"aria-hidden":true});
+    const [color,dash] = flowStyle[status] || flowStyle.intent;
+    sample.append(svgElement("path",{d:"M1 5 H22",stroke:color,"stroke-width":2,"stroke-dasharray":dash}));
+    entry.append(sample,document.createTextNode(flowLabels[status] || status)); legend.append(entry);
+  }
+  const surface = textNode("div","","flow-surface");
+  const scope = textNode("small","","muted");
+  const detail = textNode("section","","flow-detail");
+  const picker = textNode("select","");
+  picker.setAttribute("aria-label","거래 선택");
+  for (const [i,e] of edges.entries()) picker.add(new Option(e.payer+" → "+e.recipient+" · "+flowLabels[e.status]+" · "+(e.amount || "금액 미공개"),String(i)));
+  const pickLabel = textNode("label","거래 선택 "); pickLabel.append(picker);
+  const body = textNode("div","");
+  body.setAttribute("aria-live","polite");
+  detail.append(pickLabel,body);
+  root.replaceChildren(textNode("h2","기업 간 투자와 서버 대금"),textNode("p",view.as_of+" 기준 · 투자자·구매자 → 상대 기업","muted"),controls,legend,surface,scope,detail);
+
+  function selectEdge(index) {
+    selected=index;
+    const e=edges[index];
+    picker.value=String(index);
+    body.replaceChildren(textNode("strong",e.payer+" → "+e.recipient),textNode("p",flowLabels[e.status]+" · "+(e.amount || "금액 미공개"),"flow-amount"),textNode("p",e.terms));
+    const source=textNode("small",e.source_date+" · ");
+    try { if (new URL(e.source_url).protocol==="https:") source.append(contractSource(e.source_url)); } catch {}
+    if (e.supporting_source_url) {
+      try {
+        if (new URL(e.supporting_source_url).protocol==="https:") {
+          const extra=contractSource(e.supporting_source_url); extra.textContent="추가 근거 ↗"; source.append(extra);
+        }
+      } catch {}
+    }
+    body.append(source);
+    const related=bundles.get(JSON.stringify([key(e.payer),key(e.recipient),e.status])).indices;
+    if (related.length>1) {
+      const choices=textNode("div","","chips");
+      choices.setAttribute("aria-label","같은 방향의 거래");
+      for (const j of related) choices.append(button(edges[j].source_date+" · "+(edges[j].amount || "금액 미공개"),()=>selectEdge(j),j===index));
+      body.append(choices);
+    }
+    for (const path of surface.querySelectorAll("[data-edges]")) {
+      path.setAttribute("aria-pressed",String(path.dataset.edges.split(",").includes(String(index))));
+    }
+    labelFlowAmount(surface.querySelector(".flow-map"),e.amount || flowLabels[e.status]);
+    for (const row of surface.querySelectorAll("[data-index]")) row.setAttribute("aria-pressed",String(+row.dataset.index===index));
+    resize();
+  }
+  function centerOn(id) {
+    focus=id;
+    const e=edges[selected];
+    if (key(e.payer)!==id && key(e.recipient)!==id) selected=edges.findIndex(edge=>key(edge.payer)===id || key(edge.recipient)===id);
+    draw();
+  }
+  center.onchange=()=>centerOn(center.value);
+  picker.onchange=()=>{ selected=+picker.value; draw(); };
+  function draw() {
+    width = Math.max(280,root.clientWidth);
+    center.value=focus; toggle.textContent=tableMode?"관계도 보기":"표 보기";
+    caption.hidden=legend.hidden=tableMode;
+    surface.replaceChildren();
+    if (tableMode) {
+      const table=textNode("table","");
+      const head=table.createTHead().insertRow();
+      for (const title of ["지급·제공","수취·공급","거래","금액"]) head.append(textNode("th",title));
+      const rows=table.createTBody();
+      for (const [i,e] of edges.entries()) {
+        const row=rows.insertRow(), action=button(e.payer,()=>selectEdge(i));
+        action.dataset.index=i; action.setAttribute("aria-label",picker.options[i].text);
+        row.insertCell().append(action);
+        for (const value of [e.recipient,flowLabels[e.status],e.amount || "미공개"]) row.insertCell().textContent=value;
+      }
+      scope.textContent=""; surface.append(table); selectEdge(selected); return;
+    }
+
+    // Start with the selected transaction and expand outward from the focus.
+    // Any company and any edge also remain reachable through the two selectors.
+    const selectedEdge=edges[selected];
+    const visible=new Set([focus,key(selectedEdge.payer),key(selectedEdge.recipient)]);
+    const queue=[focus,...visible];
+    for (let i=0;i<queue.length && visible.size<14;i++) {
+      for (const peer of companies.get(queue[i]).peers) {
+        if (!visible.has(peer)) { visible.add(peer); queue.push(peer); }
+        if (visible.size===14) break;
+      }
+    }
+    const remaining=[...visible].filter(id=>id!==focus), ring=[];
+    while (remaining.length) {
+      const last=ring[ring.length-1];
+      const index=last ? remaining.findIndex(id=>companies.get(last).peers.has(id)) : 0;
+      ring.push(...remaining.splice(Math.max(0,index),1));
+    }
+    const h = Math.max(width<440 ? 218 : 228, (width<440?47:36)*ring.length+38);
+    const cx=width/2, cy=h/2;
+    const svg=svgElement("svg",{viewBox:"0 0 "+width+" "+h,width:"100%",height:h,role:"group","aria-label":"기업 간 자금과 계약 방향","class":"flow-map"});
+    surface.append(svg);
+    const defs=svgElement("defs",{}); svg.append(defs);
+    for (const status of new Set(edges.map(e=>e.status))) {
+      const marker=svgElement("marker",{id:"flow-tip-"+status,viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:9,markerHeight:9,orient:"auto",markerUnits:"userSpaceOnUse"});
+      marker.append(svgElement("path",{d:"M0 0 L10 5 L0 10 L2 5 Z",fill:(flowStyle[status] || flowStyle.intent)[0]})); defs.append(marker);
+    }
+    const ctx=document.createElement("canvas").getContext("2d");
+    ctx.font="600 13px "+getComputedStyle(root).fontFamily;
+    const points=new Map();
+    function place(id,angle) {
+      const name=companies.get(id).name, isHub=id===focus;
+      const maxW=Math.min(131,width*.29), w=Math.min(maxW,Math.max(48,ctx.measureText(name).width+20));
+      const rx=cx-maxW/2-4, ry=cy-24;
+      points.set(id,{x:isHub?cx:cx+rx*Math.cos(angle),y:isHub?cy:cy+ry*Math.sin(angle),w,h:isHub?34:29,name});
+    }
+    place(focus,0);
+    ring.forEach((id,i)=>place(id,ring.length<=2 ? i*Math.PI : -Math.PI/2+2*Math.PI*i/ring.length));
+    const pairs=new Map();
+    for (const bundle of bundles.values()) {
+      if (!points.has(bundle.from) || !points.has(bundle.to)) continue;
+      const id=JSON.stringify([bundle.from,bundle.to].sort());
+      if (!pairs.has(id)) pairs.set(id,[]);
+      pairs.get(id).push(bundle);
+    }
+    function port(p,x,y) {
+      const dx=x-p.x,dy=y-p.y;
+      const scale=1/Math.max(Math.abs(dx)/(p.w/2+3),Math.abs(dy)/(p.h/2+3),0.001);
+      return [p.x+dx*scale,p.y+dy*scale];
+    }
+    function activate(node,fn) {
+      node.addEventListener("click",fn);
+      node.addEventListener("keydown",ev=>{if (ev.key==="Enter" || ev.key===" ") {ev.preventDefault();fn();}});
+    }
+    for (const group of pairs.values()) group.forEach((b,i)=>{
+      const a=points.get(b.from),z=points.get(b.to),dx=z.x-a.x,dy=z.y-a.y;
+      const length=Math.hypot(dx,dy), nx=-dy/length,ny=dx/length;
+      const mx=(a.x+z.x)/2,my=(a.y+z.y)/2;
+      let bend=(i-(group.length-1)/2)*Math.min(31,112/group.length)*(b.from<b.to?1:-1);
+      if (b.from!==focus && b.to!==focus) {
+        const dist=(mx-cx)*nx+(my-cy)*ny;
+        if (Math.abs(dist)<58) bend+=(dist>=0?1:-1)*(120-2*Math.abs(dist));
+      }
+      // Route around unrelated companies so a crossing cannot suggest a third party to a contract.
+      const obstacles=[...points.values()].filter(p=>p!==a && p!==z);
+      let d="",best=Infinity;
+      for (const shift of [0,24,-24,48,-48,80,-80,120,-120,172,-172]) {
+        const qx=mx+nx*(bend+shift),qy=my+ny*(bend+shift);
+        const start=port(a,qx,qy),end=port(z,qx,qy);
+        let penalty=0;
+        for (let tick=1;tick<24;tick++) {
+          const t=tick/24,u=1-t;
+          const x=u*u*start[0]+2*u*t*qx+t*t*end[0],y=u*u*start[1]+2*u*t*qy+t*t*end[1];
+          if (x<2 || x>width-2 || y<2 || y>h-2) penalty+=2;
+          if (obstacles.some(p=>Math.abs(x-p.x)<p.w/2+3 && Math.abs(y-p.y)<p.h/2+3)) penalty++;
+        }
+        if (penalty<best) {
+          best=penalty; d="M"+start.join(" ")+" Q"+qx+" "+qy+" "+end.join(" ");
+          if (!penalty) break;
+        }
+      }
+      const cls=b.from===focus || b.to===focus ? "flow-connection" : "flow-connection secondary";
+      const paths=svgElement("g",{class:cls,tabindex:0,role:"button","data-edges":b.indices.join(","),"aria-label":picker.options[b.indices[0]].text});
+      const [color,dash]=flowStyle[b.status] || flowStyle.intent;
+      paths.append(svgElement("path",{d,stroke:color,"stroke-dasharray":dash,"marker-end":"url(#flow-tip-"+b.status+")",class:"flow-stroke"}),
+        svgElement("path",{d,class:"flow-hit"}));
+      activate(paths,()=>selectEdge(b.indices.includes(selected)?selected:b.indices[0]));
+      svg.append(paths);
+    });
+    for (const [id,p] of points) {
+      const node=svgElement("g",{class:"flow-company"+(id===focus?" is-hub":""),transform:"translate("+p.x+" "+p.y+")",tabindex:0,role:"button","aria-label":p.name+" 중심으로 보기"});
+      const title=svgElement("title",{}); title.textContent=p.name;
+      node.append(title,svgElement("rect",{x:-p.w/2,y:-p.h/2,width:p.w,height:p.h,rx:6}));
+      const name=svgElement("text",{"text-anchor":"middle",dy:".35em"});
+      let str=p.name;
+      while (str.length>1 && ctx.measureText(str+(str===p.name?"":"…")).width>p.w-13) str=str.slice(0,-1);
+      name.textContent=str+(str===p.name?"":"…"); node.append(name);
+      activate(node,()=>centerOn(id)); svg.append(node);
+    }
+    scope.textContent=visible.size<companies.size ? "전체 "+companies.size+"개사 중 "+visible.size+"개사 표시 · 표에서 전체 거래 보기" : "";
+    selectEdge(selected);
+  }
+  draw();
+  const observer=new ResizeObserver(()=>{
+    if (!surface.isConnected) { observer.disconnect(); return; }
+    if (root.clientWidth>0 && Math.max(280,root.clientWidth)!==width) draw();
+  });
+  observer.observe(surface);
 }
 
 function render(result) {

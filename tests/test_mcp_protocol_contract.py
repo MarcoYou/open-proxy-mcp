@@ -793,6 +793,10 @@ def test_contract_flow_keeps_separate_cash_and_commitment_on_the_wire(client):
     assert view == result["structuredContent"]["contract_flow"]
     assert [(r["status"], r["amount"]) for r in view["edges"]] == [
         ("purchase_commitment", None), ("cash", "USD 10")]
+    query["focus"] = edge["payer"]
+    query["edges"].append(dict(edge, status="recognized_revenue", amount="USD 3"))
+    revised = call()["structuredContent"]["contract_flow"]
+    assert revised["focus"] == edge["payer"] and revised["edges"][2]["status"] == "recognized_revenue"
     query["as_of"] = "2024-12-31"
     assert call()["isError"]
     query["as_of"] = "2025-01-04"
