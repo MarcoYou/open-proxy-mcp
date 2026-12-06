@@ -290,6 +290,8 @@ button.issuer-count { justify-self:stretch; min-width:24px; min-height:var(--con
 <div id="drawing"><section id="market-chart" hidden></section><div id="legacy-drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
 <output id="detail" for="choice" aria-live="polite"></output></div></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><footer id="market-foot" hidden><span id="market-source"></span><details><summary>출처·계산 기준</summary><div id="market-method"></div></details></footer><div id="filing-sources"></div><pre id="notes"></pre></section></main>
+<script src="vendor/html2canvas/html2canvas.min.js"></script>
+<script src="widget_copy.js"></script>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
@@ -396,6 +398,7 @@ function displayTable(table, title) {
   el("data-table").replaceChildren(element);
 }
 function chartMode(tableOpen) {
+  opmFigureCopy(el("chart"),el("chart-heading")).hidden=tableOpen;
   el("drawing").hidden = tableOpen;
   el("data-table").hidden = !tableOpen;
   el("as-chart").setAttribute("aria-pressed", String(!tableOpen));
@@ -618,6 +621,7 @@ function tally(groups, subtitle) {
     cells.append(cell);
   }
   panel.append(cells,distribution(counts),textNode("p",subtitle,"muted"));
+  opmFigureCopy(panel,cells);
   return panel;
 }
 function publicationFrame(publication) {
@@ -936,6 +940,7 @@ function renderPortfolio(root, view) {
   }
   updateHeader();
   root.replaceChildren(panel);
+  opmFigureCopy(root,heading);
 
   if (view.invalid_records) root.append(textNode("p",`이 연결에서 확인되지 않은 기록 ${view.invalid_records}건`,"muted"));
   const controls=textNode("div","","portfolio-controls");
@@ -1495,6 +1500,7 @@ function renderContractFlow(view) {
     draw();
   };
   function draw() {
+    opmFigureCopy(root,root.querySelector("h2")).hidden=tableMode;
     width = Math.max(280,root.clientWidth);
     center.value=focus; toggle.textContent=tableMode?"관계도 보기":"표 보기";
     caption.hidden=legend.hidden=expand.hidden=amountToggle.hidden=tableMode;

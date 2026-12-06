@@ -4,6 +4,8 @@ Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
 ## 2026-12-06
 
+Each chart has a copy-image control. Value-up waterfall and annual progress figures can be copied individually.
+
 Chart and value-up widgets share [control typography, spacing and touch sizes](../DESIGN.md). Oracle names and tickers resolve to the same issuer and counterparty filings.
 
 Relationship charts show disclosed amounts by default, including named customers, revenue concentration and purchase commitments reported by counterparties.

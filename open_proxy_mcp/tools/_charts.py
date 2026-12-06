@@ -26,12 +26,12 @@ _FINANCIAL_SCOPES = {
     "quarterly_amounts": "quarterly", "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly", "annual_roe": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v45.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v44.html", "ui://openproxy/charts-v43.html", "ui://openproxy/charts-v42.html", "ui://openproxy/charts-v41.html", "ui://openproxy/charts-v40.html", "ui://openproxy/charts-v39.html", "ui://openproxy/charts-v38.html", "ui://openproxy/charts-v37.html", "ui://openproxy/charts-v36.html", "ui://openproxy/charts-v35.html", "ui://openproxy/charts-v34.html", "ui://openproxy/charts-v33.html", "ui://openproxy/charts-v32.html", "ui://openproxy/charts-v31.html", "ui://openproxy/charts-v30.html", "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v46.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v45.html", "ui://openproxy/charts-v44.html", "ui://openproxy/charts-v43.html", "ui://openproxy/charts-v42.html", "ui://openproxy/charts-v41.html", "ui://openproxy/charts-v40.html", "ui://openproxy/charts-v39.html", "ui://openproxy/charts-v38.html", "ui://openproxy/charts-v37.html", "ui://openproxy/charts-v36.html", "ui://openproxy/charts-v35.html", "ui://openproxy/charts-v34.html", "ui://openproxy/charts-v33.html", "ui://openproxy/charts-v32.html", "ui://openproxy/charts-v31.html", "ui://openproxy/charts-v30.html", "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
-VALUE_UP_URI = "ui://openproxy/value-up-v7.html"
-VALUE_UP_URIS = (VALUE_UP_URI, "ui://openproxy/value-up-v6.html", "ui://openproxy/value-up-v5.html", "ui://openproxy/value-up-v4.html", "ui://openproxy/value-up-v3.html", "ui://openproxy/value-up-v2.html", "ui://openproxy/value-up-v1.html")
+VALUE_UP_URI = "ui://openproxy/value-up-v8.html"
+VALUE_UP_URIS = (VALUE_UP_URI, "ui://openproxy/value-up-v7.html", "ui://openproxy/value-up-v6.html", "ui://openproxy/value-up-v5.html", "ui://openproxy/value-up-v4.html", "ui://openproxy/value-up-v3.html", "ui://openproxy/value-up-v2.html", "ui://openproxy/value-up-v1.html")
 
 
 def chart_tool_meta(name):
@@ -51,22 +51,31 @@ def chart_tool_meta(name):
 
 def chart_apps():
     from importlib.resources import files
-    from mcp.server.apps import Apps
+    from mcp.server.apps import Apps, ResourcePermissions
 
     apps = Apps()
     package = files("open_proxy_mcp")
-    controls = package.joinpath("widget_controls.css").read_text(encoding="utf-8")
+    assets = {"widget_controls.css": "style", "vendor/html2canvas/html2canvas.min.js": "script",
+              "widget_copy.js": "script"}
+    replacements = {}
+    for path, tag in assets.items():
+        ref = f'<script src="{path}"></script>' if tag == "script" else f'<link rel="stylesheet" href="{path}">'
+        content = package.joinpath(path).read_text(encoding="utf-8")
+        replacements[ref] = f"<{tag}>{content}</{tag}>"
 
     def widget_html(filename):
         template = package.joinpath(filename).read_text(encoding="utf-8")
-        return template.replace('<link rel="stylesheet" href="widget_controls.css">', f"<style>{controls}</style>")
+        for ref, inline in replacements.items():
+            template = template.replace(ref, inline)
+        return template
 
+    permissions = ResourcePermissions(clipboard_write={})
     html = widget_html("chart_app.html")
     for uri in CHART_URIS:
-        apps.add_html_resource(uri, html, name=uri.rsplit("/", 1)[1], title="OPM 공시 차트", prefers_border=True)
+        apps.add_html_resource(uri, html, name=uri.rsplit("/", 1)[1], title="OPM 공시 차트", prefers_border=True, permissions=permissions)
     tracker = widget_html("value_up_app.html")
     for uri in VALUE_UP_URIS:
-        apps.add_html_resource(uri, tracker, name=uri.rsplit("/", 1)[1], title="밸류업 이행 추적", prefers_border=True)
+        apps.add_html_resource(uri, tracker, name=uri.rsplit("/", 1)[1], title="밸류업 이행 추적", prefers_border=True, permissions=permissions)
     return apps
 
 

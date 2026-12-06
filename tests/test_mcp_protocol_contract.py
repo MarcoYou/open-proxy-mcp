@@ -766,6 +766,8 @@ def test_chart_widget_can_load_its_public_template_without_a_dart_key(client):
         r = _keyless(client, {"jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": {"uri": uri}})
         item = r.json()["result"]["contents"][0]
         assert item["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in item["text"]
+        assert item["_meta"]["ui"]["permissions"] == {"clipboardWrite": {}}
+        assert "window.opmFigureCopy" in item["text"] and 'src="widget_copy.js"' not in item["text"]
         assert "--control-height: 32px" in item["text"] and 'href="widget_controls.css"' not in item["text"]
 
 

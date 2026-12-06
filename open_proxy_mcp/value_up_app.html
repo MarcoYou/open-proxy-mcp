@@ -32,6 +32,8 @@ h1,h2,figcaption{word-break:keep-all}.fund-col{min-width:0}.period-legend{flex-w
 @media(max-width:420px){.fund-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.fund-col{grid-template-rows:auto 60px auto}.fund-chart{padding:12px}}
 </style>
 <main id="app" aria-live="polite"><p>공시 자료를 기다리는 중입니다.</p></main>
+<script src="vendor/html2canvas/html2canvas.min.js"></script>
+<script src="widget_copy.js"></script>
 <script>
 "use strict";
 const app=document.getElementById("app");
@@ -108,6 +110,7 @@ function drawChart(group, domainMax=0){
   const caption=el("figcaption",metric+" "+(targeted?(actual?"목표와 실적":"목표"):"실적"));
   if(basis)caption.append(el("small"," · "+basis));
   fig.append(caption);
+  opmFigureCopy(fig,caption);
 
   const min=Math.min(0,...points.map(p=>p.low)),max=Math.max(0,domainMax,...points.map(p=>p.high));
   const rough=((max-min)||1)/4,order=10**Math.floor(Math.log10(rough));
@@ -161,6 +164,7 @@ function flowChart(policy){
   const fig=el("figure",null,"fund-chart");
   const title=fy(policy.years)+" 환원재원 워터폴";
   fig.append(el("figcaption",title));
+  opmFigureCopy(fig,fig.firstElementChild);
   if(onlyActivity)fig.append(el("p","총재원이 확인되지 않아 공시에 나온 환원액만 누적했습니다.","muted"));
   const outlook=policy.outlook;
   const estimated=flow.estimated ?? (!onlyActivity && Boolean(outlook || policy.estimate));
@@ -306,6 +310,7 @@ function progressBars(points,unit,caption){
   const ticks=Math.ceil(peak/factor/step),ceiling=ticks*step*factor;
   const fig=el("figure",null,"period-chart");
   const title=el("figcaption",caption);title.append(el("small"," · "+symbol));fig.append(title);
+  opmFigureCopy(fig,title);
   const legend=el("div",null,"period-legend");
   for(const [series,css] of [["집행 완료","paid"],["결의 포함","voted"]]){
     const item=el("span");item.append(el("i",null,css),document.createTextNode(series));legend.append(item);
@@ -509,6 +514,7 @@ function fundingView(f,selection,references){
       if(!p.progress){
       const fig=el("figure",null,"fund-chart");
       fig.append(el("figcaption",(p.estimate?"컨센서스 추정 재원":p.kind==="amount"?"회사 공시 목표":"산식 기준 재원")+" · "+won(p.target)+(p.target_high!=null?" – "+won(p.target_high):p.threshold==="하한"?" 이상":"")));
+      opmFigureCopy(fig,fig.firstElementChild);
       if(p.reason)fig.append(el("p",p.reason,"warn"));
       const bars=el("div",null,"fund-bars");
       const amounts=[[p.rate_high?"재원 하단":"재원 기준",p.target,"pool"],["집행 완료",p.executed,"paid"],["결의 확인",p.approved,"voted"],[p.rate_high?"하단까지 잔여":"결의 반영 후 잔여",p.remaining,"left"]];
