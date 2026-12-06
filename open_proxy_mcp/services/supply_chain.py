@@ -44,7 +44,7 @@ TELECOM = (
            "2025-12-15", "https://newsroom.st.com/media-center/press-item.html/t4741.html"),
     Supply("Filtronic", STARLINK, "지상 통신용 E대역 전력증폭기", "장비 수주",
            "영국 필트로닉이 스타링크 지상 통신망용 질화갈륨 전력증폭기 주문을 받았다. 발표 계약액은 4,730만 파운드다.",
-           "2025-08-26", "https://www.filtronic.com/insights/news/filtronic-secures-record-breaking-spacex-order/"),
+           "2025-08-26", "https://www.investegate.co.uk/announcement/rns/filtronic--ftc/new-62-5m-order-with-spacex-/9071299"),
     Supply(STARLINK, "KT SAT", "스타링크 위성인터넷", "국내 재판매",
            "KT SAT은 국내 공식 리셀러다. 이 단계부터는 한국 내 통신서비스의 유통 경로다.",
            "2025-09-11", "https://ktsat.com/bbs/view.do?bbsId=BBSMSTR_000000000005&nttId=165"),
