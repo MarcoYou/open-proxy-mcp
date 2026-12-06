@@ -80,7 +80,7 @@ async def us_filings(company: str, topic: Literal["recent", "current", "delay", 
     위험요인·MD&A·재무제표 주석은 section. section에 원문 제목이나 'Part I Item 2', 'Note 2', subsection에 하위 제목,
     주석 번호를 모르면 topic=section, keyword에 주제(고객 선급금, 보증, 사모 배정)나 상대방 영문명을 준다. 공시 본문·표·전자공시 태그를 함께 검색한다. 투자설명서 배정은 form=424B4. footnote에 해당 범위 안의 표 각주 번호를 준다. 빈 제목은 목차, offset은 같은 절의 이어 읽기. 연차 10-K, 분기 10-Q.
     analysis는 경영진의 전망·실적 설명 비교(management, subsection으로 범위 지정), 위임장 지분 변화(ownership, holder는 주주명), 또는 both. 배당·자사주 매입·종류주 권리는 capital_returns.
-    수시공시는 current(8-K·6-K). 내부자 거래·보유는 form=4·3·5, 대량보유·목적 변경은 form=13G 또는 13D, 정정만 볼 때 /A. recent는 양식별 목록, document는 회사와 양식으로 최신 원문 또는 공시번호로 특정한 원문을 읽는다. 계약서·실적발표는 exhibit에 EX-10.1·EX-99.1 또는 첨부 파일명.
+    수시공시는 current(8-K·6-K). 내부자 거래·보유는 form=4·3·5, 매각 예정 신고는 144, 대량보유·목적 변경은 form=13G 또는 13D, 정정만 볼 때 /A. recent는 양식별 목록, document는 회사와 양식으로 최신 원문 또는 공시번호로 특정한 원문을 읽는다. 계약서·실적발표는 exhibit에 EX-10.1·EX-99.1 또는 첨부 파일명.
     날짜는 YYYY-MM-DD 또는 YYYYMMDD. recent는 최근 주요 공시, document는 지정한 공시 본문·첨부.
     """
     try:

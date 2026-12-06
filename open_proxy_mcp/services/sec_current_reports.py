@@ -7,8 +7,6 @@ from .sec_edgar import SecError
 from .sec_sections import document_blocks, document_root
 
 CURRENT = {"8-K", "6-K"}
-INSIDER = {"3", "4", "5"}
-BENEFICIAL = {"13D", "13G"}
 PAGE = 8000
 
 
@@ -45,6 +43,7 @@ def html_text(raw):
 
 
 LABELS = {
+    "securitiesSoldInPast3Months": "최근 3개월 실제 매각", "securitiesToBeSold": "매각 예정 증권의 취득 내역",
     "transactionPurpose": "거래 목적", "aggregateAmountOwned": "합계 보유 주수",
     "periodOfReport": "보고 기준일", "issuerName": "발행회사", "issuerTradingSymbol": "티커",
     "rptOwnerName": "보고자", "officerTitle": "직책", "transactionDate": "거래일",
@@ -80,7 +79,14 @@ def fields(node, notes):
             text += f" ({TRANSACTIONS[text]})"
         refs = [n.get("id") for n in key.findall("footnoteId")]
         detail = " ".join(f"[{r}] {notes.get(r, '')}".rstrip() for r in refs)
-        lines.append(f"{label(name)} · {text}" + (f" · {detail}" if detail else ""))
+        field = label(name)
+        if name == "sharesOwnedFollowingTransaction" and node.tag in {"nonDerivativeHolding", "derivativeHolding"}:
+            field = "보유 주수"
+        if node.tag == "securitiesInformation" and name == "noOfUnitsSold":
+            field = "매각 예정 수량"
+        if node.tag == "securitiesSoldInPast3Months" and name == "amountOfSecuritiesSold":
+            field = "과거 매각 수량"
+        lines.append(f"{field} · {text}" + (f" · {detail}" if detail else ""))
     return "\n".join(lines)
 
 

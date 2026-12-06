@@ -50,3 +50,16 @@ def test_paging_keeps_single_long_source_paragraph_recoverable():
     assert f"offset={current.PAGE}" in current.page(raw, 0)
     with pytest.raises(sec.SecError):
         current.page(raw, -1)
+
+
+def test_form_144_proposed_and_past_sales_and_form_3_opening_position():
+    notice = b"""<edgarSubmission><formData>
+       <securitiesInformation><noOfUnitsSold>16153</noOfUnitsSold></securitiesInformation>
+       <securitiesSoldInPast3Months><amountOfSecuritiesSold>4811</amountOfSecuritiesSold></securitiesSoldInPast3Months>
+       </formData></edgarSubmission>"""
+    body = current.xml_text(notice)
+    assert "매각 예정 수량 · 16153" in body and "과거 매각 수량 · 4811" in body
+    position = current.xml_text(b"""<ownershipDocument><nonDerivativeTable><nonDerivativeHolding>
+      <sharesOwnedFollowingTransaction><value>63</value></sharesOwnedFollowingTransaction>
+      </nonDerivativeHolding></nonDerivativeTable></ownershipDocument>""")
+    assert "보유 주수 · 63" in position and "거래" not in position
