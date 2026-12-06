@@ -9,6 +9,7 @@ from open_proxy_mcp.services.audit_reelection_search import search_audit_reelect
 from open_proxy_mcp.services.performance_analysis import build_performance_payload
 from open_proxy_mcp.services.trading_screen import month_base_day, trailing_month
 from .company_money_flows import company_money_flows
+from .supply_chain import supply_chain
 from ._charts import render_for_chat
 from ._meeting_views import MeetingText
 from .shareholder_meeting_notice import shareholder_meeting_notice
@@ -110,6 +111,9 @@ async def screen_audit_reelections(year: int = 0, page: int = 1) -> str:
 
 
 def register_tools(mcp):
+    mcp.tool(title="제품 공급망 · Suppliers and buyers",
+             annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                                         idempotentHint=True, openWorldHint=True))(supply_chain)
     mcp.tool(title="기업의 투자자와 주요 고객 · Investors and customers",
              annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                          idempotentHint=True, openWorldHint=True))(company_money_flows)

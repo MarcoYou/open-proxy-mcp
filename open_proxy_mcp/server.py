@@ -116,6 +116,7 @@ def build_mcp() -> MCPServer:
             "For Korean listed companies' IR materials, investor presentations, earnings release PDFs, and follow-up "
             "questions about segment results in those slides, use ir_materials. For a follow-up carry forward the "
             "same issuer and document, inspect the relevant page, and cite its page-specific URL.\n\n"
+            "For product supply chains, who supplies equipment or where a manufacturer sells a product, call supply_chain with the company or brand and product on the first turn. Show its native supplier-to-buyer diagram. "
             "For who funds a company, who it makes money from, its named investors and customers, who pays for servers or circular financing, call company_money_flows with the central company on the first turn, even if no other company or chart is mentioned. It searches both parties and returns the clickable widget in the same call. Use us_filings for follow-up evidence, and display_chart only for a custom selection of verified edges. For agendas and shareholder proposals use meeting_agenda directly. For charter changes use display_chart with query kind charter. "
             "Display the returned interactive view directly, even when the user does not mention a widget or chart. "
             "Use the voting advice tools for a voting analysis. For voting advice on two or more issuers, start with proxy_advice_portfolio for the whole list. "

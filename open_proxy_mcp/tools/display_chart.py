@@ -14,6 +14,12 @@ class _ChartQuery(BaseModel):
     company: str = Field(min_length=1, description="분석할 회사 한 곳")
 
 
+class SupplyQuery(_ChartQuery):
+    kind: Literal["supply_chain"]
+    product: str = ""
+    direction: Literal["customers", "suppliers", "both"] = "both"
+
+
 class MeetingQuery(_ChartQuery):
     kind: Literal["agenda", "charter"]
     meeting_type: Literal["auto", "annual", "extraordinary"] = "auto"
@@ -41,10 +47,11 @@ def register_tools(mcp):
 
     @mcp.tool(annotations=read_only)
     async def display_chart(
-        view_id: str = "", query: MeetingQuery | PerformanceQuery | FinancialQuery | ContractFlowQuery | None = None,
+        view_id: str = "", query: MeetingQuery | PerformanceQuery | FinancialQuery | SupplyQuery | ContractFlowQuery | None = None,
         edges: list[ContractEdge] | None = None, as_of: date | None = None, focus: Party | None = None,
     ) -> CallToolResult:
         """주총 안건·주주제안, 정관 변경, 주가와 지수 수익률 비교, 분기 매출과 영업이익률, 현금흐름·차입금 추이를 채팅에서 바로 보여준다.
+        제품의 공급사·구매사는 supply_chain으로 바로 조회한다. 이 도구에서는 query.kind="supply_chain"으로도 열 수 있다.
         분기별 매출·영업이익의 변화나 이익률 질문에는 quarterly_earnings를 먼저 호출한다. 해당 질문은 회사명과 query.kind로 직접 조회한다. 여러 회사의 주가 비교는 compare_stock_returns, 연간 자기자본이익률은 annual_roe로 조회한다.
         기업 간 투자·서버 대금은 공개 공시를 확인한 뒤 edges(거래 목록), as_of(조회일), focus(중심 기업)를 최상위 인자로 보낸다. query는 생략한다. 각 거래에 payer, recipient, status, terms, source_date, source_url을 넣는다. amount는 통화 포함 문자열. status는 cash, noncash, investment_commitment, purchase_commitment, recognized_revenue, intent, guarantee 중 하나.
         이미 준비된 차트·배당·지분·의결권 보고서가 있으면 반환된 view_id만 전달한다.
@@ -60,6 +67,9 @@ def register_tools(mcp):
             return CallToolResult(is_error=True, content=[TextContent(type="text", text="화면 번호 또는 조회 조건 중 하나를 입력하세요.")])
         if isinstance(query, ContractFlowQuery):
             return query.result()
+        if isinstance(query, SupplyQuery):
+            from .supply_chain import supply_chain
+            return await supply_chain(query.company, query.product, query.direction)
         if isinstance(query, MeetingQuery):
             from .shareholder_meeting_notice import shareholder_meeting_notice
             return await shareholder_meeting_notice(query.company, year=query.year, meeting_type=query.meeting_type,

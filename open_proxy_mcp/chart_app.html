@@ -292,6 +292,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; min-height:var(--con
 <output id="detail" for="choice" aria-live="polite"></output></div></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><footer id="market-foot" hidden><span id="market-source"></span><details><summary>출처·계산 기준</summary><div id="market-method"></div></details></footer><div id="filing-sources"></div><pre id="notes"></pre></section></main>
 <script src="vendor/html2canvas/html2canvas.min.js"></script>
 <script src="widget_copy.js"></script>
+<script src="supply_chain.js"></script>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
@@ -1649,6 +1650,14 @@ function renderContractFlow(view) {
 
 function render(result) {
   const main = document.querySelector("main");
+  const supply = result?._meta?.["opm/supply-chain"] || result?.structuredContent?.supply_chain;
+  if (supply?.kind === "supply_chain" && supply.edges?.length) {
+    main.hidden = el("agenda").hidden = false;
+    el("status").hidden = el("chart").hidden = el("charter").hidden = true;
+    if (renderedChart !== supply) renderSupplyChain(supply);
+    renderedChart = supply;
+    return;
+  }
   const flow = result?._meta?.["opm/contract-flow"] || result?.structuredContent?.contract_flow;
   if (flow?.kind === "contract_flow" && flow.edges?.length) {
     main.hidden = el("agenda").hidden = false;
@@ -2029,14 +2038,14 @@ function renderChatGPT(globals) {
   for (const envelope of [globals?.toolResponseMetadata, globals?.toolOutput]) {
     if (!envelope) continue;
     for (const meta of [envelope, envelope._meta, envelope.mcp_tool_result?._meta, envelope.call_tool_result?._meta]) {
-      if (meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
+      if (meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
         render({_meta:meta});
         return;
       }
     }
   }
   const output = globals?.toolOutput;
-  if (output?.contract_flow) { render({structuredContent:output}); return; }
+  if (output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
   const reason = savedMarketError(typeof output === "string" ? output : output?.result);
   if (reason) render({content:[{type:"text", text:typeof output === "string" ? output : output.result}]});
   else recoverSavedMarket();
