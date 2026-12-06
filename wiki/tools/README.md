@@ -55,6 +55,7 @@ updated: 2026-10-24
 | [display_value_up](display_value_up.md) | 조회한 밸류업 이행 현황을 채팅에 표시 |
 | [us_filings](us_filings.md) | 미국 회사의 공시 목록·제출 지연 사유·실적 근거 표·본문 항목·하위 절·재무제표 주석과 표 각주 |
 | [us_market](us_market.md) | 미국 기업 분기 실적·주가·지수·국채 수익률을 질문할 때 조회해 차트와 표로 표시한다 |
+| [company_money_flows](company_money_flows.md) | 한 회사에서 출발해 누가 투자하고 서버 대금을 내는지 상대방 공시와 함께 추적한다 |
 | [quarterly_earnings](quarterly_earnings.md) | 분기별 매출과 영업이익의 변화를 비교하고 같은 화면에서 영업이익률을 선택한다 |
 | [compare_stock_returns](compare_stock_returns.md) | 두 회사 이상의 주가수익률과 지수를 한 차트에서 공통 거래일 기준으로 비교한다 |
 | [meeting_agenda](meeting_agenda.md) | 주총 소집공고에서 상정한 안건을 읽고 주주제안 표식과 세부 안건을 채팅에서 확인한다 |
@@ -137,7 +138,7 @@ link · 11. 알려진 issue·TODO · 12. 변경 이력. (도메인 개념·공�
 | 도메인 | tool 수 | 무엇이 다른가 |
 |--------|---------|---------|
 | data | 27 | **DART(일부 KIND·KRX·ECOS)를 직접 읽어** 값을 만든다. 회사 식별(`company`)도 여기 — list/corpCode 조회다. API 1~14회 병렬 |
-| action | 12 | **공시 수집·판독을 연결해 판단·요약**한다. `shareholder_commitment`(약속↔이행 대조) · `screener`(전체시장 조회 + 유형별 상세) · `governance_screen`(지정 기업 공시 원문 + 호출 LLM 평가 + 검토 순서) |
+| action | 13 | **공시 수집·판독을 연결해 판단·요약**한다. `shareholder_commitment`(약속↔이행 대조) · `screener`(전체시장 조회 + 유형별 상세) · `governance_screen`(지정 기업 공시 원문 + 호출 LLM 평가 + 검토 순서) |
 | reference | 3 | **회사·DART 무관 · API 0회.** `evidence`(접수번호→뷰어 URL) · `law_lookup`(법령 원문) · `proxy_guideline`(OPM 의결권 정책 원문) |
 
 > 260817 정리: 이 표가 합 21 로 굳어 런타임 26 과 5 만큼 어긋나 있었다. 분류명(Company/Meeting/

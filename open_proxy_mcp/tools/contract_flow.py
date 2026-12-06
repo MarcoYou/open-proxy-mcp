@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 
 
 Party = Annotated[str, Field(min_length=1, max_length=80)]
-Status = Literal["cash", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee", "recognized_revenue"]
+Status = Literal["cash", "investment_executed", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee", "recognized_revenue"]
 
 
 class ContractEdge(BaseModel):
@@ -49,8 +49,13 @@ class ContractFlowQuery(BaseModel):
             raise ValueError("조회 기준일 이후에 공개된 근거가 있습니다.")
         return self
 
-    def result(self):
+    def result(self, *, scope="", include_edges=False):
         view = self.model_dump(mode="json")
-        return CallToolResult(content=[TextContent(type="text", text=(
-            f"{self.as_of} 기준, 근거 원문이 있는 자금·계약 관계 {len(self.edges)}건. 선을 선택하면 조건과 출처가 열립니다."
-        ))], structured_content={"contract_flow": view}, meta={"opm/contract-flow": view})
+        lines = [f"{self.as_of} 기준, 근거 원문이 있는 자금·계약 관계 {len(self.edges)}건. 선을 선택하면 조건과 출처가 열립니다."]
+        if scope:
+            view["scope"] = scope
+            lines.append(scope)
+        if include_edges:
+            lines.extend(f"{e.payer} → {e.recipient} · {e.status} · {e.amount or '원문 참조'} · {e.terms} [{e.source_date}]({e.source_url})" for e in self.edges)
+        return CallToolResult(content=[TextContent(type="text", text="\n".join(lines))],
+                              structured_content={"contract_flow": view}, meta={"opm/contract-flow": view})

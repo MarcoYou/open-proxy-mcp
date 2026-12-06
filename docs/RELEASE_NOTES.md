@@ -2,6 +2,10 @@
 
 OpenProxy MCP의 버전별 변경 이력입니다. [English](RELEASE_NOTES_ENG.md)
 
+## 2026-12-06
+
+한 기업의 투자·서버 대금 관계를 상대 회사 공시까지 찾아 클릭 가능한 관계도로 표시합니다. [company_money_flows](../wiki/tools/company_money_flows.md)
+
 ## 2026-12-05
 
 - SEC 공시에서 MD&A와 하위 절, 재무제표 주석과 표 각주를 열고 전기 경영진 설명과 위임장 지분 변화를 비교할 수 있습니다.

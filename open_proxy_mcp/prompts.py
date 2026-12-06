@@ -17,6 +17,19 @@ from __future__ import annotations
 def register_all_prompts(mcp) -> None:
 
     @mcp.prompt(
+        name="trace_company_funding",
+        title="기업 간 투자와 서버 대금",
+        description="중심 회사에서 거래 상대를 찾고, 투자·구매 약정과 실제 집행 차이를 공시 원문으로 확인합니다.",
+    )
+    def trace_company_funding(company: str) -> str:
+        return (
+            f"{company} 주변에서 누가 누구에게 투자하고 누가 서버값을 내는지 조사해줘. "
+            "company_money_flows로 중심 회사부터 조회하고 반환된 관계도를 열어줘. "
+            "같은 투자에 약정과 후속 집행이 함께 있으면 대조해줘. 문단에 금액이나 당사자가 불명확하면 "
+            "us_filings에서 상대 회사의 후속 보고서나 계약 첨부를 읽고, 추가로 확인한 근거와 기준일을 알려줘."
+        )
+
+    @mcp.prompt(
         name="company_snapshot",
         title="Company Snapshot",
         description="회사가 무엇을 하는지, 실적·연간 컨센서스·가격·주주 정보가 어떤 상태인지 빠르게 훑습니다. "

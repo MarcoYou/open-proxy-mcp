@@ -2,6 +2,10 @@
 
 Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
+## 2026-12-06
+
+Trace the investments and cloud payments around a company to filings from both parties in a clickable chart. [company_money_flows](../wiki/tools/company_money_flows.md)
+
 ## 2026-12-05
 
 - Read SEC filing sections, financial statement notes and table footnotes, and compare management commentary and beneficial ownership across filings.

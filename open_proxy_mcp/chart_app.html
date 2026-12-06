@@ -1303,9 +1303,9 @@ function useHostForLink(link) {
     }
   });
 }
-const flowLabels = {cash:"현금 집행", noncash:"주식 등 비현금 교부", investment_commitment:"투자 약정",
+const flowLabels = {investment_executed:"투자 집행", cash:"현금 집행", noncash:"주식 등 비현금 교부", investment_commitment:"투자 약정",
   purchase_commitment:"구매 계약", intent:"의향", guarantee:"보증", recognized_revenue:"매출 인식"};
-const flowStyle = {cash:["var(--gain)",""], noncash:["var(--gain)","7 2 1 2"],
+const flowStyle = {investment_executed:["var(--gain)","2 2"], cash:["var(--gain)",""], noncash:["var(--gain)","7 2 1 2"],
   investment_commitment:["var(--accent)","8 4"], purchase_commitment:["var(--accent)","4 4"],
   intent:["var(--muted)","1 4"], guarantee:["var(--muted)","8 3 1 3"], recognized_revenue:["var(--flow-revenue)","2 3"]};
 
@@ -1376,18 +1376,19 @@ function renderContractFlow(view) {
   const detail = textNode("section","","flow-detail");
   const picker = textNode("select","");
   picker.setAttribute("aria-label","거래 선택");
-  for (const [i,e] of edges.entries()) picker.add(new Option(e.payer+" → "+e.recipient+" · "+flowLabels[e.status]+" · "+(e.amount || "금액 미공개"),String(i)));
+  for (const [i,e] of edges.entries()) picker.add(new Option(e.payer+" → "+e.recipient+" · "+flowLabels[e.status]+" · "+(e.amount || "금액은 원문 참조"),String(i)));
   const pickLabel = textNode("label","거래 선택 "); pickLabel.append(picker);
   const body = textNode("div","");
   body.setAttribute("aria-live","polite");
   detail.append(pickLabel,body);
+  if (view.scope) detail.append(textNode("small",view.scope,"muted"));
   root.replaceChildren(textNode("h2","기업 간 투자와 서버 대금"),textNode("p",view.as_of+" 기준 · 투자자·구매자 → 상대 기업","muted"),controls,legend,surface,scope,detail);
 
   function selectEdge(index) {
     selected=index;
     const e=edges[index];
     picker.value=String(index);
-    body.replaceChildren(textNode("strong",e.payer+" → "+e.recipient),textNode("p",flowLabels[e.status]+" · "+(e.amount || "금액 미공개"),"flow-amount"),textNode("p",e.terms));
+    body.replaceChildren(textNode("strong",e.payer+" → "+e.recipient),textNode("p",flowLabels[e.status]+" · "+(e.amount || "금액은 원문 참조"),"flow-amount"),textNode("p",e.terms));
     const source=textNode("small",e.source_date+" · ");
     try { if (new URL(e.source_url).protocol==="https:") source.append(contractSource(e.source_url)); } catch {}
     if (e.supporting_source_url) {
@@ -1402,7 +1403,7 @@ function renderContractFlow(view) {
     if (related.length>1) {
       const choices=textNode("div","","chips");
       choices.setAttribute("aria-label","같은 방향의 거래");
-      for (const j of related) choices.append(button(edges[j].source_date+" · "+(edges[j].amount || "금액 미공개"),()=>selectEdge(j),j===index));
+      for (const j of related) choices.append(button(edges[j].source_date+" · "+(edges[j].amount || "금액은 원문 참조"),()=>selectEdge(j),j===index));
       body.append(choices);
     }
     for (const path of surface.querySelectorAll("[data-edges]")) {
@@ -1435,7 +1436,7 @@ function renderContractFlow(view) {
         const row=rows.insertRow(), action=button(e.payer,()=>selectEdge(i));
         action.dataset.index=i; action.setAttribute("aria-label",picker.options[i].text);
         row.insertCell().append(action);
-        for (const value of [e.recipient,flowLabels[e.status],e.amount || "미공개"]) row.insertCell().textContent=value;
+        for (const value of [e.recipient,flowLabels[e.status],e.amount || "원문 참조"]) row.insertCell().textContent=value;
       }
       scope.textContent=""; surface.append(table); selectEdge(selected); return;
     }
