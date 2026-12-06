@@ -756,7 +756,7 @@ def test_chart_widget_can_load_its_public_template_without_a_dart_key(client):
     for tool in tools.json()["result"]["tools"]:
         meta = tool.get("_meta", {})
         if tool["name"] in {"us_market", "display_chart", "display_value_up", "quarterly_earnings", "compare_stock_returns",
-                            "screen_audit_reelections", "meeting_agenda", "company_money_flows", "supply_chain"}:
+                            "screen_audit_reelections", "screen_low_pbr", "meeting_agenda", "company_money_flows", "supply_chain"}:
             uri = VALUE_UP_URIS[0] if tool["name"] == "display_value_up" else CHART_URIS[0]
             assert meta["ui/resourceUri"] == meta["ui"]["resourceUri"] == meta["openai/outputTemplate"] == uri
         else:
