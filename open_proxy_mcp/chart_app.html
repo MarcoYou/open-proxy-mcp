@@ -1352,6 +1352,7 @@ function renderContractFlow(view) {
   let focus = companies.has(key(view.focus || "")) ? key(view.focus) : ranked[0];
   let selected = edges.findIndex(e => key(e.payer)===focus || key(e.recipient)===focus);
   let tableMode = false, width = 0;
+  let showAll = companies.size <= 18;
   const controls = textNode("div","","flow-controls");
   const center = textNode("select","");
   center.setAttribute("aria-label","중심 기업");
@@ -1359,7 +1360,9 @@ function renderContractFlow(view) {
   const caption = textNode("label","중심 기업 ");
   caption.append(center);
   const toggle = button("표 보기",()=>{ tableMode=!tableMode; draw(); });
+  const expand = button("전체 기업 보기",()=>{showAll=!showAll; draw();});
   controls.append(caption,toggle);
+  if (companies.size>18) controls.append(expand);
   const legend = textNode("div","","flow-legend");
   for (const status of new Set(edges.map(e=>e.status))) {
     const entry = textNode("span","");
@@ -1420,7 +1423,8 @@ function renderContractFlow(view) {
   function draw() {
     width = Math.max(280,root.clientWidth);
     center.value=focus; toggle.textContent=tableMode?"관계도 보기":"표 보기";
-    caption.hidden=legend.hidden=tableMode;
+    caption.hidden=legend.hidden=expand.hidden=tableMode;
+    expand.textContent=showAll?"주변 기업 보기":"전체 기업 보기";
     surface.replaceChildren();
     if (tableMode) {
       const table=textNode("table","");
@@ -1439,7 +1443,7 @@ function renderContractFlow(view) {
     // Start with the selected transaction and expand outward from the focus.
     // Any company and any edge also remain reachable through the two selectors.
     const selectedEdge=edges[selected];
-    const visible=new Set([focus,key(selectedEdge.payer),key(selectedEdge.recipient)]);
+    const visible=showAll ? new Set(companies.keys()) : new Set([focus,key(selectedEdge.payer),key(selectedEdge.recipient)]);
     const queue=[focus,...visible];
     for (let i=0;i<queue.length && visible.size<14;i++) {
       for (const peer of companies.get(queue[i]).peers) {

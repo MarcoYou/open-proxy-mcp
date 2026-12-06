@@ -783,9 +783,9 @@ def test_contract_flow_keeps_separate_cash_and_commitment_on_the_wire(client):
     query = dict(kind="contract_flow", as_of="2025-01-04", edges=[
         dict(edge, status="purchase_commitment"), dict(edge, status="cash", amount="USD 10")])
 
-    def call():
+    def call(args=None):
         return _post(client, {"jsonrpc":"2.0", "id":1, "method":"tools/call",
-                              "params":{"name":"display_chart", "arguments":{"query":query}}}).json()["result"]
+                              "params":{"name":"display_chart", "arguments":args if args is not None else {"query":query}}}).json()["result"]
 
     result = call()
     assert not result.get("isError")
@@ -797,6 +797,10 @@ def test_contract_flow_keeps_separate_cash_and_commitment_on_the_wire(client):
     query["edges"].append(dict(edge, status="recognized_revenue", amount="USD 3"))
     revised = call()["structuredContent"]["contract_flow"]
     assert revised["focus"] == edge["payer"] and revised["edges"][2]["status"] == "recognized_revenue"
+    direct = {key:value for key,value in query.items() if key != "kind"}
+    assert call(direct)["structuredContent"]["contract_flow"] == revised
+    assert call(dict(direct, view_id="another-view"))["isError"]
+    assert call(dict(direct, as_of="2024-12-31"))["isError"]
     query["as_of"] = "2024-12-31"
     assert call()["isError"]
     query["as_of"] = "2025-01-04"
