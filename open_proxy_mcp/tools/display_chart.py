@@ -62,8 +62,45 @@ class FinancialQuery(_ChartQuery):
     consolidated: bool = True
 
 
+async def low_pbr_result(query: RosterQuery | TaxQuery) -> CallToolResult:
+    if isinstance(query, RosterQuery):
+        from open_proxy_mcp.services.kind_value_up_rosters import roster, render_roster
+        result = await roster("low_pbr_list", query.company, 0, "", "", query.market, 1, 3000)
+        if result["status"] != "ok":
+            return CallToolResult(is_error=True, content=[TextContent(type="text", text=result["message"])])
+        view = dict(result, kind="tax_screen", mode="exchange")
+        excerpt = dict(result, rows=result["rows"][:15])
+        return CallToolResult(content=[TextContent(type="text", text=render_roster(excerpt))],
+                              structured_content={"tax_screen": view}, meta={"opm/tax-screen": view})
+    if isinstance(query, TaxQuery):
+        from open_proxy_mcp.services.tax_screen import screen, render
+        filters = TaxFilters(**query.model_dump(exclude={"kind", "offset", "limit"}))
+        result = await screen(filters, query.offset, query.limit)
+        if "rows" not in result:
+            return CallToolResult(is_error=True, content=[TextContent(type="text", text=result["message"])],
+                                  meta={"opm/chartStatus": result["message"]})
+        return CallToolResult(content=[TextContent(type="text", text=render(result))],
+                              structured_content={"tax_screen": result}, meta={"opm/tax-screen": result})
+
+
 def register_tools(mcp):
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+
+    @mcp.tool(annotations=read_only, title="거래소 지정 저PBR 기업 · 주가누르기방지법 예외 경계")
+    async def screen_low_pbr(
+        scope: Literal["krx_designated", "tax_borderline"],
+        market: Literal["all", "KOSPI", "KOSDAQ"] = "all",
+        company: str = "",
+    ) -> CallToolResult:
+        """거래소가 지정한 저PBR 기업 어디야? 주가누르기방지법에서 예외 기준을 간신히 넘길 만한 회사는 어디야?
+        한국거래소 공식 저PBR 공표·지정 기업 명단은 krx_designated. 상속세·증여세 주식평가 예외 경계 후보는 tax_borderline.
+        첫 질문에서 바로 회사별 근거를 펼칠 수 있는 명단을 반환한다. 회사명과 시장을 생략하면 전체 시장.
+        거래소 공표일·PBR 또는 최근 여섯 반기 업종 순위, 최대주주 개인·법인·나이·승계 공시 근거를 확인한다.
+        """
+        if scope == "krx_designated":
+            return await low_pbr_result(RosterQuery(kind="krx_low_pbr", market="" if market == "all" else market,
+                                                    company=company))
+        return await low_pbr_result(TaxQuery(kind="tax_screen", group="borderline", market=market, company=company))
 
     @mcp.tool(annotations=read_only)
     async def display_chart(
@@ -89,24 +126,8 @@ def register_tools(mcp):
             return CallToolResult(is_error=True, content=[TextContent(type="text", text="화면 번호 또는 조회 조건 중 하나를 입력하세요.")])
         if isinstance(query, ContractFlowQuery):
             return query.result()
-        if isinstance(query, RosterQuery):
-            from open_proxy_mcp.services.kind_value_up_rosters import roster, render_roster
-            result = await roster("low_pbr_list", query.company, 0, "", "", query.market, 1, 3000)
-            if result["status"] != "ok":
-                return CallToolResult(is_error=True, content=[TextContent(type="text", text=result["message"])])
-            view = dict(result, kind="tax_screen", mode="exchange")
-            excerpt = dict(result, rows=result["rows"][:15])
-            return CallToolResult(content=[TextContent(type="text", text=render_roster(excerpt))],
-                                  structured_content={"tax_screen": view}, meta={"opm/tax-screen": view})
-        if isinstance(query, TaxQuery):
-            from open_proxy_mcp.services.tax_screen import screen, render
-            filters = TaxFilters(**query.model_dump(exclude={"kind", "offset", "limit"}))
-            result = await screen(filters, query.offset, query.limit)
-            if "rows" not in result:
-                return CallToolResult(is_error=True, content=[TextContent(type="text", text=result["message"])],
-                                      meta={"opm/chartStatus": result["message"]})
-            return CallToolResult(content=[TextContent(type="text", text=render(result))],
-                                  structured_content={"tax_screen": result}, meta={"opm/tax-screen": result})
+        if isinstance(query, (RosterQuery, TaxQuery)):
+            return await low_pbr_result(query)
         if isinstance(query, TimelineQuery):
             from .governance_timeline import governance_timeline
             return await governance_timeline(query.company, query.start_date, query.end_date)

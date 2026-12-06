@@ -276,11 +276,11 @@ def test_only_display_requests_mount_financial_widget(monkeypatch):
             return response.json()["result"]
 
         catalog = {tool["name"]: tool for tool in rpc("tools/list", {})["tools"]}
-        for name in catalog.keys() - {"us_market", "display_chart", "display_value_up", "quarterly_earnings", "compare_stock_returns", "screen_audit_reelections", "meeting_agenda", "company_money_flows", "supply_chain"}:
+        for name in catalog.keys() - {"us_market", "display_chart", "display_value_up", "quarterly_earnings", "compare_stock_returns", "screen_audit_reelections", "screen_low_pbr", "meeting_agenda", "company_money_flows", "supply_chain"}:
             meta = catalog[name].get("_meta", {})
             assert "resourceUri" not in meta.get("ui", {})
             assert "openai/outputTemplate" not in meta
-        for tool in ("us_market", "quarterly_earnings", "compare_stock_returns", "meeting_agenda", "screen_audit_reelections", "company_money_flows", "supply_chain"):
+        for tool in ("us_market", "quarterly_earnings", "compare_stock_returns", "meeting_agenda", "screen_audit_reelections", "screen_low_pbr", "company_money_flows", "supply_chain"):
             assert catalog[tool]["_meta"]["ui"]["resourceUri"] == catalog["display_chart"]["_meta"]["ui"]["resourceUri"]
         meta = catalog["display_chart"]["_meta"]
         uri = meta["ui"]["resourceUri"]
