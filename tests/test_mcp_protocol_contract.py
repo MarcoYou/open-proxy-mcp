@@ -41,6 +41,13 @@ def _post(client, body, host=PROD_HOST, key="k"):
 
 
 # ── 호스트 보호 ──────────────────────────────────────────────────────────────
+def test_initialize_advertises_us_relationship_analysis(client):
+    result = _post(client, _INIT).json()["result"]
+    assert "SEC" in result["serverInfo"]["description"]
+    assert "cloud payments" in result["serverInfo"]["description"]
+    assert "company_money_flows" in result["instructions"]
+
+
 def test_production_host_is_served(client):
     """운영 호스트로 오는 요청은 통과해야 한다.
 
