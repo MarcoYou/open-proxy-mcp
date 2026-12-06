@@ -45,3 +45,16 @@ def test_numbered_footnotes_remain_with_the_marked_row_or_header():
     hedge = indexed_passages(raw, FILING, "Hedge adjustment")
     assert "Swaps affect" not in plain and "At year end" in plain
     assert "Swaps affect" in hedge and "At year end" in hedge
+
+
+def test_positioned_prospectus_lines_join_within_paragraph_and_preserve_links():
+    def line(y, text):
+        return f'<div style="position:absolute;top:{y}pt;line-height:7.18pt;text-align:justify">{text}</div>'
+    raw = ("<div>" + line(106.2, "A different contract ends here.") +
+           line(126.6, "Under the Lambda Agreements the company") +
+           line(138, 'will spend $41.3 billion. See <a href="#terms">terms</a>.') +
+           line(149.4, "Of this, $34.9 billion is terminable.") +
+           line(169.8, "A different supplier charged $70 billion.") + "</div>").encode()
+    result = indexed_passages(raw, FILING, "Lambda Agreements")
+    assert "$41.3 billion" in result and "$34.9 billion" in result and "#terms)" in result
+    assert "different contract" not in result and "$70 billion" not in result

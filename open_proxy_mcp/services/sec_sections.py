@@ -140,6 +140,36 @@ def document_blocks(root):
             yield node, text, heading_rank(node, text)
 
 
+def join_print_lines(root):
+    """Reassemble justified text that an EDGAR document positioned one line at a time."""
+    first = layout = previous_top = None
+    for line in root.xpath('//div[contains(@style, "absolute") and contains(@style, "justify")]'):
+        css = {name.strip(): value.strip() for name, _, value in
+               (item.partition(":") for item in line.get("style").split(";"))}
+        if css.get("position") != "absolute" or css.get("text-align") != "justify":
+            continue
+        top = re.fullmatch(r"(\d+(?:\.\d+)?|\.\d+)(pt|px)", css.pop("top", ""))
+        height = re.fullmatch(r"(\d+(?:\.\d+)?|\.\d+)(pt|px)", css.get("line-height", ""))
+        if not top or not height or top[2] != height[2] or line.xpath("ancestor::table|.//table|.//div|.//p"):
+            continue
+        # Adjacent columns, headings, and the larger gap before a paragraph are boundaries.
+        children = line.xpath("font[1]")
+        left = re.search(r"(?:^|;)\s*left:\s*([^;]+)", children[0].get("style", "")) if children else None
+        current = (css, top[2], left[1] if left else None)
+        y = float(top[1])
+        is_heading = heading_rank(line, clean(line.text_content()))
+        if (first is not None and first.getnext() is line and current == layout
+                and not clean(first.tail or "") and 0 < y - previous_top <= 2 * float(height[1])
+                and not is_heading):
+            # Retain inline facts, anchors, and the original IDs on the joined line.
+            line.tag = "span"
+            line.text = " " + (line.text or "")
+            first.append(line)
+        else:
+            first = None if is_heading else line
+        previous_top, layout = y, current
+
+
 def document_root(raw):
     try:
         root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True, remove_comments=True))
@@ -147,6 +177,7 @@ def document_root(raw):
         raise SecError("unsupported", "SEC HTML 본문을 판독할 수 없습니다.") from exc
     for e in root.xpath('//script|//style|//*[local-name()="ix:header" or local-name()="ix:hidden"]|//*[@hidden]'):
         e.drop_tree()
+    join_print_lines(root)
     return root
 
 
