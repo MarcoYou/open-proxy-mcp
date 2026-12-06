@@ -284,7 +284,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; min-height:var(--con
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
-<section id="chart" hidden><div id="source-differences" hidden></div><div id="chart-heading"><h2 id="market-title" hidden></h2><div class="switch" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div></div>
+<section id="chart" hidden><div id="source-differences" hidden></div><div id="chart-heading"><h2 id="market-title" hidden></h2><div class="switch chart-toolbar" id="chart-switch" role="group" aria-label="보기 방식"><button id="as-chart" aria-pressed="true">차트</button><button id="as-table" aria-pressed="false">표</button></div></div>
 <p id="return-period" hidden></p>
 <label id="quarter-metric-label" hidden>비교 지표 <select id="quarter-metric"><option value="profit">영업이익 (금액)</option><option value="margin">영업이익률 (%)</option></select></label>
 <div id="drawing"><section id="market-chart" hidden></section><div id="legacy-drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
@@ -480,7 +480,7 @@ function renderCharter(view, root = el("charter")) {
   function openMeeting() {
     const meeting = view.meetings[picker.selectedIndex];
     section.replaceChildren();
-    const modes = textNode("div", "", "switch");
+    const modes = textNode("div", "", "switch chart-toolbar");
     const panels = document.createElement("div");
     section.append(modes, panels);
     let ballot = meeting.ballots[0], clause = ballot.clauses[0];
@@ -1404,7 +1404,7 @@ function renderContractFlow(view) {
   }
   const isCoreEdge=(edge,core)=>core.has(key(edge.payer)) && core.has(key(edge.recipient))
     && (key(edge.payer)===focus || key(edge.recipient)===focus);
-  const controls = textNode("div","","flow-controls");
+  const controls = textNode("div","","flow-controls chart-toolbar");
   const center = textNode("select","");
   center.setAttribute("aria-label","중심 기업");
   for (const id of ranked) center.add(new Option(companies.get(id).name,id));

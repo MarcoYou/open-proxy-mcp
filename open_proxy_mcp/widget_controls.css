@@ -6,12 +6,13 @@
   --control-weight: 550;
   --control-height: 32px;
   --control-compact: 26px;
+  --chart-toggle-height: 26px;
   --control-inset: 10px;
   --control-gap: 8px;
   --control-radius: 5px;
 }
 @media (pointer: coarse) {
-  :root { --control-height: 44px; --control-compact: 36px; }
+  :root { --control-height: 44px; --control-compact: 36px; --chart-toggle-height: 30px; }
 }
 button, select, input[type="search"] {
   box-sizing: border-box;
@@ -37,6 +38,20 @@ button {
   word-break: keep-all;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+/* Chart view options share a short visible face. On touch screens the
+   surrounding row gap also accepts taps without covering adjacent controls. */
+.chart-toolbar > button {
+  position: relative;
+  min-block-size: var(--chart-toggle-height);
+  padding-block: 2px;
+}
+@media (pointer: coarse) {
+  .chart-toolbar > button::after {
+    content: "";
+    position: absolute;
+    inset: -3px 0;
+  }
 }
 select, input[type="search"] { text-align: start; }
 select { cursor: pointer; }
