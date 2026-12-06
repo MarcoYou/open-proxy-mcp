@@ -4,6 +4,8 @@ Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
 ## 2026-12-06
 
+Relationship charts show disclosed amounts by default, including named customers, revenue concentration and purchase commitments reported by counterparties.
+
 Select both directions of a transaction to compare committed and funded investments with recognized revenue and period-end receivables from counterparty filings.
 
 Trace the investments and cloud payments around a company to filings from both parties in a clickable chart. [company_money_flows](../wiki/tools/company_money_flows.md)

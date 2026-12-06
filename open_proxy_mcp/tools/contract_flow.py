@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 
 
 Party = Annotated[str, Field(min_length=1, max_length=80)]
-Status = Literal["cash", "investment_executed", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee", "recognized_revenue", "receivable", "financing_available"]
+Status = Literal["cash", "investment_executed", "noncash", "investment_commitment", "purchase_commitment", "intent", "guarantee", "recognized_revenue", "receivable", "financing_available", "customer", "debt_issued"]
 
 
 class ContractEdge(BaseModel):

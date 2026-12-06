@@ -48,7 +48,8 @@ def test_same_placement_at_two_reporting_dates_has_one_arrow():
     note = ContractEdge(**base, status="investment_executed", amount="$2.0 billion", source_url="https://example.com/note",
                         terms="January 2026, at a purchase price of $87.20 per share.")
     view = connected([note, cash], "Funder")
-    assert view == [cash]
+    assert len(view) == 1 and view[0].source_url == cash.source_url
+    assert cash.supporting_source_url is None
     assert str(view[0].supporting_source_url) == str(note.source_url)
 
 
@@ -68,7 +69,7 @@ def test_related_party_quarter_revenue_and_receivable_are_not_cash():
 
 def test_same_pair_separate_cash_and_non_cash_from_historical_filing():
     from open_proxy_mcp.tools.company_money_flows import ARCHIVED_CONTRACTS, connected
-    edges = connected(ARCHIVED_CONTRACTS, "NVIDIA")
+    edges = connected([e for e in ARCHIVED_CONTRACTS if e.source_date.year == 2025], "NVIDIA")
     assert [(e.payer, e.recipient, e.status) for e in edges] == [
         ("NVIDIA", "CoreWeave", "purchase_commitment"), ("CoreWeave", "OpenAI", "noncash")]
 
@@ -79,3 +80,18 @@ def test_receivable_link_opens_matching_fact_not_prior_balance():
     $<ix:nonfraction name="us-gaap:AccountsReceivableNet" scale="9" id="prior">6.0</ix:nonfraction> billion, respectively.</p>"""
     edge, = filing_edges(html, FILING, "Issuer")
     assert edge["amount"] == "$7.2 billion" and edge["source_url"] == FILING["url"] + "#current"
+
+
+def test_customer_names_and_yearly_commitments_preserve_measure_and_role():
+    html = b"""<p>Other significant customers include CloudCo and BrightCo.</p>
+    <p>We recognized an aggregate of approximately 55% of our revenue from our top customer, CloudCo, for the year ended December 31, 2025.</p>
+    <p>The Company has access to compute capacity and other services through an agreement with Blue Cloud Infrastructure (BCI) through early 2028. The remaining financial commitments for the years 2026, 2027, and 2028 are $2 million, $3 million, and $1 million, respectively.</p>"""
+    edges = filing_edges(html, FILING, "Issuer")
+    assert [(e["payer"], e["recipient"], e["amount"]) for e in edges if e["status"] == "customer"] == [
+        ("CloudCo", "Issuer", None), ("BrightCo", "Issuer", None)]
+    revenue, = (e for e in edges if e["status"] == "recognized_revenue")
+    assert (revenue["payer"], revenue["amount"], revenue["period"]) == ("CloudCo", "매출의 약 55%", "year ended December 31, 2025")
+    schedule = [(e["recipient"], e["period"], e["amount"]) for e in edges if e["status"] == "purchase_commitment"]
+    assert schedule == [("Blue", "2026", "$2 million"), ("Blue", "2027", "$3 million"), ("Blue", "2028", "$1 million")]
+    mismatch = html.replace(b", and $1 million", b"")
+    assert all(e["status"] != "purchase_commitment" for e in filing_edges(mismatch, FILING, "Issuer"))

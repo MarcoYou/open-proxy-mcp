@@ -41,6 +41,16 @@ AFFILIATE_SUPPLY = re.compile(r"agreements with (?P<party>[A-Z][A-Za-z0-9.]+) LL
                               r"an aggregate of (?P<amount>up to " + MONEY + r")")
 
 
+TOP_CUSTOMER = re.compile(r"We recognized an aggregate of (approximately [\d.]+%|[\d.]+%) of our revenue "
+                          r"from our (?:top|largest) customer, (" + PARTY + r"), for the year ended (" + DAY + r")")
+CUSTOMERS = re.compile(r"(?:Other significant customers include |contracted demand from our largest "
+                       r"[A-Za-z ]{1,65} customers, including )([^.;]{2,150})\.")
+COMPUTE_CONTRACT = re.compile(r"access to compute capacity and other services through an agreement with "
+                              r"(?P<vendor>" + PARTY + r") Cloud Infrastructure \([A-Z]+\) through [^.]+\. "
+                              r"The remaining financial commitments for the years (?P<years>[\d, and]+) are "
+                              r"(?P<values>.+?), respectively\.")
+
+
 FACT_NAMES = {
     "recognized_revenue": r"revenuefromcontractwithcustomer",
     "receivable": r"accountsreceivable",
@@ -53,7 +63,7 @@ def amount_source(node, url, hit, status, amount):
     # Related-party notes can put several tagged amounts in the same paragraph.
     # Link directly to a fact only when its meaning, displayed value and scale match uniquely.
     fact_name = FACT_NAMES.get(status)
-    value = re.fullmatch(r"\$\s*([\d,.]+) (million|billion|thousand)", amount)
+    value = re.fullmatch(r"\$\s*([\d,.]+) (million|billion|thousand)", amount or "")
     if fact_name and value:
         scale = {"thousand": "3", "million": "6", "billion": "9"}[value[2]]
         matches = [child for child in node.iterdescendants()
@@ -82,6 +92,21 @@ def counterparty_note_edges(node, paragraph, filing, issuer):
         edges.append(dict(payer=payer, recipient=recipient, status=status, amount=amount,
                           period=period, terms=terms, source_date=filing["filed"],
                           source_url=amount_source(node, filing["url"], hit, status, amount)))
+
+    for hit in TOP_CUSTOMER.finditer(paragraph):
+        share, customer, period = hit.groups()
+        add(hit, customer, "recognized_revenue", "매출의 " + share.replace("approximately ", "약 "),
+            "year ended " + period, inbound=True)
+    for hit in CUSTOMERS.finditer(paragraph):
+        for party in re.split(r",(?: and)? | and ", hit[1]):
+            if party != "others" and re.fullmatch(r"(?:[A-Z][\w&-]*|xAI)(?: [A-Z][\w&-]*){0,2}", party):
+                add(hit, party, "customer", None, inbound=True, detail=hit.group())
+    for hit in COMPUTE_CONTRACT.finditer(paragraph):
+        years = re.findall(r"\b20\d{2}\b", hit["years"])
+        values = re.findall(MONEY, hit["values"])
+        if len(years) == len(values):
+            for year, amount in zip(years, values):
+                add(hit, hit["vendor"], "purchase_commitment", amount, year, detail=hit.group())
 
     revenues = list(REVENUE.finditer(paragraph))
     for hit in revenues:

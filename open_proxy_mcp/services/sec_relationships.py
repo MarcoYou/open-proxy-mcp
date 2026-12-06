@@ -119,6 +119,20 @@ async def counterparty_filings(client, name, cutoff):
     return filings
 
 
+# Customer schedules and closing terms may only appear in one historical filing.
+# Index the public document; extract the evidence through the same reader as current hits.
+REFERENCE_FILINGS = {
+    "Oracle": (
+        ("Oracle", "2026-02-02", "1341439/000119312526032650/d36096dfwp.htm"),
+        ("Absci", "2026-03-24", "1672688/000167268826000068/absi-20251231.htm"),
+    ),
+    "CoreWeave": (
+        ("CoreWeave", "2026-01-26", "1769628/000176962826000044/crwv-20260123.htm"),
+        ("CoreWeave", "2026-03-02", "1769628/000176962826000104/crwv-20251231.htm"),
+    ),
+}
+
+
 async def discover(client, company, cutoff, known_name=""):
     warnings, documents = [], []
     focus = known_name
@@ -149,6 +163,11 @@ async def discover(client, company, cutoff, known_name=""):
         if exc.status in {"access_denied", "rate_limited"}:
             return focus, [], warnings
     documents.extend((focus, f) for f in material if f["url"] not in {d["url"] for _, d in documents})
+    indexed_urls = {f["url"] for _, f in documents}
+    for issuer, filed, path in REFERENCE_FILINGS.get(focus, ()):
+        url = sec.WEB + "/Archives/edgar/data/" + path
+        if filed <= cutoff and url not in indexed_urls:
+            documents.append((issuer, {"filed": filed, "url": url}))
     edges = []
     for issuer, filing in documents:
         try:

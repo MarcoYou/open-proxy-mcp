@@ -37,6 +37,19 @@ ARCHIVED_CONTRACTS = (
                  terms="2025년 3월 31일 보통주 875만 주를 주당 40달러로 발행. 코어위브가 대가로 받은 현금은 없다. 투자설명서에서 배정 대상과 발행 조건을 확인할 수 있다.",
                  source_date="2025-05-15", source_url="https://www.sec.gov/Archives/edgar/data/1769628/000176962825000014/crwv-20250331.htm",
                  supporting_source_url="https://www.sec.gov/Archives/edgar/data/1769628/000119312525067651/d899798d424b4.htm"),
+    ContractEdge(payer="공모 보통주 투자자", recipient="Oracle", status="investment_executed", amount="예상 순조달액 약 $9.9 billion",
+                 terms="2026년 11월 4일 보통주 공모 종결. 금액은 투자설명서의 비용 차감 후 예상 순조달액이다. BofA Securities는 인수단 대표이며 최종 매수자별 배정액은 밝히지 않았다.",
+                 source_date="2026-11-04", source_url="https://www.sec.gov/Archives/edgar/data/1341439/000119312526447507/d131790d8k.htm#:~:text=Issuance%20of%20%2410%20Billion%20of%20Common%20Stock",
+                 supporting_source_url="https://www.sec.gov/Archives/edgar/data/1341439/000119312526445847/d181425d424b5.htm"),
+    ContractEdge(payer="공모채 투자자", recipient="Oracle", status="debt_issued", amount="액면 $10 billion",
+                 terms="2026년 11월 4일 선순위채 다섯 종 발행 종결. 표시액은 발행 액면 합계다. 인수단 대표 BofA Securities가 최종 채권 보유자라는 의미는 아니다.",
+                 source_date="2026-11-04", source_url="https://www.sec.gov/Archives/edgar/data/1341439/000119312526447507/d131790d8k.htm#:~:text=Oracle%20consummated%20the%20issuance%20and%20sale",
+                 supporting_source_url="https://www.sec.gov/Archives/edgar/data/1341439/000119312526445846/d181336d424b2.htm"),
+    ContractEdge(payer="CoreWeave", recipient="Core Scientific", status="recognized_revenue",
+                 amount="$215.432 million", period="2026년 7–9월",
+                 terms="공급사 코어사이언티픽은 코로케이션 매출 전액이 코어위브에서 발생했다고 밝혔다. 표는 천 달러 단위이며 해당 분기의 매출은 215,432천 달러다.",
+                 source_date="2026-11-05", source_url="https://www.sec.gov/Archives/edgar/data/1839341/000183934126000030/core-20260930.htm#f-116",
+                 supporting_source_url="https://www.sec.gov/Archives/edgar/data/1839341/000183934126000030/core-20260930.htm#:~:text=Our%20colocation%20revenue%20is%20currently%20derived%20entirely%20from%20a%20single%20customer"),
 )
 NAMES = {"NVDA": "NVIDIA", "MSFT": "Microsoft", "AMZN": "Amazon", "CRWV": "CoreWeave",
          "TSLA": "Tesla", "ORCL": "Oracle", "오픈AI": "OpenAI", "오픈에이아이": "OpenAI",
@@ -50,7 +63,7 @@ def connected(edges, focus):
     for edge in [*direct, *edges]:
         identity = (edge.payer.casefold(), edge.recipient.casefold(), edge.status, edge.terms, edge.period, edge.amount)
         if identity not in seen and peers.intersection((identity[0], identity[1])):
-            result.append(edge)
+            result.append(edge.model_copy())
             seen.add(identity)
     # A closing filing and a later quarterly note often describe the same
     # placement. Match investor, issuer, transaction month and per-share price
@@ -76,7 +89,7 @@ def connected(edges, focus):
 
 
 async def company_money_flows(company: str, as_of: date | None = None) -> CallToolResult:
-    """기업 간 자금 흐름. 누가 누구에게 투자하고 누가 서버값을 내는지, AI 업계 순환투자·클라우드 대금·보증을 공시에서 찾아 클릭 가능한 관계도로 보여준다. Trace circular financing, counterparties, investments and cloud payments. 첫 질문에 회사 한 곳만 주면 상대 회사를 찾아 원문을 붙인다."""
+    """미국 기업은 누구한테 투자받고 누구한테 돈을 벌어? 투자자와 주요 고객, 매출처·수주처를 묻는 첫 질문에 사용한다. 누가 누구에게 투자하고 누가 서버값을 내는지, AI 업계 순환투자·클라우드 대금·보증을 공시에서 찾아 클릭 가능한 관계도로 보여준다. Who funds this company, and who pays it? Trace investors, named customers, circular financing and cloud payments. 첫 질문에 회사 한 곳만 주면 상대 회사를 찾아 원문을 붙인다."""
     today = datetime.now(ZoneInfo("America/New_York")).date()
     cutoff = as_of or today
     company = company.strip()
