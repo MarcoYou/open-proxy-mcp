@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from open_proxy_mcp.dart.as_of import get_as_of, publication_day
 from open_proxy_mcp.dart.client import DartClientError, get_dart_client
+from .contracts import declare_weak_resolution
 from .company import company_ambiguous_warning, company_not_found_warning, resolve_company_query
 from .ownership_structure import _fetch_change_filings, _is_principal_relation, _is_voting_common_stock
 
@@ -51,6 +52,9 @@ async def owner_profile(company, as_of_date=""):
         return {"message": company_ambiguous_warning(company, result.candidates)}
     if not selected:
         return {"message": company_not_found_warning(company)}
+    resolution = declare_weak_resolution({})
+    if resolution.get("warnings"):
+        return {"message": " ".join(resolution["warnings"]) + " 종목코드로 회사를 확인해 주세요."}
     client = get_dart_client()
     code = selected["corp_code"]
     errors = set()
