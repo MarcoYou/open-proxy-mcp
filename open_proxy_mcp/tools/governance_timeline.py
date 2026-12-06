@@ -8,7 +8,7 @@ import re
 from mcp.types import CallToolResult, TextContent
 
 from open_proxy_mcp.dart.client import DartClientError, get_dart_client
-from open_proxy_mcp.services.company import resolve_company_query
+from open_proxy_mcp.services.company import company_ambiguous_warning, company_not_found_warning, resolve_company_query
 from open_proxy_mcp.services.date_utils import format_iso_date, resolve_date_window
 from open_proxy_mcp.services.filing_search import search_filings_by_report_name
 from open_proxy_mcp.services.proxy_contest import _litigation_dispute_kind
@@ -43,8 +43,10 @@ async def governance_timeline(company: str, start_date: date | None = None, end_
         return error("시작일은 종료일 이전이어야 합니다.")
     start, end, _ = resolve_date_window(start_date=str(start_date or ""), end_date=str(end_date or ""), lookback_months=36)
     resolution = await resolve_company_query(company)
-    if resolution.status == "ambiguous" or not resolution.selected:
-        return error(f"{company}의 회사를 특정할 수 없습니다. 회사명이나 종목코드를 확인해 주세요.")
+    if resolution.status == "ambiguous":
+        return error(company_ambiguous_warning(company, resolution.candidates))
+    if not resolution.selected:
+        return error(company_not_found_warning(company))
     corp = resolution.selected
     code = corp["corp_code"]
     name = corp["corp_name"]
