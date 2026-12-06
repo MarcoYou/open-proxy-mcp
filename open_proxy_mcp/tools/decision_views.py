@@ -110,8 +110,9 @@ async def screen_audit_reelections(year: int = 0, page: int = 1) -> str:
 
 
 def register_tools(mcp):
-    mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
-                                        idempotentHint=True, openWorldHint=True))(company_money_flows)
+    mcp.tool(title="기업의 투자자와 주요 고객 · Investors and customers",
+             annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                                         idempotentHint=True, openWorldHint=True))(company_money_flows)
     mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                         idempotentHint=True, openWorldHint=True))(us_market)
     mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,

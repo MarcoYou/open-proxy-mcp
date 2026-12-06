@@ -766,6 +766,7 @@ def test_chart_widget_can_load_its_public_template_without_a_dart_key(client):
         r = _keyless(client, {"jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": {"uri": uri}})
         item = r.json()["result"]["contents"][0]
         assert item["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in item["text"]
+        assert "--control-height: 32px" in item["text"] and 'href="widget_controls.css"' not in item["text"]
 
 
 def test_only_keyed_initialization_provides_request_arrival(client, monkeypatch):

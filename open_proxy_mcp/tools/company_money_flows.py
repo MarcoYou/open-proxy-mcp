@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from mcp.types import CallToolResult, TextContent
 
 from open_proxy_mcp.services import sec_edgar as sec
-from open_proxy_mcp.services.sec_relationships import discover, filing_edges
+from open_proxy_mcp.services.sec_relationships import discover, filing_edges, short_name
 from .contract_flow import ContractEdge, ContractFlowQuery
 
 
@@ -96,14 +96,16 @@ async def company_money_flows(company: str, as_of: date | None = None) -> CallTo
     if not company or len(company) > 80 or cutoff > today or cutoff.year < 1995:
         return CallToolResult(is_error=True, content=[TextContent(type="text", text="회사명과 오늘까지의 SEC 조회 기준일을 확인하세요.")])
     aliases = {k.casefold(): v for k, v in NAMES.items()}
+    tickers = {v: k for k, v in NAMES.items() if k.isascii() and k.isupper()}
     canonical = {p.casefold(): p for row in ANNOUNCEMENTS for p in row[2:4]}
+    canonical.update({p.casefold(): p for p in NAMES.values()})
     key = sec.ALIASES.get(company, company).casefold()
-    name = aliases.get(key, canonical.get(key, ""))
+    name = aliases.get(key, canonical.get(short_name(key), ""))
     announcements = [ContractEdge(payer=p, recipient=r, status=s, amount=a, terms=t, source_url=u, source_date=d)
                      for d, u, p, r, s, a, t in ANNOUNCEMENTS if d <= cutoff.isoformat()]
     async with sec.sec_client() as client:
         try:
-            focus, found, warnings = await discover(client, company, cutoff.isoformat(), name)
+            focus, found, warnings = await discover(client, tickers.get(name, company), cutoff.isoformat(), name)
         except sec.SecError as exc:
             return CallToolResult(is_error=True, content=[TextContent(type="text", text=str(exc))])
         edges = [ContractEdge(**e) for e in found] + announcements + [e for e in ARCHIVED_CONTRACTS if e.source_date <= cutoff]
@@ -113,7 +115,6 @@ async def company_money_flows(company: str, as_of: date | None = None) -> CallTo
             # issuers on both sides of its known transactions, including suppliers
             # and co-investors reached via that customer.
             partners = Counter(p for e in initial for p in (e.payer, e.recipient) if p != focus)
-            tickers = {v: k for k, v in NAMES.items() if k.isascii() and k.isupper()}
             try:
                 listing = await sec.read(client, sec.WEB + "/files/company_tickers.json", json_data=True)
             except sec.SecError as exc:

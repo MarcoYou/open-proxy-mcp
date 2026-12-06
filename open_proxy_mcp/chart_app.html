@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OPM 공시 차트</title>
+<link rel="stylesheet" href="widget_controls.css">
 <style>
 :root {
   color-scheme: light dark;
@@ -35,18 +36,13 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 a { color: var(--accent); text-underline-offset: 3px; }
 a + a { margin-inline-start: 14px; }
 ::selection { background: var(--selected); }
-button,select { color: inherit; background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; font: inherit; }
-button { cursor: pointer; padding: 4px 9px; }
-select { max-width: 100%; min-height: 30px; }
-:where(button,select,a,summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (hover:hover) { button:hover,summary:hover { background: var(--soft); } }
-button[aria-pressed=true] { color: var(--accent); background: var(--selected); font-weight: 650; }
-.switch,.chips,.controls,.ballot-heading { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+@media (hover:hover) { summary:hover { background:var(--soft); } }
+.switch,.chips,.controls,.ballot-heading { display: flex; align-items: center; gap: var(--control-gap); flex-wrap: wrap; }
 .switch { gap: 14px; border-bottom: 1px solid var(--rule); margin: 6px 0 8px; }
 .switch button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 4px 1px; }
 .switch button[aria-pressed=true] { color: var(--accent); border-bottom-color: currentColor; }
 .chips { margin: 6px 0 9px; }
-.chips button { font-size: 13px; }
+.chips button { min-block-size:var(--control-compact); }
 .controls { border-top: 1px solid var(--rule); padding: 5px 0; color: var(--muted); }
 output { display: block; color: var(--accent); font-weight: 600; }
 #notes,.meeting-info,.muted { color: var(--muted); font-size: 13px; }
@@ -100,8 +96,7 @@ summary > .proposal-title { max-width: calc(100% - 1.4em); }
   main { padding: 6px 8px; }
   .columns { gap: 2px 6px; }
   .columns p { padding-inline: 3px; }
-  .chips { gap: 4px; }
-  .chips button { padding-inline: 6px; }
+  .chips { gap: var(--control-gap); }
   .agenda-branch p,.agenda-branch .agenda-branch { margin-left: 11px; }
 }
 @media (max-width: 350px) {
@@ -128,28 +123,28 @@ summary > .proposal-title { max-width: calc(100% - 1.4em); }
 .portion { background:var(--muted); }.portion[data-tone=positive]{background:#2d8465}.portion[data-tone=negative]{background:#b03432}.portion[data-tone=review]{background:#ac782e}
 .publication { width: 100%; display:block; height: clamp(420px,75vh,760px); border: 0; background:var(--paper); }
 .portfolio-controls,.portfolio-pages { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; }
-.portfolio-controls input { min-width:0; width: min(14em, 55%); border:1px solid var(--rule); border-radius:4px; padding:5px 7px; color:var(--ink); background:var(--paper);font:inherit; }
+.portfolio-controls input { min-width:0; width:min(14em,55%); }
 .issuer-status { font-weight:500; margin-left:5px; }
 .portfolio-handoff { margin:6px 0; font-size:13px; }
 .portfolio-handoff summary { cursor:pointer; color:var(--muted); }
 .portfolio-handoff small,.portfolio-handoff textarea {display:block;margin:6px 0;}
 .portfolio-handoff textarea {width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid var(--rule);padding:6px;}
 .issuer-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px; margin:6px 0 6px 14px; }
-.issuer-actions > :is(button,a) { display:inline-flex; align-items:center; box-sizing:border-box; min-height:28px; padding-block:2px; margin:0; font-size:13px; line-height:1.35; }
+.issuer-actions > :is(button,a) { display:inline-flex; align-items:center; box-sizing:border-box; min-height:var(--control-height); padding-block:3px; margin:0; font-size:var(--control-size); line-height:var(--control-leading); }
 .issue-filters { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:8px; }
-.issue-filters button { background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0; min-height:30px; padding:2px 0; font-size:13px; font-variant-numeric:tabular-nums; }
+.issue-filters button { background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0; min-height:var(--control-height); padding:2px 0; font-variant-numeric:tabular-nums; }
 .issue-filters button[aria-pressed=true] { border-color:currentColor; font-weight:700; }
 .issue-filters button:hover,.issuer-actions a:hover { text-decoration:underline; text-underline-offset:3px; }
 .issuer-date { color:var(--muted); font-size:13px; font-weight:400; white-space:nowrap; }
 .issuer-date { font-variant-numeric:tabular-nums; }
 .portfolio-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.export-xlsx { display:inline-flex; gap:5px; align-items:center; min-height:32px; white-space:nowrap; }
+.export-xlsx { display:inline-flex; gap:5px; align-items:center; min-height:var(--control-height); white-space:nowrap; }
 .export-xlsx svg { width:17px; height:17px; }
 main:has(#agenda:not([hidden]) .portfolio-list) { max-width:900px; }
 .portfolio-list { overflow-x:auto; }
 .company-issue-total { margin:9px 0 2px; color:var(--ink); font-size:15px; }
 .company-issue-total strong { font-size:22px; font-variant-numeric:tabular-nums; }
-button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; background:transparent; border:0; font:inherit; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+button.issuer-count { justify-self:stretch; min-width:24px; min-height:var(--control-compact); justify-content:flex-end; padding:1px 0; background:transparent; border:0; font:inherit; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
 .company-report.against-only > .portfolio-ballot:not([data-vote=AGAINST]),.company-report.against-only > p,.company-report:not(.against-only) .all-ballots { display:none; }
 .company-mix .distribution { height:8px; margin:9px 0 0; }
 .issue-filters button[data-category]:not([data-category=all])::before { content:""; display:inline-block; width:7px; height:7px; margin-right:4px; border-radius:50%; background:var(--mix-color); }
@@ -208,7 +203,6 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .portfolio-ballot[data-vote=REVIEW] .decision { color:#805717; }
 @media (prefers-color-scheme:dark) { .portfolio-ballot[data-vote=REVIEW] .decision { color:#efbe6f; } }
 .portfolio-pages { justify-content:flex-end; color:var(--muted); }
-.portfolio-pages button:disabled { opacity:.45; cursor:default; }
 @media (prefers-color-scheme:dark) { [data-tone=review] { color:#efbe6f; } }
 @media (max-width:450px) { .issuer-status { display:block; margin-left:17px; }.report-meta { grid-template-columns:1fr; } }
 #source-differences {border-inline-start:3px solid var(--muted);padding:4px 10px;margin-bottom:8px;font-variant-numeric:tabular-nums}
@@ -235,7 +229,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .market-legend button strong {font-size:18px;line-height:1.25;font-weight:650;letter-spacing:-.025em}
 .market-legend button small,.market-date,.market-unit {color:var(--muted);font-size:11px}
 .market-date {justify-content:space-between;min-height:20px}
-.market-date button {padding:0 3px;border:0;font-size:11px}
+.market-date button {min-height:var(--control-compact);padding-inline:6px;border:0}
 .market-canvas {display:block;width:100%;touch-action:pan-y;cursor:crosshair;user-select:none}
 .market-canvas:focus-visible {outline:2px solid var(--focus);outline-offset:1px}
 .market-canvas text {font:11px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;fill:var(--muted);font-variant-numeric:tabular-nums}
@@ -251,12 +245,13 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .market-diff-values span {display:grid;gap:0;font-size:12px}
 .market-diff-values small {color:var(--muted);font-size:11px}
 
-.flow-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:9px 0 5px; }
+.flow-controls { display:flex; flex-wrap:wrap; align-items:center; gap:var(--control-gap); margin:12px 0 8px; }
 .flow-controls label,.flow-detail label { color:var(--muted); font-size:12px; }
-.flow-controls select { margin-inline-start:4px; }
+.flow-controls label { display:inline-flex; align-items:center; gap:var(--control-gap); min-width:0; max-width:100%; }
 .flow-controls label:first-child { margin-inline-end:auto; }
-.flow-overflow { display:flex; flex-wrap:wrap; gap:4px 8px; }
-.flow-overflow button { font-size:12px; }
+.flow-overflow { display:grid; gap:4px; }
+.flow-overflow button,.flow-detail .chips button { justify-content:start; text-align:start; min-block-size:var(--control-compact); }
+.flow-overflow:not(:empty) { margin-block:8px; }
 .flow-legend { display:flex; flex-wrap:wrap; gap:2px 12px; color:var(--muted); font-size:12px; }
 .flow-legend span { display:inline-flex; align-items:center; gap:4px; }
 .flow-surface { --flow-revenue:#915d1d; overflow-x:auto; }
@@ -275,7 +270,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .flow-company.is-hub text { fill:var(--paper); font-weight:750; }
 .flow-company:is(:hover,:focus-visible) rect { stroke:var(--focus); stroke-width:3; }
 .flow-detail { border-top:1px solid var(--rule); margin-top:5px; padding-top:8px; }
-.flow-detail label { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+.flow-detail label { display:flex; align-items:center; gap:var(--control-gap); white-space:nowrap; }
 .flow-detail select { min-width:0; flex:1; text-overflow:ellipsis; }
 .flow-detail strong { display:block; margin-top:6px; }
 .flow-detail p { margin:2px 0; }
@@ -284,7 +279,8 @@ button.issuer-count { justify-self:stretch; min-width:24px; padding:1px 0; backg
 .flow-detail .chips { flex-wrap:wrap; }
 .flow-surface table { width:100%; margin:6px 0; font-size:13px; }
 .flow-surface th,.flow-surface td { padding:5px 4px; }
-.flow-surface td button { padding:1px 3px; }
+.flow-surface td button { min-block-size:var(--control-compact); padding-inline:6px; text-align:start; justify-content:start; }
+@media (max-width:480px) { .flow-controls label { flex-basis:100%; } .flow-controls label select { flex:1; } }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
@@ -1466,9 +1462,14 @@ function renderContractFlow(view) {
       const choices=textNode("div","","chips");
       choices.setAttribute("role","group");
       choices.setAttribute("aria-label","두 회사의 거래");
+      const bothDirections=related.some(({edge})=>key(edge.payer)!==key(e.payer));
       for (const {edge,i} of related) {
         const label=edge.payer+" → "+edge.recipient+" · "+flowLabels[edge.status]+" · "+(edge.amount || "원문 참조");
-        choices.append(button(label,()=>selectEdge(i),i===index));
+        const direction=bothDirections ? edge.payer+" → "+edge.recipient : "";
+        const caption=[direction, edge.period, flowLabels[edge.status], edge.amount].filter(Boolean).join(" · ");
+        const choice=button(caption,()=>selectEdge(i),i===index);
+        choice.setAttribute("aria-label",label);
+        choices.append(choice);
       }
       body.append(choices);
     }

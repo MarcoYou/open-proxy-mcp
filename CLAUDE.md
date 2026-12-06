@@ -21,6 +21,8 @@ python3 scripts/gen_index.py               # wiki index 재생성
 - live: `https://open-proxy-mcp.fly.dev/mcp`
 - 코드 시점 차이: `python3 scripts/live_pilot_diff.py`
 
+위젯의 버튼·탭·선택창은 [디자인 시스템](DESIGN.md)과 공통 CSS를 따른다.
+
 ## Structure
 
 ```

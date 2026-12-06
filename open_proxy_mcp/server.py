@@ -101,7 +101,7 @@ def build_mcp() -> MCPServer:
     # fly 앱 이름(=URL `open-proxy-mcp.fly.dev`)과 레포명은 그대로 둔다.
     mcp = TimedMCPServer(
         "openproxy",
-        description="Korean DART and US SEC financial disclosures, corporate investments, cloud payments and guarantees. Source-linked interactive charts for company relationships, markets, financials and governance.",
+        description="미국 기업의 투자자·주요 고객·매출처를 공시에서 찾아 관계도로 보여줍니다. Korean DART and US SEC filings, investors and customers, cloud payments, markets, financials and governance.",
         # 2.0 은 SDK 버전을 자동으로 안 채운다(기본값 ""). 빈 값보다는 **OPM 자신의 버전**이
         # 유용하다 — 클라이언트가 「어느 OPM 이 답했나」를 알 수 있다. 종전 1.x 는 여기에
         # SDK 버전(1.26.0 등)을 넣었는데, 그건 우리 릴리스와 무관한 값이었다.

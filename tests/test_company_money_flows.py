@@ -95,3 +95,18 @@ def test_customer_names_and_yearly_commitments_preserve_measure_and_role():
     assert schedule == [("Blue", "2026", "$2 million"), ("Blue", "2027", "$3 million"), ("Blue", "2028", "$1 million")]
     mismatch = html.replace(b", and $1 million", b"")
     assert all(e["status"] != "purchase_commitment" for e in filing_edges(mismatch, FILING, "Issuer"))
+
+
+def test_issuer_aliases_follow_the_same_filing_lookup(monkeypatch):
+    import importlib
+    flows = importlib.import_module("open_proxy_mcp.tools.company_money_flows")
+    calls = []
+
+    async def discover(client, query, cutoff, name):
+        calls.append((query, name))
+        return name, [], ["upstream offline"]
+
+    monkeypatch.setattr(flows, "discover", discover)
+    for alias in ("오라클", "ORCL", "Oracle", "ORACLE CORP", "Oracle Corporation"):
+        asyncio.run(company_money_flows(alias))
+    assert calls == [("ORCL", "Oracle")] * 5
