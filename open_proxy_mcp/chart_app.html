@@ -402,6 +402,18 @@ button.funnel-stage[aria-pressed=true] { border-inline-start-color:var(--gain); 
 .risk-list ul { margin:4px 0 12px; padding-inline-start:1.2em; }
 .risk-list li { margin-block:6px; }
 .risk-list li p { margin:2px 0; }
+.risk-comparison { margin-block:8px 12px; }
+.risk-comparison>summary { cursor:pointer; padding-block:6px; font-weight:600; }
+.risk-choices { display:flex; flex-wrap:wrap; gap:4px 12px; margin:4px 0 8px; }
+.risk-choices label { display:inline-flex; align-items:center; gap:4px; font-size:13px; }
+.risk-choices input { accent-color:var(--accent); }
+.risk-grid-scroll { overflow:auto; max-height:22rem; margin-top:6px; }
+.risk-grid-scroll :is(td,th) { white-space:nowrap; text-align:right; padding:5px 8px; font-variant-numeric:tabular-nums; }
+.risk-grid-scroll :is(td,th):last-child { text-align:left; color:var(--muted); }
+.risk-grid-scroll th:first-child { position:sticky; left:0; text-align:left; background:var(--paper); }
+.risk-grid-scroll tbody th { top:auto; }
+.risk-grid-scroll thead th { z-index:1; }
+.risk-grid-scroll thead th:first-child { z-index:2; }
 .risk-history { max-width:30rem; }
 .risk-history>div { display:grid; grid-template-columns:6.8em minmax(1.5em,1fr) 3em 7.8em; align-items:center; gap:8px; font-size:12px; font-variant-numeric:tabular-nums; }
 .risk-history span { text-align:right; }

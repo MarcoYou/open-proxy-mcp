@@ -1,3 +1,82 @@
+const riskModes = [["weekly", "전체 주간"], ["actual", "실제 관측 주간"], ["formula", "현행 산식 주간"], ["monthly", "월별 보관 관측"]];
+const riskLabels = {actual:"실제 관측", saved_observation:"보관 실측", then_saved_inputs:"당시 자료 재계산", current_inputs:"사후 자료 재계산", month_record:"실제 관측"};
+
+function riskPoints(company, mode) {
+  let points = company.history;
+  if (mode === "monthly") points = company.monthly || [];
+  if (mode === "actual") points = points.filter(p => !p.origin || p.origin === "actual" || p.origin === "saved_observation");
+  if (mode === "formula") {
+    const merged = new Map(points.filter(p => p.same_formula).map(p => [p.week,p]));
+    for (const p of company.formula_replays || []) merged.set(p.week,p);
+    points = Array.from(merged.values()).sort((a,b) => a.week.localeCompare(b.week));
+  }
+  return points;
+}
+
+function riskComparison(view) {
+  const panel = document.createElement("details");
+  panel.className = "risk-comparison";
+  panel.open = Boolean(view.comparison);
+  panel.append(textNode("summary", "기업별 점수 비교"));
+  const choices = textNode("div", "", "risk-choices");
+  const mode = document.createElement("select");
+  mode.setAttribute("aria-label", "비교 기간과 관측 기준");
+  for (const [key, label] of riskModes) mode.add(new Option(label, key));
+  const inputs = view.companies.map((company, index) => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = panel.open || index < 3;
+    label.append(input, company.name);
+    choices.append(label);
+    return input;
+  });
+  const scroll = textNode("div", "", "risk-grid-scroll");
+  const note = textNode("p", "", "muted");
+  function draw() {
+    const selected = view.companies.filter((_, index) => inputs[index].checked);
+    scroll.replaceChildren();
+    note.textContent = "";
+    if (!selected.length) {
+      scroll.append(textNode("p", "비교할 회사를 선택하세요."));
+      resize();
+      return;
+    }
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", "기업별 주주행동 리스크 점수 비교");
+    const header = table.createTHead().insertRow();
+    for (const label of ["관측일", ...selected.map(company => company.name), "점수 기준"]) {
+      const cell = textNode("th", label);
+      cell.scope = "col";
+      header.append(cell);
+    }
+    const histories = selected.map(company => new Map(riskPoints(company, mode.value).map(obs => [obs.week, obs])));
+    const dates = [...new Set(histories.flatMap(series => [...series.keys()]))].sort().reverse();
+    const body = table.createTBody();
+    for (const day of dates) {
+      const row = body.insertRow();
+      const observations = histories.map(series => series.get(day));
+      const reference = observations.find(Boolean);
+      const date = textNode("th", reference.observed_on || day);
+      date.scope = "row";
+      row.append(date);
+      for (const obs of observations) {
+        row.insertCell().textContent = obs?.score == null ? "—" : obs.score.toFixed(1);
+      }
+      row.insertCell().textContent = (riskLabels[reference.origin] || riskLabels.actual) + (reference.basis_changed ? " ¹" : "");
+    }
+    scroll.append(table);
+    note.textContent = "— 미관측 · ¹ 현재와 평가 기준이 다른 구간";
+    resize();
+  }
+  choices.addEventListener("change", draw);
+  mode.addEventListener("change", draw);
+  panel.addEventListener("toggle", resize);
+  panel.append(choices, mode, scroll, note);
+  draw();
+  return panel;
+}
+
 // Native disclosure rows keep the score, its history and the source documents together.
 function renderWeeklyRisk(view) {
   const root = el("agenda");
@@ -9,6 +88,8 @@ function renderWeeklyRisk(view) {
   }
   const heading = textNode("div", "", "risk-cols risk-head");
   columns(heading, ["회사", "전주", "이번 주", "변화"]);
+  if (view.companies.length && (view.comparison || view.companies.length > 1)) list.append(riskComparison(view));
+  if (view.missing?.length) list.append(textNode("p", "조회되지 않은 회사 · " + view.missing.join(", "), "muted"));
   list.append(heading);
   const point = value => value == null ? "—" : value.toFixed(1);
   for (const company of view.companies) {
@@ -18,22 +99,13 @@ function renderWeeklyRisk(view) {
       company.delta == null ? "—" : (company.delta > 0 ? "+" : "") + point(company.delta)]);
     entry.append(row);
     entry.append(textNode("h3", "주별 점수"));
-    const modes = [["weekly", "전체 주간"], ["actual", "실제 관측 주간"], ["formula", "현행 산식 주간"], ["monthly", "월별 보관 관측"]];
     const select = document.createElement("select");
     select.setAttribute("aria-label", company.name + " 이력 보기");
-    for (const [key, label] of modes) select.add(new Option(label, key));
+    for (const [key, label] of riskModes) select.add(new Option(label, key));
     const history = textNode("div", "", "risk-history");
     const note = textNode("p", "", "muted");
-    const labels = {actual:"실제 관측", saved_observation:"보관 실측", then_saved_inputs:"당시 자료 재계산", current_inputs:"사후 자료 재계산", month_record:"실제 관측"};
     function drawHistory() {
-      let points = company.history;
-      if (select.value === "monthly") points = company.monthly || [];
-      if (select.value === "actual") points = points.filter(p => !p.origin || p.origin === "actual" || p.origin === "saved_observation");
-      if (select.value === "formula") {
-        const merged = new Map(points.filter(p => p.same_formula).map(p => [p.week,p]));
-        for (const p of company.formula_replays || []) merged.set(p.week,p);
-        points = Array.from(merged.values()).sort((a,b) => a.week.localeCompare(b.week));
-      }
+      const points = riskPoints(company, select.value);
       const rows = points.slice().reverse().map(obs => {
         const col = textNode("div");
         const track = textNode("div", "", "risk-track");
@@ -44,7 +116,7 @@ function renderWeeklyRisk(view) {
           track.append(fill);
         }
         col.append(textNode("time", obs.observed_on || obs.week), track, textNode("span", point(obs.score)),
-          textNode("small", (labels[obs.origin] || labels.actual) + (obs.basis_changed ? " ¹" : "")));
+          textNode("small", (riskLabels[obs.origin] || riskLabels.actual) + (obs.basis_changed ? " ¹" : "")));
         return col;
       });
       history.replaceChildren(...rows);
@@ -79,7 +151,7 @@ function renderWeeklyRisk(view) {
     entry.addEventListener("toggle", resize);
     list.append(entry);
   }
-  if (!view.companies.length) list.append(textNode("p", view.company ? "이 회사의 관측을 찾지 못했습니다."
+  if (!view.companies.length && !view.missing?.length) list.append(textNode("p", view.company ? "이 회사의 관측을 찾지 못했습니다."
     : view.previous ? "전주 대비 상승한 기업이 없습니다." : "같은 기준으로 비교할 직전 주가 없습니다."));
   root.replaceChildren(title, textNode("p", period, "muted"), list, textNode("p", view.basis, "muted"),
     textNode("p", "Miller · 공개서한 등 홈페이지 자료 마지막 승인 " + (view.letters_checked || "미확인")

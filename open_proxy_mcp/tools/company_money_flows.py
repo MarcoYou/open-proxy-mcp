@@ -89,7 +89,7 @@ def connected(edges, focus):
 
 
 async def company_money_flows(company: str, as_of: date | None = None) -> CallToolResult:
-    """미국 기업은 누구한테 투자받고 누구한테 돈을 벌어? 투자자와 주요 고객, 매출처·수주처를 묻는 첫 질문에 사용한다. 누가 누구에게 투자하고 누가 서버값을 내는지, AI 업계 순환투자·클라우드 대금·보증을 공시에서 찾아 클릭 가능한 관계도로 보여준다. Who funds this company, and who pays it? Trace investors, named customers, circular financing and cloud payments. 첫 질문에 회사 한 곳만 주면 상대 회사를 찾아 원문을 붙인다."""
+    """제품·부품 거래처와 국내외 공급망에는 supply_chain을 질문의 원래 기업으로 호출한다. 상대 회사의 투자망을 대신 열지 않는다. 미국 기업은 누구한테 투자받고 누구한테 돈을 벌어? 투자자와 주요 고객, 매출처·수주처를 묻는 첫 질문에 사용한다. 누가 누구에게 투자하고 누가 서버값을 내는지, AI 업계 순환투자·클라우드 대금·보증을 공시에서 찾아 클릭 가능한 관계도로 보여준다. Who funds this company, and who pays it? Trace investors, named customers, circular financing and cloud payments. 첫 질문에 회사 한 곳만 주면 상대 회사를 찾아 원문을 붙인다."""
     today = datetime.now(ZoneInfo("America/New_York")).date()
     cutoff = as_of or today
     company = company.strip()

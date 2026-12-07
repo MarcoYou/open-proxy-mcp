@@ -38,6 +38,8 @@ class TimelineQuery(_ChartQuery):
 
 class SupplyQuery(_ChartQuery):
     kind: Literal["supply_chain"]
+    related_company: str = Field(default="", max_length=100, description="같은 공급망에 함께 표시해 달라고 지정한 두 번째 회사")
+    counterparty_country: str = Field(default="", max_length=50, description="요청한 거래 상대의 국가, 예: 미국")
     product: str = ""
     direction: Literal["customers", "suppliers", "both"] = "both"
 
@@ -119,7 +121,7 @@ def register_tools(mcp):
         """경영권 분쟁·지분변동·공개매수·증자·소송·의결권·주총 등 여러 사건의 흐름/연표는 query.kind="governance_timeline"과 회사명으로 한 화면에 표시한다. 주총이 함께 언급돼도 시간순 흐름이면 이 유형을 먼저 호출한다.
         거래소가 지정한 저PBR 기업은 kind=krx_low_pbr로 KIND 공표 명단을 연다. 주가누르기방지법에서 예외 기준을 간신히 넘길 만한 회사는 kind=tax_screen, group=borderline으로 반기별 근거가 있는 별도 명단을 연다.
         주총 안건·주주제안, 정관 변경, 주가와 지수 수익률 비교, 분기 매출과 영업이익률, 현금흐름·차입금 추이를 채팅에서 바로 보여준다.
-        제품을 어디에 파는지, 장비를 누가 공급하는지 묻는 첫 질문은 query.kind="supply_chain", company=회사 또는 브랜드, product=품목으로 채팅에 공급망 앱을 연다.
+        제품을 어디에 파는지, 장비를 누가 공급하는지 묻는 첫 질문은 query.kind="supply_chain", company=회사 또는 브랜드, product=품목으로 채팅에 공급망 앱을 연다. 여러 회사를 연결할 때 related_company에 함께 지정한 회사를 넣고, 미국 등 거래 상대 국가를 지정하면 counterparty_country에 넣는다.
         분기별 매출·영업이익의 변화나 이익률 질문에는 quarterly_earnings를 먼저 호출한다. 해당 질문은 회사명과 query.kind로 직접 조회한다. 여러 회사의 주가 비교는 compare_stock_returns, 연간 자기자본이익률은 annual_roe로 조회한다.
         기업 간 투자·서버 대금은 공개 공시를 확인한 뒤 edges(거래 목록), as_of(조회일), focus(중심 기업)를 최상위 인자로 보낸다. query는 생략한다. 각 거래에 payer, recipient, status, terms, source_date, source_url을 넣는다. amount는 통화 포함 문자열. status는 cash, noncash, investment_commitment, purchase_commitment, recognized_revenue, intent, guarantee 중 하나.
         여러 국내 회사의 주주환원·현금흐름·실적·멀티플 비교는 query.kind="peer_financials", companies에 모두 넣어 한 번만 호출한다. 멀티플도 물으면 valuation=true. 동시에 비교할 지표가 지정되면 metrics에 담는다. 표만 필요하거나 이미 같은 결과를 표시했으면 별도 위젯을 추가하지 않는다.
@@ -146,7 +148,7 @@ def register_tools(mcp):
             return await governance_timeline(query.company, query.start_date, query.end_date)
         if isinstance(query, SupplyQuery):
             from .supply_chain import supply_chain
-            return await supply_chain(query.company, query.product, query.direction)
+            return await supply_chain(query.company, query.product, query.direction, query.related_company, query.counterparty_country)
         if isinstance(query, MeetingQuery):
             from .shareholder_meeting_notice import shareholder_meeting_notice
             return await shareholder_meeting_notice(query.company, year=query.year, meeting_type=query.meeting_type,

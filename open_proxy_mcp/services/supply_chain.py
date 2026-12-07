@@ -54,11 +54,31 @@ TELECOM = (
 )
 
 
+# NVIDIA identifies its memory suppliers in Manufacturing. The Stargate letters describe planned supply.
+NVDA_REPORT = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+SK = "SK하이닉스"
+SAMSUNG = "삼성전자"
+MEMORY = (
+    Supply(SK, "NVIDIA", "메모리 반도체", "구매사 공시", "엔비디아가 연차보고서에서 SK하이닉스를 메모리 구매처로 명시했다. 개별 금액과 제품별 물량은 미공개다.", "2026-02-25", NVDA_REPORT),
+    Supply(SAMSUNG, "NVIDIA", "메모리 반도체", "구매사 공시", "엔비디아가 삼성에서 메모리를 구매한다고 공시했다. 개별 금액은 미공개다.", "2026-02-25", NVDA_REPORT),
+    Supply(SK, "OpenAI", "고대역폭 메모리 반도체 (HBM)", "공급 의향서", "스타게이트 데이터센터에 HBM을 공급하기 위한 의향서를 체결했다. 확정 발주량과 납품 실적은 이 발표에서 확인되지 않는다.",
+           "2025-10-01", "https://eng.sk.com/news/sk-group-partners-with-openai-to-advance-global-ai-infrastructure"),
+    Supply(SAMSUNG, "Tesla", "반도체 위탁생산 (파운드리)", "공급 계약", "삼성전자가 정정 공시에서 테슬라를 위탁생산 계약 상대로 밝혔다. 계약 기간은 2033년 말까지다.",
+           "2025-07-31", "https://www.samsung.com/global/ir/reports-disclosures/public-disclosure-view.84447/"),
+    Supply(SAMSUNG, "OpenAI", "메모리 반도체", "공급 의향서", "삼성전자는 스타게이트의 메모리 파트너로 협력하겠다고 발표했다. 개별 확정 주문량은 공개하지 않았다.",
+           "2025-10-01", "https://news.samsung.com/global/samsung-and-openai-announce-strategic-partnership-to-accelerate-advancements-in-global-ai-infrastructure"),
+)
+MEMORY_NAMES = {"sk하이닉스": SK, "하이닉스": SK, "skhynix": SK, "000660": SK,
+                "삼성전자": SAMSUNG, "samsungelectronics": SAMSUNG, "005930": SAMSUNG,
+                "nvda": "NVIDIA", "엔비디아": "NVIDIA", "오픈ai": "OpenAI", "오픈에이아이": "OpenAI"}
+
+
 def norm(text):
     return re.sub(r"[\s㈜()·-]+", "", text or "").casefold()
 
 
 REGIONS = {
+    SK: "한국", SAMSUNG: "한국", "NVIDIA": "미국", "OpenAI": "미국", "Tesla": "미국",
     HD: "한국", US_SALES: "미국 · 판매법인", "American Electric Power": "미국", "National Grid": "영국",
     "한국전력공사": "한국", "STMicroelectronics": "유럽", "Filtronic": "영국", STARLINK: "미국",
     "KT SAT": "한국 · 리셀러", "대한해운": "한국",
@@ -101,7 +121,7 @@ def contract_edges(data, product):
     return result
 
 
-async def lookup(company, product, direction):
+async def lookup(company, product, direction, *, named_country=False):
     name, part = norm(company), norm(product)
     hd = name in {"267260", "01205851", "현대일렉트릭", norm(HD), "hdhyundaielectric"}
     brands = {"starlink", "spacex", "스페이스엑스", "스페이스x", "스타링크"}
@@ -123,21 +143,21 @@ async def lookup(company, product, direction):
             edges = [e for e in edges if e.buyer != STARLINK]
         return STARLINK, list(edges), "장비 공급과 국내 서비스 유통을 양사 발표에서 확인한 경로입니다."
     # Start at either end of an independently documented route, including its final customer.
-    focus = next((p for p in REGIONS if party_key(p) == name), company)
+    focus = MEMORY_NAMES.get(name) or next((p for p in REGIONS if party_key(p) == name), company)
     if focus != HD:
-        related = [e for e in POWER + TELECOM if
+        related = [e for e in POWER + TELECOM + MEMORY if
                    ((direction != "customers" and e.buyer == focus) or
                     (direction != "suppliers" and e.supplier == focus)) and matches(product, e.item)]
-        if related:
+        if related and (named_country or focus not in (SK, SAMSUNG)):
             return focus, related, "품목과 거래 상대가 명시된 공시·발행사 발표 기준입니다."
     if direction == "suppliers":
-        return company, [], "해당 품목의 공급사를 특정한 근거가 없습니다. 구매사의 공시와 공급사 발표를 함께 확인하세요."
+        return focus, [], "해당 품목의 공급사를 특정한 근거가 없습니다. 구매사의 공시와 공급사 발표를 함께 확인하세요."
     if hd and part in {"transformer", "transformers", "전력변압기", "초고압변압기"}:
         product = "변압기" if part in {"transformer", "transformers"} else product.replace(" ", "")
-    reviewed = [e for e in POWER if hd and (not product or matches(product, e.item))]
+    reviewed = related if focus in (SK, SAMSUNG) else [e for e in POWER if hd and matches(product, e.item)]
     scope = "주요 공시 계약 기준입니다. 선을 누르면 해당 품목과 근거가 열립니다."
     try:
-        report = await build_order_contracts_payload("267260" if hd else company, max_documents=18)
+        report = await build_order_contracts_payload("267260" if hd else focus, max_documents=18)
     except DartClientError:
         report = {"status": "error"}
     data = report.get("data") or {}
@@ -154,4 +174,4 @@ async def lookup(company, product, direction):
             known.add(party_key(edge.buyer))
         if len(reviewed) >= 6:
             break
-    return HD if hd else data.get("canonical_name") or company, reviewed, scope
+    return HD if hd else data.get("canonical_name") or focus, reviewed, scope

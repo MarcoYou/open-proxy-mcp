@@ -40,3 +40,15 @@ def test_starlink_brand_and_translated_product_from_chat():
         assert any(edge.supplier == "Filtronic" for edge in edges)
     _, edges, _ = asyncio.run(lookup("스타링크", "로켓 엔진", "suppliers"))
     assert not edges
+
+
+
+def test_korean_memory_supply_chain_keeps_the_requested_companies_as_suppliers():
+    result = asyncio.run(supply_chain("000660", "", "customers", "삼성전자", "US"))
+    view = result.structured_content["supply_chain"]
+    assert view["focus"] == "SK하이닉스 · 삼성전자"
+    pairs = {(e["supplier"], e["buyer"]): e["stage"] for e in view["edges"]}
+    assert pairs["SK하이닉스", "NVIDIA"] == "구매사 공시"
+    assert pairs["SK하이닉스", "OpenAI"] == "공급 의향서"
+    assert pairs["삼성전자", "Tesla"] == "공급 계약"
+    assert {supplier for supplier, _ in pairs} == {"SK하이닉스", "삼성전자"}

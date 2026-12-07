@@ -26,7 +26,7 @@ _FINANCIAL_SCOPES = {
     "quarterly_amounts": "quarterly", "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly", "annual_roe": "yearly"}
 
 
-CHART_VERSION = 57
+CHART_VERSION = 58
 # Hosts may keep an older tool descriptor after the server has been upgraded.
 CHART_URIS = tuple(f"ui://openproxy/charts-v{n}.html" for n in range(CHART_VERSION, 0, -1))
 CHART_URI = CHART_URIS[0]
