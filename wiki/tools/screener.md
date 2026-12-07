@@ -34,7 +34,7 @@ related: [order_contracts, treasury_share, dividend_disclosure, dilutive_issuanc
 | 지표 누락, 반올림 경계, 반기·배당 자료 부족 등 | `unknown` |
 | 개별 상속·증여 건에 대해 검수된 공개 결정 | `applied`, `exempt` |
 
-화면은 `display_chart(query={"kind":"tax_screen"})`으로 연다. 데이터는 `screener(view="주가누르기방지법", tax_filters={...}, format="json")`에서 같은 기준으로 제공한다. `group`과 시장, 업종, 회사명·종목코드, PBR 범위, 주당배당 증가, 거래소 지정 여부를 조합한다. `designated=false`는 해당 시장 명단을 실제로 읽었을 때만 일치한다. 지정 명단에만 있는 회사는 가격을 미확인으로 표시한다. `group="all"`이면 가격과 관계없이 원자료를 볼 수 있다. 그룹은 겹칠 수 있다.
+가격 조건 후보와 최대주주·지분율·장부 순자산을 함께 보는 기본 화면은 [주가누르기방지법 스크리너](screen_low_pbr.md)로 연다. 데이터는 `screener(view="주가누르기방지법", tax_filters={...}, format="json")`에서 같은 기준으로 제공한다. `group`과 시장, 업종, 회사명·종목코드, PBR 범위, 주당배당 증가, 거래소 지정 여부를 조합한다. `designated=false`는 해당 시장 명단을 실제로 읽었을 때만 일치한다. 지정 명단에만 있는 회사는 가격을 미확인으로 표시한다. `group="all"`이면 가격과 관계없이 원자료를 볼 수 있다. 그룹은 겹칠 수 있다.
 
 국회 의결안은 2028년 1월 1일 이후 상속이 개시되거나 증여받는 주식에 평가 규정을 적용한다. 거래별로 대통령령상 최대주주 등 해당 여부, 평가기준일의 시가와 법정 순자산가치, 예외 및 조세회피 목적이 없다는 소명을 확인해야 한다. 제63조 제5항의 적용 배제와 제6항의 위임사항도 개별 판단에 들어간다. [국회 의결안 제63조](https://likms.assembly.go.kr/filegate/servlet/FileGate?bookId=17fd2829-6227-4992-8723-f2a66d7c3b1c&type=1#page=19) · [부칙 제9조](https://likms.assembly.go.kr/filegate/servlet/FileGate?bookId=17fd2829-6227-4992-8723-f2a66d7c3b1c&type=1#page=25)
 

@@ -34,6 +34,72 @@ body {
 .tax-list :is(th,td) { padding:5px 3px; border-bottom:1px solid var(--rule); text-align:right; }
 .tax-list :is(th,td):first-child { text-align:left; }
 .tax-list td:first-child button { border:none; background:transparent; color:var(--accent); text-align:left; padding:3px 0; }
+/* Tax candidates: compare each holder's position on the same two price bases. */
+.tax-context,.tax-applied,.tax-dates,.tax-holder-type { color:var(--muted); font-size:12px; }
+.tax-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:12px 0 8px; }
+.tax-query-summary { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; font-size:14px; }
+.tax-query-summary strong { color:var(--accent); }
+.tax-toolbar button { flex:none; }
+.tax-filter-form { padding:12px; margin:8px 0; background:var(--soft); }
+.tax-filter-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; }
+.tax-filter-form label { display:grid; gap:3px; font-size:12px; color:var(--muted); }
+.tax-filter-form :is(input,select) { width:100%; }
+.tax-filter-form input { min-inline-size:0; min-block-size:var(--control-height); border:1px solid var(--rule); border-radius:var(--control-radius); padding:3px var(--control-inset); font:inherit; background:var(--paper); color:var(--ink); }
+.tax-filter-form details { margin-top:12px; }
+.tax-filter-form details[open] .tax-filter-grid { margin-top:8px; }
+.tax-filter-actions { display:flex; justify-content:flex-end; margin-top:8px; }
+.tax-applied { padding-inline-start:8px; border-inline-start:1px solid var(--rule); }
+.tax-results { --tax-cols:minmax(0,1.06fr) minmax(0,1fr) minmax(0,2.1fr); border-top:2px solid var(--ink); font-variant-numeric:tabular-nums; }
+.tax-grid-key,.tax-issuer { display:grid; grid-template-columns:var(--tax-cols); }
+.tax-grid-key { background:var(--soft); padding:6px 0; color:var(--muted); font-size:12px; }
+.tax-value-key { display:grid; grid-template-columns:24% 35% 41%; }
+.tax-value-key span:not(:first-child) { text-align:right; }
+.tax-issuer { padding:12px 0; border-bottom:1px solid var(--rule); align-items:start; }
+.tax-identity,.tax-holder { min-width:0; padding-inline-end:12px; }
+.tax-company { display:inline; max-width:100%; min-height:var(--control-compact); padding:0 3px 0 0; border:0; background:transparent; color:var(--ink); font:650 15px/1.4 var(--control-font); text-align:start; }
+.tax-company::after { content:""; display:inline-block; width:6px; height:6px; margin:0 3px 2px 8px; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+.tax-company[aria-expanded=true]::after { transform:rotate(45deg); }
+.tax-identity .tax-pbr { display:block; color:var(--muted); font-size:12px; }
+.tax-parties,.tax-party { display:grid; grid-template-columns:subgrid; }
+.tax-parties { grid-column:2/-1; }
+.tax-party { grid-column:1/-1; align-items:start; }
+.tax-party + .tax-party { border-top:1px solid var(--rule); margin-top:8px; padding-top:8px; }
+.tax-holder { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.tax-holder-label { display:none; }
+.tax-holder strong { font-weight:600; overflow-wrap:anywhere; }
+.tax-stake { font-size:13px; font-weight:600; }
+.tax-valuation { width:100%; border-collapse:collapse; table-layout:fixed; color:var(--ink); font-size:14px; }
+.tax-valuation :is(td,th) { padding:2px 0; text-align:right; vertical-align:baseline; }
+.tax-valuation th { font-size:12px; font-weight:500; color:var(--muted); }
+.tax-valuation col:first-child { width:24%; }
+.tax-valuation col:nth-child(2) { width:35%; }
+.tax-valuation :is(td,th):first-child { text-align:left; }
+.tax-valuation :is(td,th) { border:0; }
+.tax-valuation th { position:static; background:transparent; }
+.tax-valuation td:last-child { font-weight:650; }
+.tax-valuation thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+.tax-dates { text-align:right; font-size:11px; margin-top:4px; }
+.tax-detail { grid-column:1/-1; margin-top:10px; }
+.tax-detail .tax-evidence { padding:10px 12px; font-size:13px; }
+.tax-detail .tax-evidence h3 { margin-top:12px; font-size:14px; }
+.tax-detail .tax-evidence h3:first-of-type { margin-top:0; }
+.tax-detail .tax-evidence:has(+ .tax-evidence) { padding-bottom:0; }
+.tax-detail .tax-evidence > a,.tax-foot > a { display:block; width:fit-content; }
+.tax-results ~ .tax-pager { justify-content:flex-end; }
+@media(max-width:590px) {
+  .tax-grid-key { display:none; }
+  .tax-issuer,.tax-parties,.tax-party { display:block; }
+  .tax-issuer { padding:12px 0; }
+  .tax-identity { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0; }
+  .tax-holder { display:flex; flex-direction:row; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:0; margin:0 0 8px; }
+  .tax-holder-label { display:inline; font-size:12px; color:var(--muted); }
+  .tax-stake { margin-inline-start:auto; }
+  .tax-valuation thead { position:static; clip-path:none; width:auto; height:auto; overflow:visible; }
+  .tax-valuation thead th { background:var(--soft); font-size:11px; }
+  .tax-valuation :is(td,th) { padding:3px 8px; }
+  .tax-valuation tbody tr:last-child :is(td,th) { padding-top:0; }
+  .tax-dates { padding-inline-end:8px; }
+}
 .tax-evidence { padding:8px; background:var(--soft); text-align:left; }
 .tax-evidence p,.tax-foot p { margin:4px 0; }
 .tax-pager { display:flex; gap:8px; align-items:center; margin-top:8px; }

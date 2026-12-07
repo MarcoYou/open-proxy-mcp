@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from open_proxy_mcp.dart.as_of import get_as_of, get_strict_as_of
 from . import tax_screen_sources as src
+from .tax_owner_value import add_owner_values
 from .tax_screen_history import completed_halves, dividend_changes, peer_history
 
 LAW_DIR = Path(__file__).resolve().parents[1] / "data/laws"
@@ -197,10 +198,12 @@ async def screen(f, offset=0, limit=25):
     selected = sorted((r for r in scoped if matches(r, f)), key=lambda r: (r["pbr"] is None, r["pbr"] or 0, r["ticker"], r["company"]))
     other_filters = f.model_copy(update={"group": "all"})
     counts = Counter(group for r in scoped if matches(r, other_filters) for group in r["groups"])
+    page = selected[offset:offset+limit]
+    await add_owner_values(page)
     return dict(kind="tax_screen", status="partial" if warnings else "ok", as_of=str(today), group=f.group,
                 groups=GROUPS, filters=f.model_dump(), offset=offset, limit=limit, total=len(all_rows),
                 matched=len(selected), counts=dict(counts), next_offset=offset+limit if offset+limit < len(selected) else None,
-                rows=selected[offset:offset+limit], sources={"시장 지표": src.KIND, "거래소 지정 명단": src.ROSTER,
+                rows=page, sources={"시장 지표": src.KIND, "거래소 지정 명단": src.ROSTER,
                     "경영난 지정사유": src.ADMIN, "국회 의결안 제63조": RULE["source"], "부칙 적용례": RULE["source"].replace("#page=19", "#page=25")},
                 law=law, legal_check=legal_check, effective=str(EFFECTIVE), reviewed_bill=RULE["bill_no"] + " · " + RULE["passed_date"],
                 months=completed_halves(today), limits=LIMITS, peer_basis=PEER_BASIS,
@@ -213,7 +216,13 @@ def render(result):
         return result["message"]
     lines = ["## 주가누르기방지법 사전 점검", f"{result['as_of']} · {GROUPS[result['group']]} · 조회 범위 {result['total']}개사 · 조건 일치 {result['matched']}개사",
              f"적용 개시 {result['effective']} 이후 상속·증여분 · 법령 {result['legal_check']}", result["limits"], result["peer_basis"], result["decision_coverage"], *result["warnings"],
-             "| 회사 | 시장 | 분기말 PBR | 산출월 | 거래소 지정 | 업종 상위 반기 | 판단 근거 |", "|---|---|---:|---|---|---|---|"]
+             "최대주주는 보통주 본인 보유분입니다. 장부 순자산은 결산기 자본을 자기주식 제외 주식 수로 나눈 단순 비교값입니다. 세법상 평가에는 별도 자료가 필요합니다.",
+             "| 회사 | 시장 | 분기말 PBR | 산출월 | 거래소 지정 | 업종 상위 반기 | 최대주주 · 유형 · 나이 | 본인 지분율 | 주당 종가 → 장부 순자산 | 본인 보유분 시가 → 장부액 | 판단 근거 |",
+             "|---|---|---:|---|---|---|---|---:|---:|---:|---|"]
+
+    def won(value):
+        return f"{value:,}원" if value is not None else "미확인"
+
     for r in result["rows"]:
         flags = [GROUPS[g] for g in r["groups"] if g not in {"candidates", "unknown"}]
         d = r["dividend"]
@@ -224,7 +233,20 @@ def render(result):
         for case in r["decisions"]:
             flags.append(f"[{case['decision_date']} {case['reason']}]({case['url']})")
         naming = {True: "등재", False: "미등재", None: "미확인"}[r["designated"]]
-        lines.append(f"| {r['company']} | {r['market']} | {r['raw_pbr']} | {r['pbr_month']} | {naming} | {r['top_halves']} / {r['observed_halves']} 관측 | {', '.join(flags) or r['legal_status']} |")
+        owner = r.get("owner") or {}
+        book = owner.get("book") or {}
+        for h in owner.get("holders") or [{}]:
+            name = f"[{h['name']}]({h['source']}) · {h['kind']}" if h else "미확인"
+            if owner.get("basis"):
+                name += f" ({owner['basis']})"
+            if h.get("age"):
+                name += f" · [{h['age']}]({h['age_source']})"
+            pct = f"{h['stake_pct']:g}%" if h.get("stake_pct") is not None else "미확인"
+            per_share = f"{won(book.get('price_krw'))} → {won(book.get('bps_krw'))}"
+            if book:
+                per_share += f" ([{book['basis']} 결산]({book['equity_source']})" + (f", {book['quote_date']} 종가" if book.get("quote_date") else "") + ")"
+            position = f"{won(h.get('market_value_krw'))} → {won(h.get('book_value_krw'))}"
+            lines.append(f"| {r['company']} | {r['market']} | {r['raw_pbr']} | {r['pbr_month']} | {naming} | {r['top_halves']} / {r['observed_halves']} 관측 | {name} | {pct} | {per_share} | {position} | {', '.join(flags) or r['legal_status']} |")
     if result["next_offset"] is not None:
         lines.append(f"다음 페이지 offset={result['next_offset']}")
     lines.append(" · ".join(f"[{k}]({u})" for k, u in result["sources"].items()))

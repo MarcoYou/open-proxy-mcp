@@ -10,6 +10,14 @@ from open_proxy_mcp.services.tax_screen_history import completed_halves, positio
 from open_proxy_mcp.services.tax_screen_sources import parse_indicators
 
 
+@pytest.fixture(autouse=True)
+def mock_owner_evidence(monkeypatch):
+    async def add_page(rows):
+        for row in rows:
+            row["owner"] = {"holders": []}
+    monkeypatch.setattr(tax, "add_owner_values", add_page)
+
+
 def test_actual_kind_indicator_and_changed_column():
     path = Path(__file__).parent / "dart_responses/kind_tax_screen/kospi_pbr_20261207.html"
     html = path.read_text()
@@ -126,3 +134,20 @@ def test_new_decree_requires_review_before_any_claim_of_legal_status(monkeypatch
     assert view["matched"] == 1 and view["legal_check"] == "원문 재검토 필요"
     assert view["status"] == "partial" and view["rows"][0]["legal_status"] == "법령 판본 재확인 필요"
     assert view["warnings"] and not {"applied", "exempt"}.intersection(view["rows"][0]["groups"])
+
+
+def test_enrich_only_the_filtered_page(monkeypatch):
+    pages = []
+    async def record_page(rows):
+        pages.append([r["ticker"] for r in rows])
+    async def sources(key, loader, ttl=3600):
+        if key == "KOSPI":
+            return [dict(company=str(i), ticker=f"{i:06}", market=key, pbr=i/10, raw_pbr=str(i/10), pbr_month="2026-09")
+                    for i in (1, 2, 3, 9)]
+        if key in tax.REVIEWED:
+            return {"url": key, "version":tax.REVIEWED[key]}
+        return {}
+    monkeypatch.setattr(tax, "add_owner_values", record_page)
+    monkeypatch.setattr(tax.src, "source", sources)
+    result = asyncio.run(tax.screen(tax.TaxFilters(market="KOSPI"), offset=1, limit=1))
+    assert pages == [["000002"]] and result["matched"] == 3 and result["next_offset"] == 2

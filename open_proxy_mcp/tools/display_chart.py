@@ -86,21 +86,21 @@ async def low_pbr_result(query: RosterQuery | TaxQuery) -> CallToolResult:
 def register_tools(mcp):
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
-    @mcp.tool(annotations=read_only, title="거래소 지정 저PBR 기업 · 주가누르기방지법 예외 경계")
+    @mcp.tool(annotations=read_only, title="저PBR 지정 기업 · 주가누르기방지법 후보와 최대주주")
     async def screen_low_pbr(
-        scope: Literal["krx_designated", "tax_borderline"],
+        scope: Literal["krx_designated", "tax_candidates", "tax_borderline"] = "tax_candidates",
         market: Literal["all", "KOSPI", "KOSDAQ"] = "all",
         company: str = "",
     ) -> CallToolResult:
         """거래소가 지정한 저PBR 기업 어디야? 주가누르기방지법에서 예외 기준을 간신히 넘길 만한 회사는 어디야?
-        한국거래소 공식 저PBR 공표·지정 기업 명단은 krx_designated. 상속세·증여세 주식평가 예외 경계 후보는 tax_borderline.
+        주가누르기방지법 해당 기업·최대주주·순자산 질문은 기본 tax_candidates. 첫 화면에 최대주주 본인 유형·이름·지분율·공개 나이와 주당·보유분 장부 순자산 비교를 표시한다. 한국거래소 공식 저PBR 공표·지정 기업 명단은 krx_designated. 상속세·증여세 주식평가 예외 경계 후보는 tax_borderline.
         첫 질문에서 바로 회사별 근거를 펼칠 수 있는 명단을 반환한다. 회사명과 시장을 생략하면 전체 시장.
         거래소 공표일·PBR 또는 최근 여섯 반기 업종 순위, 최대주주 개인·법인·나이·승계 공시 근거를 확인한다.
         """
         if scope == "krx_designated":
             return await low_pbr_result(RosterQuery(kind="krx_low_pbr", market="" if market == "all" else market,
                                                     company=company))
-        return await low_pbr_result(TaxQuery(kind="tax_screen", group="borderline", market=market, company=company))
+        return await low_pbr_result(TaxQuery(kind="tax_screen", group="borderline" if scope == "tax_borderline" else "candidates", market=market, company=company))
 
     @mcp.tool(annotations=read_only)
     async def display_chart(
