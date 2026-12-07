@@ -390,6 +390,23 @@ button.funnel-stage[aria-pressed=true] { border-inline-start-color:var(--gain); 
 .funnel-table-wrap :is(th,td) { padding:5px; border-bottom:1px solid var(--rule); text-align:end; white-space:nowrap; }
 .funnel-table-wrap th:first-child { text-align:start; }
 .funnel-results p { color:var(--muted); font-size:12px; }
+.risk-cols { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,minmax(3em,12%)); gap:6px; align-items:center; text-align:right; font-variant-numeric:tabular-nums; }
+.risk-cols span:first-child { text-align:start; }
+.risk-head { color:var(--muted); font-size:12px; padding:4px 0; }
+.risk-list details { border-top:1px solid var(--rule); }
+.risk-list summary.risk-cols { display:grid; cursor:pointer; padding:6px 0; font-weight:600; }
+.risk-list summary span:first-child::before { content:"▸ "; color:var(--muted); }
+.risk-list details[open] summary span:first-child::before { content:"▾ "; }
+.risk-list summary span:last-child { color:var(--accent); }
+.risk-list h3 { margin:10px 0 4px; font-size:14px; }
+.risk-list ul { margin:4px 0 12px; padding-inline-start:1.2em; }
+.risk-list li { margin-block:6px; }
+.risk-list li p { margin:2px 0; }
+.risk-history { max-width:30rem; }
+.risk-history>div { display:grid; grid-template-columns:7em 1fr 4em; align-items:center; gap:8px; font-size:12px; font-variant-numeric:tabular-nums; }
+.risk-history span { text-align:right; }
+.risk-track { background:var(--soft); height:5px; }
+.risk-track i { display:block; height:100%; background:var(--accent); }
 .peer-controls { display:flex; align-items:center; gap:10px; margin:10px 0; }
 .peer-controls label { font-size:12px; color:var(--muted); }
 .peer-figure { overflow-x:auto; }
@@ -418,6 +435,7 @@ button.funnel-stage[aria-pressed=true] { border-inline-start-color:var(--gain); 
 <output id="detail" for="choice" aria-live="polite"></output></div></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><footer id="market-foot" hidden><span id="market-source"></span><details><summary>출처·계산 기준</summary><div id="market-method"></div></details></footer><div id="filing-sources"></div><details id="chart-caveats" hidden><summary>자료·계산 기준</summary></details><pre id="notes"></pre></section></main>
 <script src="vendor/html2canvas/html2canvas.min.js"></script>
 <script src="widget_copy.js"></script>
+<script src="weekly_risk.js"></script>
 <script src="peer_financials.js"></script>
 <script src="screening_funnel.js"></script>
 <script src="tax_screen.js"></script>
@@ -1780,6 +1798,14 @@ function renderContractFlow(view) {
 
 function render(result) {
   const main = document.querySelector("main");
+  const risk = result?.structuredContent?.weekly_shareholder_risk || result?._meta?.["opm/weekly-shareholder-risk"];
+  if (risk?.kind === "weekly_shareholder_risk") {
+    main.hidden = el("agenda").hidden = false;
+    el("status").hidden = el("chart").hidden = el("charter").hidden = true;
+    if (renderedChart !== risk) renderWeeklyRisk(risk);
+    renderedChart = risk;
+    return;
+  }
   const peers = result?.structuredContent?.peer_financials || result?._meta?.["opm/peer-financials"];
   if (peers?.kind === "peer_financials" && peers.issuers?.length) {
     main.hidden = el("agenda").hidden = false;
@@ -2204,14 +2230,14 @@ function renderChatGPT(globals) {
   for (const envelope of [globals?.toolResponseMetadata, globals?.toolOutput]) {
     if (!envelope) continue;
     for (const meta of [envelope, envelope._meta, envelope.mcp_tool_result?._meta, envelope.call_tool_result?._meta]) {
-      if (meta?.["opm/peer-financials"] || meta?.["opm/screening-funnel"] || meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
+      if (meta?.["opm/weekly-shareholder-risk"] || meta?.["opm/peer-financials"] || meta?.["opm/screening-funnel"] || meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
         render({_meta:meta});
         return;
       }
     }
   }
   const output = globals?.toolOutput;
-  if (output?.peer_financials || output?.screening_funnel || output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
+  if (output?.weekly_shareholder_risk || output?.peer_financials || output?.screening_funnel || output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
   const reason = savedMarketError(typeof output === "string" ? output : output?.result);
   if (reason) render({content:[{type:"text", text:typeof output === "string" ? output : output.result}]});
   else recoverSavedMarket();

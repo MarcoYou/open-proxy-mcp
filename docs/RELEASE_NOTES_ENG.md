@@ -2,6 +2,10 @@
 
 Version history for OpenProxy MCP. [한국어](RELEASE_NOTES.md)
 
+## 2026-12-08
+
+Screen for week-over-week increases in shareholder activism scores. Select a company to inspect weekly scores, public letters and filings.
+
 ## 2026-12-07
 
 Explore the KRX low-PBR publication roster or screen for companies near the shareholder tax valuation exception threshold. Expand a company for its source evidence, named largest holder, documented age and reported inheritance or gift events.

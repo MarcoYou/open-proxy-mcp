@@ -8,10 +8,12 @@ related_disclosures: [공시유형코드체계]
 related_concepts: []
 related_decisions: []
 created: 2026-09-09
-updated: 2026-11-28
+updated: 2026-12-08
 ---
 
 # governance_screen
+
+주간 주주행동 점수 상승 순위와 근거 서한·공시는 [[screen_shareholder_risk]]에서 확인합니다.
 
 감사위원 재선출 근거가 검증된 경우 회사·후보·주총일·상정 또는 가결 상태를 함께 표시한다. 각 행에서 종전 임기·사임·분리선출의 공시 인용문을 열 수 있다.
 

@@ -10,6 +10,7 @@ from open_proxy_mcp.services.performance_analysis import build_performance_paylo
 from open_proxy_mcp.services.trading_screen import month_base_day, trailing_month
 from .company_money_flows import company_money_flows
 from .supply_chain import supply_chain
+from .weekly_shareholder_risk import screen_shareholder_risk
 from ._charts import render_for_chat
 from ._meeting_views import MeetingText
 from .shareholder_meeting_notice import shareholder_meeting_notice
@@ -122,5 +123,5 @@ def register_tools(mcp):
     mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                         idempotentHint=True, openWorldHint=True))(us_filings)
     annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
-    for fn in (quarterly_earnings, compare_stock_returns, meeting_agenda, screen_audit_reelections):
+    for fn in (quarterly_earnings, compare_stock_returns, meeting_agenda, screen_audit_reelections, screen_shareholder_risk):
         mcp.tool(annotations=annotations)(fn)
