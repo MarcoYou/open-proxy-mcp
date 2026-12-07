@@ -16,22 +16,49 @@ function renderWeeklyRisk(view) {
     const row = textNode("summary", "", "risk-cols");
     columns(row, [company.name, point(company.prior), point(company.score),
       company.delta == null ? "—" : (company.delta > 0 ? "+" : "") + point(company.delta)]);
+    entry.append(row);
+    entry.append(textNode("h3", "주별 점수"));
+    const modes = [["weekly", "전체 주간"], ["actual", "실제 관측 주간"], ["formula", "현행 산식 주간"], ["monthly", "월별 보관 관측"]];
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", company.name + " 이력 보기");
+    for (const [key, label] of modes) select.add(new Option(label, key));
     const history = textNode("div", "", "risk-history");
-    for (const obs of company.history) {
-      const col = textNode("div");
-      const track = textNode("div", "", "risk-track");
-      if (obs.score != null) {
-        const fill = textNode("i");
-        fill.style.width = obs.score + "%";
-        track.append(fill);
+    const note = textNode("p", "", "muted");
+    const labels = {actual:"실제 관측", saved_observation:"보관 실측", then_saved_inputs:"당시 자료 재계산", current_inputs:"사후 자료 재계산", month_record:"실제 관측"};
+    function drawHistory() {
+      let points = company.history;
+      if (select.value === "monthly") points = company.monthly || [];
+      if (select.value === "actual") points = points.filter(p => !p.origin || p.origin === "actual" || p.origin === "saved_observation");
+      if (select.value === "formula") {
+        const merged = new Map(points.filter(p => p.same_formula).map(p => [p.week,p]));
+        for (const p of company.formula_replays || []) merged.set(p.week,p);
+        points = Array.from(merged.values()).sort((a,b) => a.week.localeCompare(b.week));
       }
-      col.append(textNode("time", obs.week), track,
-        textNode("span", point(obs.score) + (obs.basis_changed && obs.score != null ? " ¹" : "")));
-      history.append(col);
+      const rows = points.slice().reverse().map(obs => {
+        const col = textNode("div");
+        const track = textNode("div", "", "risk-track");
+        if (obs.score != null) {
+          const fill = textNode("i");
+          fill.style.width = obs.score + "%";
+          if (obs.origin === "then_saved_inputs" || obs.origin === "current_inputs") fill.className = "risk-replay";
+          track.append(fill);
+        }
+        col.append(textNode("time", obs.observed_on || obs.week), track, textNode("span", point(obs.score)),
+          textNode("small", (labels[obs.origin] || labels.actual) + (obs.basis_changed ? " ¹" : "")));
+        return col;
+      });
+      history.replaceChildren(...rows);
+      const notes = [];
+      if (points.some(p => p.origin === "saved_observation")) notes.push("보관 실측은 주간 기록을 시작하기 전에 실제로 점수를 산출한 날짜입니다.");
+      if (select.value === "monthly") notes.push("월별 보관 점수는 실제 관측일로 표시합니다.");
+      if (points.some(p => p.origin === "current_inputs")) notes.push("사후 자료 재계산에는 당시 공개되지 않았던 정보가 포함될 수 있습니다.");
+      if (points.some(p => p.basis_changed)) notes.push("¹ 현재와 평가 기준이 다른 구간입니다.");
+      note.textContent = notes.join(" ");
+      resize();
     }
-    entry.append(row, textNode("h3", "주별 점수"), history);
-    if (company.history.some(obs => obs.basis_changed && obs.score != null))
-      entry.append(textNode("small", "¹ 당시 평가 기준이 달랐습니다.", "muted"));
+    select.addEventListener("change", drawHistory);
+    entry.append(select, history, note);
+    drawHistory();
     entry.append(textNode("h3", "점수에 반영된 활동"));
     const events = document.createElement("ul");
     for (const event of company.evidence) {

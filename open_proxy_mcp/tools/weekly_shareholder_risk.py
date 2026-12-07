@@ -19,7 +19,7 @@ def weekly_view(company, limit):
     with _read_db() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("""SELECT DISTINCT ON (week_of) week_of, observed_at, formula, evidence_rules,
                               letters_checked_at, company_count FROM public.opm_weekly_action_weeks
-                       ORDER BY week_of DESC, observed_at DESC LIMIT 12""")
+                       ORDER BY week_of DESC, observed_at DESC""")
         weeks = cur.fetchall()
         if not weeks:
             raise ValueError("아직 주간 점수가 적재되지 않았습니다.")
@@ -39,18 +39,59 @@ def weekly_view(company, limit):
                        ORDER BY delta DESC NULLS LAST, s.company_key LIMIT %s""",
                     (prior_week,latest["week_of"],latest["formula"],bool(company),company,company,bool(company),limit))
         companies = cur.fetchall()
-        cur.execute("""SELECT s.week_of,s.company_key,s.score,s.formula FROM public.opm_weekly_action_scores s
-                       WHERE s.company_key=ANY(%s) AND s.week_of=ANY(%s)""",
-                    ([r["company_key"] for r in companies], [w["week_of"] for w in weeks]))
+        if company and not companies:
+            cur.execute("""SELECT DISTINCT company_key, name FROM (
+                SELECT company_key,name FROM public.opm_weekly_action_scores WHERE company_key=%s OR name=%s
+                UNION ALL SELECT p.key,p.value->>'name' FROM public.opm_action_score_archive a
+                CROSS JOIN LATERAL jsonb_each(a.points) p WHERE p.key=%s OR p.value->>'name'=%s
+            ) found ORDER BY company_key, name""", (company, company, company, company))
+            companies = [dict(r, score=None, prior=None, delta=None, evidence=[]) for r in cur]
+            companies = list({r["company_key"]: r for r in companies}.values())
+        keys = [r["company_key"] for r in companies]
+        cur.execute("""SELECT week_of,company_key,score,formula FROM public.opm_weekly_action_scores
+                       WHERE company_key=ANY(%s)""", (keys,))
         history = {(r["company_key"],r["week_of"],r["formula"]): r["score"] for r in cur}
+        cur.execute("""SELECT period_start,formula,origin,source_date,evidence_rules,
+                        (SELECT jsonb_object_agg(k,points->k->'score') FROM unnest(%s::text[]) k) AS scores
+                       FROM public.opm_action_score_archive WHERE period_start <= %s OR origin='month_record'
+                       ORDER BY (origin='saved_observation') DESC, (formula=%s) DESC, (origin='then_saved_inputs') DESC, formula DESC""",
+                    (keys, latest["week_of"], latest["formula"]))
+        archive = cur.fetchall()
+    # Select the source for a whole week. A missing company in it stays missing.
+    seen = {w["week_of"] for w in weeks}
+    same_formula_replays = {}
+    supplemental = []
+    monthly = []
+    for item in archive:
+        if item["formula"] == latest["formula"] and item["origin"] in {"current_inputs", "then_saved_inputs"}:
+            same_formula_replays.setdefault(item["period_start"], item)
+        if item["origin"] == "month_record":
+            monthly.append(item)
+        elif item["period_start"] not in seen:
+            supplemental.append(item)
+            seen.add(item["period_start"])
     for row in companies:
         key = row.pop("company_key")
-        row["history"] = []
-        for week in reversed(weeks):
-            row["history"].append({"week": week["week_of"].isoformat(),
-                                   "score": history.get((key,week["week_of"],week["formula"])),
-                                   "basis_changed": (week["formula"],week["evidence_rules"]) !=
-                                                    (latest["formula"],latest["evidence_rules"])})
+        def archive_point(item, day):
+            return {"week": day.isoformat(), "score": (item["scores"] or {}).get(key),
+                    "origin": item["origin"], "same_formula": item["formula"] == latest["formula"],
+                    "observed_on": item["source_date"].isoformat() if item["origin"] == "saved_observation" else None,
+                    "basis_changed": (item["formula"],item["evidence_rules"]) !=
+                                                             (latest["formula"],latest["evidence_rules"])}
+        points = [archive_point(item, item["period_start"]) for item in supplemental]
+        for week in weeks:
+            points.append({"week": week["week_of"].isoformat(), "origin": "actual", "same_formula": week["formula"] == latest["formula"],
+                           "score": history.get((key,week["week_of"],week["formula"])),
+                           "basis_changed": (week["formula"],week["evidence_rules"]) !=
+                                            (latest["formula"],latest["evidence_rules"])})
+        row["history"] = sorted(points, key=lambda point: point["week"])
+        # Offer the active formula for the overlap, with each replay explicitly labelled.
+        # Once a real observation exists for the week under that formula it wins.
+        actual_dates = {w["week_of"] for w in weeks if w["formula"] == latest["formula"]}
+        row["formula_replays"] = [archive_point(item, day) for day,item in sorted(same_formula_replays.items())
+                                   if day not in actual_dates]
+        row["monthly"] = sorted((archive_point(item, item["source_date"]) for item in monthly),
+                                key=lambda point: point["week"])
         # Keep the latest direct documents and a letter when recent filings would displace it.
         evidence = row["evidence"]
         recent = evidence[:5]
@@ -76,7 +117,7 @@ def weekly_view(company, limit):
 
 async def screen_shareholder_risk(company: str = "", limit: Annotated[int, Field(ge=1, le=30)] = 10) -> CallToolResult:
     """이번 주 주주행동 리스크가 제일 많이 오른 회사, 행동주의 위험 점수 상승 순위는 이 거버넌스 스크리너로 바로 연다.
-    회사명 없이 전체 관측 기업의 전주 대비 상승 폭(점)을 정렬한다. 회사명·식별코드를 지정하면 그 회사의 주별 점수와
+    회사명 없이 전체 관측 기업의 전주 대비 상승 폭(점)을 정렬한다. 회사명·식별코드를 지정하면 그 회사의 전체 주간 이력(실제 관측·재계산 구분), 월별 보관 점수와
     반영된 공개서한·대량보유 변동·주주제안 등 공시 원문을 연다. 공개서한 수집 확인일은 주간 점수 기준일과 구분한다."""
     try:
         view = await asyncio.to_thread(weekly_view, company.strip(), limit)
@@ -92,7 +133,13 @@ async def screen_shareholder_risk(company: str = "", limit: Annotated[int, Field
         summary.append("이번 주 관측 미입고 · 최근 확정 주를 표시합니다.")
     for row in view["companies"]:
         change = f"{row['delta']:+.1f}점" if row["delta"] is not None else "전주 비교 불가"
-        summary.append(f"{row['name']} · {row['score']:.1f}점 · {change}")
+        score_text = f"{row['score']:.1f}점" if row['score'] is not None else "이번 주 미관측"
+        summary.append(f"{row['name']} · {score_text} · {change}")
+        if company:
+            labels = {"actual": "실제 관측", "saved_observation": "보관 실측", "then_saved_inputs": "당시 자료 재계산", "current_inputs": "사후 자료 재계산"}
+            for p in row["history"]:
+                value = "미산정" if p["score"] is None else f"{p['score']:.1f}점"
+                summary.append(f"{p['week']} · {value} · {labels[p['origin']]}")
         if row["evidence"]:
             event = row["evidence"][0]
             summary.append(f"{event['date']} {event['kind']} · {event['detail']} "
