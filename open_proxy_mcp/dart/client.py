@@ -613,6 +613,10 @@ def _main_document_xml(data: bytes, rcept_no: str) -> str:
     return content.decode("utf-8", errors="replace")
 
 
+# 경로가 시작하는 위치에서만 검사한다. 한 경로 안의 각 문자에서 나머지를 다시 훑지 않는다.
+_DOCUMENT_IMAGE_PATH = re.compile(r'(?<![\w./-])[\w./-]+\.(?:jpg|jpeg|png|gif|bmp)', re.IGNORECASE)
+
+
 def html_to_text(html: str, images: list[str] | None = None) -> str:
     """HTML/XML을 파서 친화적인 평문으로 정규화.
 
@@ -2945,17 +2949,13 @@ class DartClient:
             {"text": 본문 텍스트, "images": [이미지 파일명 목록]}
         """
         _require_strict_receipt(rcept_no, "document.xml")
-        import re
-
         data = await self._request_binary("document.xml", {"rcept_no": rcept_no})
+        return await asyncio.to_thread(self._render_document, data, rcept_no)
+
+    def _render_document(self, data: bytes, rcept_no: str) -> dict:
         text_html = _main_document_xml(data, rcept_no)
-
-        # 이미지 파일명 추출 (src 속성에서)
-        images = re.findall(r'[\w\-./]+\.(?:jpg|jpeg|png|gif|bmp)', text_html, re.IGNORECASE)
-        images = list(dict.fromkeys(images))  # 중복 제거, 순서 유지
-
+        images = list(dict.fromkeys(m.group() for m in _DOCUMENT_IMAGE_PATH.finditer(text_html)))
         text = self._html_to_text(text_html, images=images)
-
         return {"text": text, "html": text_html, "images": images}
 
     async def read_document_xml(self, rcept_no: str, reader):
