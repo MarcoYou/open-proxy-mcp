@@ -370,6 +370,26 @@ button.issuer-count { justify-self:stretch; min-width:24px; min-height:var(--con
 .flow-surface th,.flow-surface td { padding:5px 4px; }
 .flow-surface td button { min-block-size:var(--control-compact); padding-inline:6px; text-align:start; justify-content:start; }
 @media (max-width:480px) { .flow-controls label { flex-basis:100%; } .flow-controls label select { flex:1; } }
+.funnel-layout { display:grid; gap:18px; margin-block:14px; align-items:start; }
+@media(min-width:760px) { .funnel-layout { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); } }
+.funnel-stages { display:grid; gap:3px; }
+button.funnel-stage { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; justify-content:stretch; gap:4px 10px; padding:7px 10px; text-align:start; border:0; border-inline-start:3px solid transparent; border-radius:0; }
+button.funnel-stage[aria-pressed=true] { border-inline-start-color:var(--gain); background:var(--soft); color:var(--ink); }
+.funnel-stage small { display:inline-block; margin-inline-start:6px; color:var(--muted); font-weight:400; }
+.funnel-rail { grid-column:1/-1; height:6px; background:var(--rule); overflow:hidden; border-radius:2px; }
+.funnel-rail i { display:block; height:100%; background:var(--gain); }
+.funnel-detail { min-width:0; border-top:1px solid var(--rule); padding-top:8px; }
+.funnel-detail h3 { margin:0; }
+.funnel-detail p { margin:6px 0; }
+.funnel-stats { display:flex; gap:8px 16px; flex-wrap:wrap; margin:10px 0; }
+.funnel-stats dt { color:var(--muted); font-size:12px; }
+.funnel-stats dd { font-size:17px; font-weight:650; margin:0; }
+.funnel-table-wrap { max-width:100%; overflow:auto; }
+.funnel-table-wrap table { width:100%; border-collapse:collapse; margin-top:10px; }
+.funnel-table-wrap caption { text-align:start; font-weight:650; }
+.funnel-table-wrap :is(th,td) { padding:5px; border-bottom:1px solid var(--rule); text-align:end; white-space:nowrap; }
+.funnel-table-wrap th:first-child { text-align:start; }
+.funnel-results p { color:var(--muted); font-size:12px; }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
@@ -381,6 +401,7 @@ button.issuer-count { justify-self:stretch; min-width:24px; min-height:var(--con
 <output id="detail" for="choice" aria-live="polite"></output></div></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><footer id="market-foot" hidden><span id="market-source"></span><details><summary>출처·계산 기준</summary><div id="market-method"></div></details></footer><div id="filing-sources"></div><pre id="notes"></pre></section></main>
 <script src="vendor/html2canvas/html2canvas.min.js"></script>
 <script src="widget_copy.js"></script>
+<script src="screening_funnel.js"></script>
 <script src="tax_screen.js"></script>
 <script src="governance_timeline.js"></script>
 <script src="supply_chain.js"></script>
@@ -1741,6 +1762,14 @@ function renderContractFlow(view) {
 
 function render(result) {
   const main = document.querySelector("main");
+  const funnel = result?.structuredContent?.screening_funnel || result?._meta?.["opm/screening-funnel"];
+  if (funnel?.kind === "screening_funnel" && funnel.stages?.length) {
+    main.hidden = el("agenda").hidden = false;
+    el("status").hidden = el("chart").hidden = el("charter").hidden = true;
+    if (renderedChart !== funnel) renderScreeningFunnel(funnel);
+    renderedChart = funnel;
+    return;
+  }
   const tax = result?.structuredContent?.tax_screen || result?._meta?.["opm/tax-screen"];
   if (tax?.kind === "tax_screen") {
     main.hidden = el("agenda").hidden = false;
@@ -2145,14 +2174,14 @@ function renderChatGPT(globals) {
   for (const envelope of [globals?.toolResponseMetadata, globals?.toolOutput]) {
     if (!envelope) continue;
     for (const meta of [envelope, envelope._meta, envelope.mcp_tool_result?._meta, envelope.call_tool_result?._meta]) {
-      if (meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
+      if (meta?.["opm/screening-funnel"] || meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
         render({_meta:meta});
         return;
       }
     }
   }
   const output = globals?.toolOutput;
-  if (output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
+  if (output?.screening_funnel || output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
   const reason = savedMarketError(typeof output === "string" ? output : output?.result);
   if (reason) render({content:[{type:"text", text:typeof output === "string" ? output : output.result}]});
   else recoverSavedMarket();
