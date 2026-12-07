@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from mcp.types import CallToolResult, TextContent
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from open_proxy_mcp.services.company import resolve_company_query
+from open_proxy_mcp.services.company import company_ambiguous_warning, company_not_found_warning, resolve_company_query
 from open_proxy_mcp.services.dart_safety import DART_EXTERNAL_ERRORS
 from open_proxy_mcp.services.screener import closing_market_caps
 
@@ -84,9 +84,13 @@ class ScreeningFunnelQuery(FunnelInput):
                     try:
                         match = await resolve_company_query(row["name"])
                     except DART_EXTERNAL_ERRORS:
+                        row["price_note"] = "회사명 조회 지연"
                         continue
                     if match.status == "exact" and match.selected and not (match.resolution or {}).get("inferred"):
                         row["ticker"] = match.selected.get("stock_code") or None
+                    if not row["ticker"]:
+                        row["price_note"] = (company_ambiguous_warning(row["name"], match.candidates)
+                                             if match.candidates else company_not_found_warning(row["name"], listed_only=True))
             codes = [row["ticker"] for row in view["candidates"] if row["ticker"]]
             if codes:
                 day, amounts = await asyncio.to_thread(closing_market_caps, codes, cutoff)
@@ -98,6 +102,6 @@ class ScreeningFunnelQuery(FunnelInput):
             lines.append(f"최종 후보 중 {len(self.candidates):,}곳 · 시가총액 기준 거래일 {view['price_date'] or '미확인'}")
             for row in view["candidates"]:
                 cap = row["mktcap_krw"]
-                lines.append(f"{row['name']} · 시가총액 " + (f"{cap:,}원" if cap is not None else "미확인"))
+                lines.append(f"{row['name']} · 시가총액 " + (f"{cap:,}원" if cap is not None else row.get("price_note", "미확인")))
         return CallToolResult(content=[TextContent(type="text", text="\n".join(lines))],
                               structured_content={"screening_funnel": view}, meta={"opm/screening-funnel": view})

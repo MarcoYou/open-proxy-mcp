@@ -49,6 +49,11 @@ function renderScreeningFunnel(view) {
       const cap = row.insertCell();
       const amount = candidate.mktcap_krw;
       cap.textContent = amount == null ? "미확인" : funnelCap(amount);
+      if (candidate.price_note) {
+        const note = document.createElement("details");
+        note.append(textNode("summary", "확인 필요"), textNode("p", candidate.price_note));
+        cap.replaceChildren(note);
+      }
       if (amount != null) cap.title = amount.toLocaleString("ko-KR") + "원";
       for (const column of columns) row.insertCell().textContent = candidate.metrics[column] ?? "—";
     }
