@@ -992,3 +992,7 @@ sequenceDiagram
 - [[financial_metrics]] — 재무 펀더멘탈(이 tool이 요약을 재사용). valuation=시장배수, financial_metrics=펀더멘탈
 - [[배당수익률]] — DPS ÷ 주가
 - [[environment-secrets]] — ECOS_API_KEY·KRX_OPEN_API_KEY 등 필요 키
+
+## 후보 여러 곳의 확정 배수
+
+`scope=screen`, `tickers`에 종목코드를 최대 30개씩 넣으면 같은 종가 기준으로 PER(TTM), PBR(최근 분기), 보통주 시가총액을 받는다. `as_of`는 휴장일이면 직전 보관 거래일을 쓴다. 데이터가 없는 회사도 결과에 남는다. 선행 배수는 [실적 추정](forward_estimates_data.md)에서 조회한다.

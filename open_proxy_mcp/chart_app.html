@@ -390,6 +390,23 @@ button.funnel-stage[aria-pressed=true] { border-inline-start-color:var(--gain); 
 .funnel-table-wrap :is(th,td) { padding:5px; border-bottom:1px solid var(--rule); text-align:end; white-space:nowrap; }
 .funnel-table-wrap th:first-child { text-align:start; }
 .funnel-results p { color:var(--muted); font-size:12px; }
+.peer-controls { display:flex; align-items:center; gap:10px; margin:10px 0; }
+.peer-controls label { font-size:12px; color:var(--muted); }
+.peer-figure { overflow-x:auto; }
+.peer-figure table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.peer-figure caption { text-align:start; font-weight:650; padding:4px 0; }
+.peer-figure :is(th,td) { text-align:right; border-bottom:1px solid var(--rule); padding:6px 4px; }
+.peer-figure th:first-child { text-align:left; width:1%; white-space:nowrap; padding-inline-end:8px; }
+.peer-figure thead th { min-width:64px; }
+.peer-figure :is(th,td) small { display:block; font-weight:400; color:var(--muted); font-size:11px; }
+.peer-figure td { white-space:nowrap; }
+.peer-figure tbody th { font-size:12px; white-space:normal; min-width:6.2em; }
+.peer-rail { position:relative; display:block; background:var(--soft); height:4px; margin:4px 0 0; overflow:hidden; }
+.peer-rail :is(i,b) { position:absolute; height:100%; }
+.peer-rail b { width:1px; background:var(--muted); }
+.peer-figure + details,#chart-caveats { margin-top:8px; font-size:12px; color:var(--muted); }
+.peer-figure + details section { margin:8px 0; }
+.peer-figure + details p { margin:2px 0; }
 </style>
 <main><pre id="status" role="status">공시를 불러오는 중…</pre>
 <section id="agenda" hidden></section><section id="charter" hidden></section>
@@ -398,9 +415,10 @@ button.funnel-stage[aria-pressed=true] { border-inline-start-color:var(--gain); 
 <label id="quarter-metric-label" hidden>비교 지표 <select id="quarter-metric"><option value="profit">영업이익 (금액)</option><option value="margin">영업이익률 (%)</option></select></label>
 <div id="drawing"><section id="market-chart" hidden></section><div id="legacy-drawing"><div id="chart-scroll"><svg role="img" id="plot"></svg></div>
 <p id="quarter-source"></p><div class="controls"><label for="choice">항목 선택</label><select id="choice"></select></div>
-<output id="detail" for="choice" aria-live="polite"></output></div></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><footer id="market-foot" hidden><span id="market-source"></span><details><summary>출처·계산 기준</summary><div id="market-method"></div></details></footer><div id="filing-sources"></div><pre id="notes"></pre></section></main>
+<output id="detail" for="choice" aria-live="polite"></output></div></div><div id="data-table" role="region" aria-label="차트 데이터 표" tabindex="0" hidden></div><footer id="market-foot" hidden><span id="market-source"></span><details><summary>출처·계산 기준</summary><div id="market-method"></div></details></footer><div id="filing-sources"></div><details id="chart-caveats" hidden><summary>자료·계산 기준</summary></details><pre id="notes"></pre></section></main>
 <script src="vendor/html2canvas/html2canvas.min.js"></script>
 <script src="widget_copy.js"></script>
+<script src="peer_financials.js"></script>
 <script src="screening_funnel.js"></script>
 <script src="tax_screen.js"></script>
 <script src="governance_timeline.js"></script>
@@ -1762,6 +1780,14 @@ function renderContractFlow(view) {
 
 function render(result) {
   const main = document.querySelector("main");
+  const peers = result?.structuredContent?.peer_financials || result?._meta?.["opm/peer-financials"];
+  if (peers?.kind === "peer_financials" && peers.issuers?.length) {
+    main.hidden = el("agenda").hidden = false;
+    el("status").hidden = el("chart").hidden = el("charter").hidden = true;
+    if (renderedChart !== peers) renderPeerFinancials(peers);
+    renderedChart = peers;
+    return;
+  }
   const funnel = result?.structuredContent?.screening_funnel || result?._meta?.["opm/screening-funnel"];
   if (funnel?.kind === "screening_funnel" && funnel.stages?.length) {
     main.hidden = el("agenda").hidden = false;
@@ -2105,7 +2131,11 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
   const foot = el("market-foot");
   foot.hidden = !native;
   const container = native ? el("market-method") : el("chart");
-  container.append(sources,el("notes"));
+  const caveats = el("chart-caveats");
+  caveats.hidden = native || !chart.notes?.length;
+  caveats.open = false;
+  container.append(sources);
+  (native ? container : caveats).append(el("notes"));
   if (native) {
     el("market-source").textContent = [chart.market.source, (chart.market.asOf || chart.market.dates.at(-1)).replaceAll("-",".")+" 기준",chart.market.status].filter(Boolean).join(" · ");
     const details=foot.querySelector("details");
@@ -2126,7 +2156,7 @@ function drawChart(chart, selectedLabel, tableOpen = false) {
   }
   const notes = chart.notes || [];
   // Controlling net income is not an input to either quarterly operating chart.
-  el("notes").textContent = (chart.quarterly ? notes.filter(note => !note.startsWith("분기 지배 순이익(net_income_controlling_krw)")) : notes).join("\n");
+  el("notes").textContent = compactChartNotes(chart.quarterly ? notes.filter(note => !note.startsWith("분기 지배 순이익(net_income_controlling_krw)")) : notes).join("\n");
   el("status").hidden = true;
   el("chart").hidden = false;
   const selected = selectedLabel ? groups.findIndex(group => group.label === selectedLabel) : -1;
@@ -2174,14 +2204,14 @@ function renderChatGPT(globals) {
   for (const envelope of [globals?.toolResponseMetadata, globals?.toolOutput]) {
     if (!envelope) continue;
     for (const meta of [envelope, envelope._meta, envelope.mcp_tool_result?._meta, envelope.call_tool_result?._meta]) {
-      if (meta?.["opm/screening-funnel"] || meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
+      if (meta?.["opm/peer-financials"] || meta?.["opm/screening-funnel"] || meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
         render({_meta:meta});
         return;
       }
     }
   }
   const output = globals?.toolOutput;
-  if (output?.screening_funnel || output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
+  if (output?.peer_financials || output?.screening_funnel || output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
   const reason = savedMarketError(typeof output === "string" ? output : output?.result);
   if (reason) render({content:[{type:"text", text:typeof output === "string" ? output : output.result}]});
   else recoverSavedMarket();

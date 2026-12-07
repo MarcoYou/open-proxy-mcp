@@ -4,7 +4,7 @@ function renderScreeningFunnel(view) {
   const stages = view.stages;
   const last = stages.length - 1;
   const heading = textNode("h2", view.title);
-  const context = textNode("p", [view.as_of + " 기준", ...view.sources].join(" · "), "muted");
+  const context = textNode("p", [view.as_of ? view.as_of + " 기준" : "분석 기준일 미입력", ...view.sources].join(" · "), "muted");
   const layout = textNode("div", "", "funnel-layout");
   const list = textNode("section", "", "funnel-stages");
   list.setAttribute("aria-label", "조건별 남은 기업");
@@ -73,7 +73,8 @@ function renderScreeningFunnel(view) {
       stat.append(textNode("dt", label), textNode("dd", count(value)));
       stats.append(stat);
     }
-    detail.replaceChildren(textNode("h3", stage.label), stats, textNode("p", stage.detail));
+    detail.replaceChildren(textNode("h3", stage.label), stats);
+    if (stage.detail) detail.append(textNode("p", stage.detail));
     if (index === last) detail.append(candidates());
     resize();
   }

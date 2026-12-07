@@ -1860,7 +1860,7 @@ async def _cold_cap_at(ticker: str, dd: str) -> tuple[str, float | None, str | N
     return ("hit", float(pick[1]), pick[2])
 
 
-async def _firm_val_at(ticker: str, dd: str) -> tuple[str | None, str | None, float | None, float | None, dict] | None:
+async def _firm_val_at(ticker: str, dd: str, *, closing_cap: int | None = None) -> tuple[str | None, str | None, float | None, float | None, dict] | None:
     """종목의 그 날 (KSIC 섹터 코드, 시장, PER(TTM), PBR(MRQ), 표시) — 배수는 반올림 전 원값. None = DB 장애.
     표시(dict)는 평소 빈 dict 다. 「기준 분기 늦음」이면 `basis`(그 시점 칸·실제로 쓴 칸), 완전자본잠식이면 `impaired`,
     그 날 행을 낼 수 없으면 `missing`(261019 — 재무 요약 없음 `nofin` · 수집 상태 값 그대로(`nocorp` 등) · 그 주 시세 없음 `price`).
@@ -1885,10 +1885,11 @@ async def _firm_val_at(ticker: str, dd: str) -> tuple[str | None, str | None, fl
     분기 자본으로 PBR(MRQ)를 낸다 — 스냅샷 표와 같은 값(`_pit_raw`).
 
     261018(같은 단계, 결산월): 재무 요약의 결산월(`acc_mt`)을 함께 읽어 칸 고르기·TTM·환율 기준일에 쓴다. 비었으면 12월(종전과 같다)."""
-    cur_row, cap_mkt = await _gather_db(
-        _db_rows("SELECT market, induty, currency, fetched, acc_mt FROM dart_fundamentals WHERE ticker=%s", (ticker,)),
-        _firm_cap_at(ticker, dd),
-    )
+    fundamentals = _db_rows("SELECT market, induty, currency, fetched, acc_mt FROM dart_fundamentals WHERE ticker=%s", (ticker,))
+    if closing_cap is None:
+        cur_row, cap_mkt = await _gather_db(fundamentals, _firm_cap_at(ticker, dd))
+    else:
+        cur_row, cap_mkt = await fundamentals, (closing_cap, None)
     if cur_row is None or cap_mkt is None:              # DB 장애
         return None
     if not cur_row or cur_row[0][3] != "ok":            # 261019: 까닭을 돌려준다(업종 비교 경고 — `_firm_row_missing`)
@@ -1918,6 +1919,31 @@ async def _firm_val_at(ticker: str, dd: str) -> tuple[str | None, str | None, fl
     if rv is None:
         return (sec, market, None, None, {"impaired": True})
     return (sec, market, rv["per_ttm"], rv["pbr_mrq"], {"basis": rv["basis"]} if rv["basis"] else {})
+
+
+async def screen_firm_multiples(tickers: list[str], asof: str | None):
+    """Use one trading date and the existing point-in-time financial basis for all issuers."""
+    from datetime import date
+    from open_proxy_mcp.services.screener import closing_market_caps
+
+    cutoff = date.fromisoformat(f"{asof[:4]}-{asof[4:6]}-{asof[6:]}") if asof else today_kst()
+    day, caps = await asyncio.to_thread(closing_market_caps, tickers, cutoff)
+    slots = asyncio.Semaphore(3)
+
+    async def row(ticker):
+        result = dict(ticker=ticker, per_ttm=None, pbr_mrq=None, mktcap_krw=caps.get(ticker))
+        if not caps.get(ticker) or not day:
+            return {**result, "missing": "price"}
+        async with slots:
+            value = await _firm_val_at(ticker, day.replace("-", ""), closing_cap=caps[ticker])
+        if value is None:
+            return {**result, "missing": "db_error"}
+        _, _, result["per_ttm"], result["pbr_mrq"], flags = value
+        return {**result, **flags}
+
+    return dict(as_of=cutoff.isoformat(), price_date=day,
+                rows=await asyncio.gather(*(row(ticker) for ticker in tickers)))
+
 
 
 def _row_val(dd: str, cap, fin: dict[int, tuple], finq: dict[tuple, tuple], fye: int = 12) -> dict | None:

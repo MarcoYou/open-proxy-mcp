@@ -26,8 +26,8 @@ _FINANCIAL_SCOPES = {
     "quarterly_amounts": "quarterly", "quarterly_performance": "quarterly", "cash_flow": "yearly", "cash_debt": "yearly", "annual_roe": "yearly"}
 
 
-CHART_URI = "ui://openproxy/charts-v54.html"
-CHART_URIS = (CHART_URI, "ui://openproxy/charts-v53.html", "ui://openproxy/charts-v52.html", "ui://openproxy/charts-v51.html", "ui://openproxy/charts-v50.html", "ui://openproxy/charts-v49.html", "ui://openproxy/charts-v48.html", "ui://openproxy/charts-v47.html", "ui://openproxy/charts-v46.html", "ui://openproxy/charts-v45.html", "ui://openproxy/charts-v44.html", "ui://openproxy/charts-v43.html", "ui://openproxy/charts-v42.html", "ui://openproxy/charts-v41.html", "ui://openproxy/charts-v40.html", "ui://openproxy/charts-v39.html", "ui://openproxy/charts-v38.html", "ui://openproxy/charts-v37.html", "ui://openproxy/charts-v36.html", "ui://openproxy/charts-v35.html", "ui://openproxy/charts-v34.html", "ui://openproxy/charts-v33.html", "ui://openproxy/charts-v32.html", "ui://openproxy/charts-v31.html", "ui://openproxy/charts-v30.html", "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
+CHART_URI = "ui://openproxy/charts-v55.html"
+CHART_URIS = (CHART_URI, "ui://openproxy/charts-v54.html", "ui://openproxy/charts-v53.html", "ui://openproxy/charts-v52.html", "ui://openproxy/charts-v51.html", "ui://openproxy/charts-v50.html", "ui://openproxy/charts-v49.html", "ui://openproxy/charts-v48.html", "ui://openproxy/charts-v47.html", "ui://openproxy/charts-v46.html", "ui://openproxy/charts-v45.html", "ui://openproxy/charts-v44.html", "ui://openproxy/charts-v43.html", "ui://openproxy/charts-v42.html", "ui://openproxy/charts-v41.html", "ui://openproxy/charts-v40.html", "ui://openproxy/charts-v39.html", "ui://openproxy/charts-v38.html", "ui://openproxy/charts-v37.html", "ui://openproxy/charts-v36.html", "ui://openproxy/charts-v35.html", "ui://openproxy/charts-v34.html", "ui://openproxy/charts-v33.html", "ui://openproxy/charts-v32.html", "ui://openproxy/charts-v31.html", "ui://openproxy/charts-v30.html", "ui://openproxy/charts-v29.html", "ui://openproxy/charts-v28.html", "ui://openproxy/charts-v27.html", "ui://openproxy/charts-v26.html", "ui://openproxy/charts-v25.html", "ui://openproxy/charts-v24.html", "ui://openproxy/charts-v23.html", "ui://openproxy/charts-v22.html", "ui://openproxy/charts-v21.html", "ui://openproxy/charts-v20.html", "ui://openproxy/charts-v19.html", "ui://openproxy/charts-v18.html", "ui://openproxy/charts-v17.html", "ui://openproxy/charts-v16.html", "ui://openproxy/charts-v15.html", "ui://openproxy/charts-v14.html", "ui://openproxy/charts-v13.html", "ui://openproxy/charts-v12.html", "ui://openproxy/charts-v11.html", "ui://openproxy/charts-v10.html", "ui://openproxy/charts-v9.html", "ui://openproxy/charts-v8.html", "ui://openproxy/charts-v7.html", "ui://openproxy/charts-v6.html", "ui://openproxy/charts-v5.html", "ui://openproxy/charts-v4.html", "ui://openproxy/charts-v3.html", "ui://openproxy/charts-v2.html", "ui://openproxy/charts-v1.html")
 
 
 VALUE_UP_URI = "ui://openproxy/value-up-v10.html"
@@ -56,7 +56,7 @@ def chart_apps():
     apps = Apps()
     package = files("open_proxy_mcp")
     assets = {"widget_controls.css": "style", "vendor/html2canvas/html2canvas.min.js": "script",
-              "widget_copy.js": "script", "screening_funnel.js": "script", "supply_chain.js": "script", "governance_timeline.js": "script", "tax_screen.js": "script"}
+              "widget_copy.js": "script", "screening_funnel.js": "script", "peer_financials.js": "script", "supply_chain.js": "script", "governance_timeline.js": "script", "tax_screen.js": "script"}
     replacements = {}
     for path, tag in assets.items():
         ref = f'<script src="{path}"></script>' if tag == "script" else f'<link rel="stylesheet" href="{path}">'
@@ -231,14 +231,17 @@ def with_chart_output(fn):
             text = "차트를 표시할 수 없어 조회 원문을 제공합니다.\n\n" + raw
             return CallToolResult(content=[TextContent(type="text", text=text)], structured_content={"result": raw})
         vector, summary, chart = result
-        for warning in payload.get("warnings", []):
+        warnings = payload.get("warnings", [])
+        if name == "cash_flow":
+            warnings = [w for w in warnings if "총차입금" not in w and "차입금의존도" not in w]
+        for warning in warnings:
             summary += f"\n\n⚠ {warning}"
         for notice in payload.get("notices", []):
             summary += f"\n\n> 📢 [공지] {notice.get('body', '')}"
         content = [TextContent(type="text", text=summary)]
         meta = None
         if vector is not None:
-            meta = {"opm/chart": {**chart, "svg": vector, "notes": [*payload.get("warnings", []),
+            meta = {"opm/chart": {**chart, "svg": vector, "notes": [*warnings,
                     *(n.get("body", "") for n in payload.get("notices", []))]}}
         return CallToolResult(content=content, structured_content={"result": raw}, meta=meta)
 

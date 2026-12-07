@@ -716,6 +716,9 @@ def _annual_finance(p, *, cash_flow):
             net = value(row, "net_cash_krw")
             label += f"\n{net / scale:+,.2f}" if isfinite(net) else "\n—"
             cells.append(_amount_cell(net))
+        if cash_flow and len(rows) > 4:
+            label += "\n" + "\n".join(f"{vals[i] / scale:,.2f}".rstrip("0").rstrip(".") if isfinite(vals[i]) else "—"
+                                      for vals in amounts)
         labels.append(label)
         table.append(cells)
         if any(isfinite(vals[i]) for vals in amounts):
@@ -727,6 +730,8 @@ def _annual_finance(p, *, cash_flow):
     ax.set_xticks(range(len(rows)), labels, fontsize=8)
     note = ("연간 현금흐름표 · 지급연도 기준" if cash_flow
             else f"사업연도 말 · 연도 아래 숫자는 순현금 ({unit}) · 총차입금은 리스부채 제외")
+    if cash_flow and len(rows) > 4:
+        note += " · 연도 아래 " + " / ".join(names) + f" ({unit})"
     if cash_flow and any(r.get("is_financial_company") for r in rows):
         note += "\n금융업은 예수·대출 등 영업자금 변동이 포함돼 배당여력 해석에 주의"
     ax.set_xlabel(note, fontsize=9)

@@ -804,6 +804,15 @@ def _krx_mktcap_map(tickers: Iterable[str], price_dd: str) -> dict[str, int]:
     return {isu: int(mktcap) for isu, mktcap in rows if mktcap}
 
 
+def closing_market_caps(tickers: list[str], cutoff: date) -> tuple[str | None, dict[str, int]]:
+    """Use the same KRX close for every candidate, including weekend and historical screens."""
+    rows = pg_rows("SELECT max(dd) FROM krx_day WHERE n > 0 AND dd <= %s", (cutoff.strftime("%Y%m%d"),))
+    day = rows[0][0] if rows else None
+    if not day:
+        return None, {}
+    return f"{day[:4]}-{day[4:6]}-{day[6:]}", _krx_mktcap_map(tickers, day)
+
+
 def _krx_top_mktcap(n: int, price_dd: str, market: str | None = None) -> set[str]:
     """시총 상위 N 단축코드. market 지정 시 그 시장만 — 시장 혼합 방지.
 

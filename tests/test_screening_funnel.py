@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from open_proxy_mcp.tools import screening_funnel as funnel
+from open_proxy_mcp.services import screener
 
 
 def screen(**kwargs):
@@ -18,8 +19,8 @@ def screen(**kwargs):
 def test_screen_only_reads_candidate_caps_on_the_same_prior_close(monkeypatch):
     read = Mock(return_value=[("20261204",)])
     caps = Mock(return_value={"000001": 541407300280})
-    monkeypatch.setattr(funnel, "pg_rows", read)
-    monkeypatch.setattr(funnel, "_krx_mktcap_map", caps)
+    monkeypatch.setattr(screener, "pg_rows", read)
+    monkeypatch.setattr(screener, "_krx_mktcap_map", caps)
     result = asyncio.run(screen().result())
     view = result.structured_content["screening_funnel"]
     assert view == result.meta["opm/screening-funnel"]
@@ -32,7 +33,7 @@ def test_screen_only_reads_candidate_caps_on_the_same_prior_close(monkeypatch):
 
 def test_zero_survivors_need_no_market_lookup(monkeypatch):
     read = Mock(side_effect=AssertionError)
-    monkeypatch.setattr(funnel, "pg_rows", read)
+    monkeypatch.setattr(screener, "pg_rows", read)
     stages = [dict(label="모집단", remaining=3, detail="전체"), dict(label="조건", remaining=0, held=1, detail="근거")]
     result = asyncio.run(screen(stages=stages, candidates=[]).result())
     assert result.structured_content["screening_funnel"]["stages"][-1]["held"] == 1
@@ -48,3 +49,14 @@ def test_zero_survivors_need_no_market_lookup(monkeypatch):
 def test_inconsistent_dated_populations_are_rejected(overrides):
     with pytest.raises(ValidationError):
         screen(**overrides)
+
+
+def test_reopen_undated_counts_never_requests_prices(monkeypatch):
+    monkeypatch.setattr(funnel, "closing_market_caps", Mock(side_effect=AssertionError))
+    query = funnel.ScreeningFunnelQuery.model_validate(dict(kind="screening_funnel",
+              stages=[{"label":"전체","count":9},{"label":"통과","count":2}], final=["가", "나"]))
+    data = asyncio.run(query.result()).structured_content["screening_funnel"]
+    assert data["as_of"] is None and data["price_date"] is None
+    assert [s["remaining"] for s in data["stages"]] == [9, 2]
+    assert [c["name"] for c in data["candidates"]] == ["가", "나"]
+    assert all(c["mktcap_krw"] is None for c in data["candidates"])
