@@ -1,4 +1,6 @@
 /* Shared by both MCP App documents. Geometry stays the same in either theme. */
+main { inline-size:100%; min-inline-size:0; }
+:where(main p, .report-body li) { max-inline-size:72ch; }
 :root {
   --control-font: Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --control-size: 13px;
