@@ -2,7 +2,7 @@
 import asyncio
 import re
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -144,11 +144,39 @@ def weekly_view(company, limit, companies=None):
 
 
 async def screen_shareholder_risk(company: str = "", limit: Annotated[int, Field(ge=1, le=30)] = 10,
-                                  companies: Annotated[list[str], Field(max_length=30)] | None = None) -> CallToolResult:
-    """이번 주 주주행동 리스크가 제일 많이 오른 회사, 행동주의 위험 점수 상승 순위는 이 거버넌스 스크리너로 바로 연다.
+                                  companies: Annotated[list[str], Field(max_length=30)] | None = None,
+                                  period: Literal["week", "year"] = "week") -> CallToolResult:
+    """최근 1년간 거버넌스 리스크가 커진 회사·지배구조 이슈·공시 흐름은 period=year로 한 번 호출한다. 독립이사 사임·해임까지 회사별 사건과 원문을 보여준다.
+    이번 주 주주행동 리스크가 제일 많이 오른 회사, 행동주의 위험 점수 상승 순위는 이 거버넌스 스크리너로 바로 연다.
     여러 기업을 비교하면 companies에 요청한 회사들을 함께 넣고 한 번만 호출한다. company에는 쉼표로 나눈 이름도 쓸 수 있다.
     회사명 없이 전체 관측 기업의 전주 대비 상승 폭(점)을 정렬한다. 회사명·식별코드를 지정하면 그 회사의 전체 주간 이력(실제 관측·재계산 구분), 월별 보관 점수와
     반영된 공개서한·대량보유 변동·주주제안 등 공시 원문을 연다. 공개서한 수집 확인일은 주간 점수 기준일과 구분한다."""
+    if period == "year":
+        from open_proxy_mcp.services.annual_governance import annual_view
+        terms = list(dict.fromkeys(t.strip() for name in [company, *(companies or [])]
+                                   for t in re.split(r"[,，;\n]", name) if t.strip()))
+        if len(terms) > 30:
+            return CallToolResult(is_error=True, content=[TextContent(type="text", text="한 번에 최대 30개 회사를 조회합니다.")])
+        try:
+            annual = await asyncio.to_thread(annual_view, terms, limit)
+        except (psycopg.Error, ValueError):
+            return CallToolResult(is_error=True, content=[TextContent(type="text", text="연간 거버넌스 공시 원장을 읽을 수 없습니다.")])
+        summary = [f"{annual['start']} ~ {annual['end']} 거버넌스 사건 · 근거가 있는 {annual['total']}개사",
+                   "전년 실측 점수가 상승한 회사부터, 나머지는 확인된 이슈 종류 수와 공시 건수 순입니다. 연간 점수 상승은 비교 가능한 실측이 있는 회사만 표시합니다."]
+        preview = []
+        for c in annual["companies"]:
+            change = f"전년 대비 {c['pair']['delta']:+.2f}점" if c["pair"] else "전년 비교 점수 없음"
+            summary.append(f"{c['name']} · {c['count']}건 · {', '.join(c['kinds'])} · {change}")
+            sample = c["events"] if len(terms) == 1 else c["events"][:2]
+            for event in sample:
+                summary.append(f"{event['date']} {event['kind']} · {event['detail']} · {event['links'][0]['url']}")
+            preview.append(dict(c, events=sample))
+        if annual["missing"]:
+            summary.append("기간 내 연결된 근거 없음 · " + ", ".join(annual["missing"]))
+        summary.append("독립이사 공시 확인 " + (annual["directors_day"] or "미확인") + " · 공개서한 확인 " + (annual["letters_day"] or "미확인"))
+        return CallToolResult(content=[TextContent(type="text", text="\n".join(summary))],
+                              structured_content={"annual_governance": dict(annual, companies=preview)},
+                              meta={"opm/annual-governance": annual})
     try:
         view = await asyncio.to_thread(weekly_view, company.strip(), limit, companies)
     except TooManyCompanies as exc:

@@ -398,6 +398,13 @@ button.funnel-stage[aria-pressed=true] { border-inline-start-color:var(--gain); 
 .risk-list summary span:first-child::before { content:"▸ "; color:var(--muted); }
 .risk-list details[open] summary span:first-child::before { content:"▾ "; }
 .risk-list summary span:last-child { color:var(--accent); }
+summary.annual-company {display:grid; grid-template-columns:1fr auto auto; align-items:baseline; gap:2px 8px; padding:7px 0; cursor:pointer;}
+.annual-company strong::before {content:"▸ "; color:var(--muted);}
+details[open] > .annual-company strong::before {content:"▾ ";}
+.annual-company .annual-types {grid-column:1 / -1; font-weight:400;}
+.annual-events {margin:4px 0 12px 3px; padding-inline-start:14px; border-inline-start:1px solid var(--rule); list-style:none;}
+.annual-events time {font-variant-numeric:tabular-nums; margin-inline-end:8px; color:var(--muted);}
+.annual-events li {overflow-wrap:anywhere;}
 .risk-list h3 { margin:10px 0 4px; font-size:14px; }
 .risk-list ul { margin:4px 0 12px; padding-inline-start:1.2em; }
 .risk-list li { margin-block:6px; }
@@ -1813,6 +1820,14 @@ function renderContractFlow(view) {
 
 function render(result) {
   const main = document.querySelector("main");
+  const annual = result?._meta?.["opm/annual-governance"] || result?.structuredContent?.annual_governance;
+  if (annual?.kind === "annual_governance") {
+    main.hidden = el("agenda").hidden = false;
+    el("status").hidden = el("chart").hidden = el("charter").hidden = true;
+    if (renderedChart !== annual) renderAnnualGovernance(annual);
+    renderedChart = annual;
+    return;
+  }
   const risk = result?.structuredContent?.weekly_shareholder_risk || result?._meta?.["opm/weekly-shareholder-risk"];
   if (risk?.kind === "weekly_shareholder_risk") {
     main.hidden = el("agenda").hidden = false;
@@ -2245,14 +2260,14 @@ function renderChatGPT(globals) {
   for (const envelope of [globals?.toolResponseMetadata, globals?.toolOutput]) {
     if (!envelope) continue;
     for (const meta of [envelope, envelope._meta, envelope.mcp_tool_result?._meta, envelope.call_tool_result?._meta]) {
-      if (meta?.["opm/weekly-shareholder-risk"] || meta?.["opm/peer-financials"] || meta?.["opm/screening-funnel"] || meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
+      if (meta?.["opm/annual-governance"] || meta?.["opm/weekly-shareholder-risk"] || meta?.["opm/peer-financials"] || meta?.["opm/screening-funnel"] || meta?.["opm/tax-screen"] || meta?.["opm/governance-timeline"] || meta?.["opm/supply-chain"] || meta?.["opm/contract-flow"] || meta?.["opm/chart"] || meta?.["opm/chartStatus"] || meta?.["opm/charter"] || meta?.["opm/agenda"]) {
         render({_meta:meta});
         return;
       }
     }
   }
   const output = globals?.toolOutput;
-  if (output?.weekly_shareholder_risk || output?.peer_financials || output?.screening_funnel || output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
+  if (output?.annual_governance || output?.weekly_shareholder_risk || output?.peer_financials || output?.screening_funnel || output?.tax_screen || output?.governance_timeline || output?.contract_flow || output?.supply_chain) { render({structuredContent:output}); return; }
   const reason = savedMarketError(typeof output === "string" ? output : output?.result);
   if (reason) render({content:[{type:"text", text:typeof output === "string" ? output : output.result}]});
   else recoverSavedMarket();

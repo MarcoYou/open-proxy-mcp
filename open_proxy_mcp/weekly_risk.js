@@ -159,3 +159,86 @@ function renderWeeklyRisk(view) {
   opmFigureCopy(root, title, ".risk-list", () => ["Miller"]);
   resize();
 }
+
+function renderAnnualGovernance(view) {
+  const root = el("agenda");
+  const title = textNode("h2", "최근 1년 거버넌스 이슈");
+  const list = textNode("div", "", "risk-list annual-risk");
+  const dates = textNode("p", view.start + " — " + view.end + " · 근거가 있는 " + view.total + "개사", "muted");
+  for (const company of view.companies) {
+    const entry = document.createElement("details");
+    const summary = textNode("summary", "", "annual-company");
+    const name = textNode("strong", company.name);
+    const counts = textNode("span", company.count + "건");
+    summary.append(name, counts);
+    if (company.pair) {
+      const change = company.pair.delta;
+      summary.append(textNode("span", "전년 " + (change > 0 ? "+" : "") + change.toFixed(1) + "점"));
+    }
+    const types = textNode("small", company.kinds.join(" · "), "muted annual-types");
+    summary.append(types);
+    entry.append(summary);
+    if (company.pair) {
+      const pair = company.pair;
+      entry.append(textNode("p", pair.prior_date + " " + pair.prior.toFixed(1) + "점 → " +
+        view.score_date + " " + pair.score.toFixed(1) + "점", "muted"));
+    }
+    const events = document.createElement("ol");
+    events.className = "annual-events";
+    function draw(items) {
+      events.replaceChildren();
+      for (const event of items) {
+        const row = document.createElement("li");
+        row.append(textNode("time", event.date), textNode("strong", event.kind), textNode("p", event.detail));
+        for (const ref of event.links) {
+          if (!/^https?:\/\//i.test(ref.url)) continue;
+          const a = textNode("a", ref.label.includes("DART") ? "공시 원문 ↗" : ref.label + " ↗");
+          a.href = ref.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          useHostForLink(a);
+          row.append(a, " ");
+        }
+        events.append(row);
+      }
+    }
+    let loaded = false;
+    entry.addEventListener("toggle", async () => {
+      if (entry.open && !loaded) {
+        loaded = true;
+        draw(company.events);
+        if (company.events.length < company.count) {
+          const notice = textNode("p", "전체 공시를 불러오는 중입니다.", "muted");
+          entry.append(notice);
+          try {
+            const args = {company: company.key, period: "year"};
+            const res = bridgeTools ? await bridgeRequest("tools/call", {name: "screen_shareholder_risk", arguments: args})
+              : await window.openai.callTool("screen_shareholder_risk", args);
+            const data = (res?._meta || res?.toolResponseMetadata)?.["opm/annual-governance"] ||
+              res?.structuredContent?.annual_governance || res?.annual_governance;
+            const all = data?.companies?.find(c => c.key === company.key);
+            if (!all || all.events.length < all.count) throw new Error();
+            draw(all.events);
+            notice.remove();
+          } catch {
+            notice.textContent = "현재 " + company.events.length + "건 표시 · 전체 공시를 다시 보려면 회사를 다시 펼쳐 주세요.";
+            loaded = false;
+            entry.addEventListener("toggle", () => notice.remove(), {once:true});
+          }
+        }
+      }
+      resize();
+    });
+    entry.append(events);
+    list.append(entry);
+  }
+  if (view.missing?.length) list.append(textNode("p", "기간 내 연결된 공시 없음 · " + view.missing.join(", ")));
+  const note = textNode("p", view.companies.some(c => c.pair) ? "전년과 같은 기준으로 관측된 회사만 점수 등락을 표시합니다."
+    : "표시된 회사는 비교 가능한 전년 점수가 없어 공시 흐름으로 봅니다.", "muted");
+  const coverage = [["주주활동",view.score_date], ["공개서한",view.letters_day], ["독립이사",view.directors_day],
+    ["소송·최대주주 공시",view.ledger_day]].map(([label,day]) => label + " " + (day || "미확인")).join(" · ");
+  root.replaceChildren(title, dates, note, list, textNode("p", coverage +
+    (view.review ? " · 독립이사 공시 " + view.review + "건 원문 대조 필요" : ""), "muted"));
+  opmFigureCopy(root, title, ".annual-risk", () => ["DART", "Miller"]);
+  resize();
+}

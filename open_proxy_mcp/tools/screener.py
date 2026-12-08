@@ -696,7 +696,7 @@ def register_tools(mcp):
         large_min_pct: float = 10.0,
         tax_filters: TaxFilters | None = None,
     ) -> str:
-        """desc: **전체시장 공시 스크리너 / 아침 공시 디제스트. 감사위원 자진사임 후 동일인 분리선출 사례 검색은 screen_audit_reelections.** 직전 실행 이후~오늘 전종목에 뜬 주요 공시를 카드형으로 요약(기업명+시총+유형+단계+정정+DART 링크). 무인자 호출=오늘 아침 디제스트. 주간 주주행동 리스크 상승 순위는 screen_shareholder_risk. scan(무엇이 떴나, 싸게)=디폴트, details=true면 필요 건만 문서 열어 유형별 핵심숫자(금액·분모%·DPS·안건·지분%).
+        """desc: **전체시장 공시 스크리너 / 아침 공시 디제스트. 감사위원 자진사임 후 동일인 분리선출 사례 검색은 screen_audit_reelections.** 직전 실행 이후~오늘 전종목에 뜬 주요 공시를 카드형으로 요약(기업명+시총+유형+단계+정정+DART 링크). 무인자 호출=오늘 아침 디제스트. 주간 주주행동 리스크 순위와 최근 1년 거버넌스 이슈 기업은 screen_shareholder_risk(연간은 period=year). scan(무엇이 떴나, 싸게)=디폴트, details=true면 필요 건만 문서 열어 유형별 핵심숫자(금액·분모%·DPS·안건·지분%).
         주가누르기방지법, 상증세법 제63조 적용 후보·예외 조사: view="주가누르기방지법", tax_filters로 시장·거래소 등재·업종·PBR·그룹을 조합한다. 일반 질문은 최대주주 본인·지분율·공개 나이와 장부 순자산을 함께 보여주는 screen_low_pbr(scope="tax_candidates")부터 연다. 간신히 넘기는 예외 후보는 screen_low_pbr(scope="tax_borderline"), 거래소 지정은 같은 도구의 krx_designated로 조회한다.
         가치투자·경영권 대결: 통합 view="가치투자", 개별 view="수익가치형"/"자산할인형"(초과현금·유휴자산)/"지주할인형"/"경영권분쟁"/"분쟁우선". universe에 전체·코스피·코스닥·회사명·종목코드. 공시일과 기준일, 근거, 다음 offset을 함께 제공.
         governance_evidence: 배드 거버넌스·레드플래그·지난달 원문 단서는 view="거버넌스단서". 주총·보상, 사채 발행과 이행, 자기주식 EB, 계열사 보증·대여와 자회사 상장을 공시 본문에서 검색한다. original_review가 있으면 원본을 내려받아 확인한다고 한 번 안내한 뒤 해당 공시의 next_call 또는 DART 원본 링크로 직접 읽고 쪽수·근거를 답한다.

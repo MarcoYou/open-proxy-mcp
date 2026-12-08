@@ -79,3 +79,18 @@ jobs:
               if bad:
                   raise SystemExit(f"::error::불완전 코드 {[r[0] for r in bad]} — 페이지 상한 또는 DART 오류. 재실행하면 채워진다")
           PY
+
+  board-exits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.13"
+      - run: uv sync
+      - name: 독립이사 사임·해임 최종 공시 갱신
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
+        run: uv run python scripts/collect_board_exits.py
