@@ -25,6 +25,8 @@
 
 [빠른 시작](#opm-start) · [무엇을 할 수 있나요?](#opm-capabilities) · [도구 목록](#opm-tools) · [사용 설명서 PDF](docs/manual/OpenProxy_사용설명서.pdf)
 
+[데이터와 근거](docs/ARCHITECTURE.md) · [복사해서 쓰는 질문과 예약 예시](docs/routines/research-recipes.md)
+
 </div>
 
 <a name="opm-start"></a>
