@@ -43,7 +43,7 @@ GitHub의 [Report a vulnerability](https://github.com/MarcoYou/open-proxy-mcp/se
 
 ## 지원 범위
 
-`main` 브랜치의 최신 배포본만 봅니다. 이 저장소는
+운영 중인 원격 MCP 서비스의 최신 배포본을 지원합니다. 이 저장소는
 [PolyForm Noncommercial 1.0.0](LICENSE)이라 비상업적 사용만 허용되며, 포크·개조본은 지원하지
 않습니다.
 
@@ -88,5 +88,5 @@ There is no bug bounty. Credit in the fix commit and release notes is offered on
 
 ## Supported versions
 
-Only the latest deployment from `main`. This repository is
+Reports cover the current production deployment of the remote MCP service. This repository is
 [PolyForm Noncommercial 1.0.0](LICENSE); forks and modified builds are not supported.

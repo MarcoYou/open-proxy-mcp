@@ -1,16 +1,9 @@
----
-type: tool
-title: meeting_agenda
-domain: action
-scope: []
-data_source: [선택한 조회 도구]
-related_disclosures: []
-related_concepts: []
-related_decisions: []
-created: 2026-11-30
-updated: 2026-12-03
----
+# 주주총회 안건 살펴보기
 
-# meeting_agenda
+소집공고의 상위 안건과 세부 안건을 함께 봅니다. 주주제안과 묶어 표결하는 안건을 구분해 살펴볼 수 있습니다.
 
-주총 소집공고에서 상정한 안건을 읽고 주주제안 표식과 세부 안건을 채팅에서 확인한다. 회사와 회차 또는 공시 접수번호로 조회한다.
+## 이렇게 물어보세요
+
+> 고려아연 주총에서 주주가 제안한 안건과 함께 표결하는 안건을 보여줘.
+
+사용 도구 `meeting_agenda` · [전체 도구 안내](README.md)

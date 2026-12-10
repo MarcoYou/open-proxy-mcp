@@ -1,18 +1,9 @@
----
-type: tool
-title: display_value_up
-domain: action
-scope: []
-data_source: [선택한 조회 도구]
-related_disclosures: []
-related_concepts: []
-related_decisions: []
-created: 2026-11-30
-updated: 2026-11-30
----
+# 주주환원 이행 차트
 
-# display_value_up
+정책 기간의 환원 재원과 연도별 집행·결의 금액을 봅니다. 공시된 금액과 추정액은 표시를 구분합니다.
 
-“삼성전자 밸류업 플랜이 얼마나 이행됐어? 내년 주당배당금은 어떻게 봐?”라고 물으면 회사명으로 이행 화면을 열고 공시 근거를 함께 받는다. 전망을 묻는 연도와 이행 실적의 조회 기간은 따로 지정한다. [value_up](value_up.md)에서 이미 준비한 화면은 같은 대화에서 받은 `display.view_id`로도 열 수 있다.
+## 이렇게 물어보세요
 
-핵심 약속을 먼저 조회해도 본계획이 확인되면 결과에 화면 번호가 함께 온다. 같은 번호로 열면 처음 지정한 회사와 조회 기간을 이어받는다.
+> 삼성전자 밸류업 계획에서 올해까지 얼마나 집행했어?
+
+사용 도구 `display_value_up` · [전체 도구 안내](README.md)

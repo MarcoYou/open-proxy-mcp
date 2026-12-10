@@ -1,16 +1,9 @@
----
-type: tool
-title: screen_audit_reelections
-domain: action
-scope: []
-data_source: [선택한 조회 도구]
-related_disclosures: []
-related_concepts: []
-related_decisions: []
-created: 2026-11-30
-updated: 2026-12-03
----
+# 감사위원 사임·분리선출 찾기
 
-# screen_audit_reelections
+퇴임 공시와 선임 내역을 비교해 중도 사임과 분리선출이 이어진 후보를 찾습니다. 사임 사유와 원문을 확인할 수 있습니다.
 
-DART 본문검색에서 감사위원 분리선출 관련 중도퇴임 신고서를 찾아 사임 사유와 선임 내역의 성명·생년월을 대조한다. 연도와 페이지를 지정해 검색하며 화면에서 사임 사유와 원문을 펼쳐 본다. 종전 감사위원 재직·임기 만료일의 추가 검증은 governance_screen을 사용한다.
+## 이렇게 물어보세요
+
+> 감사위원이 자진 사임한 뒤 분리선출로 다시 선임된 회사가 있어?
+
+사용 도구 `screen_audit_reelections` · [전체 도구 안내](README.md)
