@@ -1,20 +1,9 @@
----
-type: tool
-title: ir_materials
-domain: data
-scope: []
-data_source: [KIND IR자료실, 기업 공식 IR 자료실]
-related_disclosures: []
-related_concepts: []
-related_decisions: []
-created: 2026-12-01
-updated: 2026-12-01
----
+# 기업 IR 발표자료
 
-# ir_materials
+공식 기업설명회·실적발표 자료를 찾습니다. PDF 원본이 확인되면 링크를 열고, 내용 질문에서는 해당 쪽의 근거를 확인할 수 있습니다.
 
-“삼성전자 IR 자료 줘”라고 하면 회사의 최신 실적발표 자료 링크를 찾는다. 연도와 분기를 지정할 수 있다. “그럼 반도체 영업이익은?”처럼 같은 자료를 이어서 물으면 자료번호로 쪽 목록을 읽고 해당 쪽의 금액과 단위를 확인해 원본 쪽 링크를 인용한다.
+## 이렇게 물어보세요
 
-## 외부 호출
+> 삼성전자 IR 자료 줘. 반도체 영업이익은 몇 쪽에 나와?
 
-한 회사를 대상으로 KIND 및 지원하는 회사 공식 자료실을 조회한다. PDF 원본은 문서를 선택할 때 받고 같은 파일의 후속 조회에는 캐시를 사용한다. 회사 식별과 IR 게재처의 확인 범위는 [value_up의 IR 발표자료](value_up.md#ir-발표자료)와 같다.
+사용 도구 `ir_materials` · [전체 도구 안내](README.md)

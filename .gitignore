@@ -1,182 +1,33 @@
-# 🔴 이 레포는 PUBLIC 이다. 무엇을 추가하든 「공개돼도 되는가」를 먼저 묻는다.
-#    (옛 주석은 「비공개 전환으로 추적 재개」라고 적혀 있었으나 사실과 달라 2026-08-23 정정)
-# Wiki 는 추적한다 — raw 바이너리·대용량 corpora 만 하단에서 개별 제외.
-
-# Environment
-.env
-.env.local
-
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-dist/
-build/
-.venv/
-venv/
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-.mcp.json
-
-# Test artifacts
-test/
-test_batch*.py
-test_batch*.json
-test_kospi200*.py
-test_kospi200*.json
-test_own_survey*.py
-test_own_survey*.json
-
-# Screenshots
-screenshot/*.key
-screenshot/*.png
-!screenshot/openproxy_mcp_compare.png
-!screenshot/openproxy_mcp_compare_v2.png
-!screenshot/samsung_ownership_en.png
-!screenshot/samsung_ownership_kr.png
-!screenshot/open-proxy-mcp\ output\ kor.png
-!screenshot/open-proxy-mcp\ output\ eng.png
-screenshot/Compare/
-screenshot/readme/
-screenshot/pr_materials/*_combined.png
-screenshot/pr_materials/*.pdf
-
-# Paid pipeline data
-data/
-# 단 OPM 코드 안 정적 데이터(자산운용사 정책+행사내역+OPM Guideline)는 트래킹
-!open_proxy_mcp/data/
-# wiki audit 결과 csv도 트래킹 (실험 결과 보존)
-!wiki/architecture/audits/data/
-
-# Large marketwide parser audit corpora stay local; commit summaries instead.
-wiki/architecture/audits/data/260525_agenda_parser_marketwide/loop_*.jsonl
-wiki/architecture/audits/data/260525_agenda_parser_marketwide/*.bak
-wiki/architecture/audits/data/260525_agenda_parser_marketwide/variants.csv
-wiki/architecture/audits/data/260530_value_up_implementation_tags_sample/
-wiki/architecture/audits/data/260530_value_up_implementation_tags_retry_tail/
-
-# 운용사 정책/행사내역 원본 (parsed JSON만 commit, PDF/xlsx는 로컬 보관)
-# wiki/anecdotes/·wiki/archive/ 는 open-proxy-storage `wiki-private/` 심링크다(비공개).
-# 「왜·어떻게 여기까지 왔나」와 대외에 남기지 않을 기록(예: 외부 구현과의 대조)은 거기에만 둔다 —
-# 이 레포는 PUBLIC 이므로 심링크가 실수로 커밋되지 않게 경로 자체를 막는다(260909).
-wiki/anecdotes
-wiki/anecdotes/
-wiki/archive
-wiki/archive/
-
-wiki/raw/policies/*.pdf
-wiki/raw/records/*.xlsx
-wiki/raw/references/*.pdf
-wiki/raw/references/*.doc
-wiki/raw/references/*.docx
-wiki/raw/policies/2024.*
-wiki/raw/policies/2025.*
-wiki/raw/policies/2026.*
-wiki/raw/records/2024.*
-wiki/raw/records/2025.*
-wiki/raw/records/2026.*
-
-# Document cache (DART API)
-cache/
-# Local agenda notice fixtures (raw DART html/txt dumps — large, rebuildable)
-fixtures/
-test_screenshots/*.key
-test_screenshots/Compare/
-test_screenshots/*.png
-!test_screenshots/openproxy_mcp_compare.png
-*.egg-info/
-samples/
-.omc/
-.obsidian/
-
-# Dev log & TODO (personal, not project docs)
-DEVLOG.md
-
-# Wiki raw PDFs (binary + copyright)
-wiki/raw/references/*.pdf
-
-# Graphify (knowledge graph build artifacts — rebuilt from wiki/)
-graphify-out/
-
-# 운용사 실명-익명 매핑 (개발자 internal only, 외부 노출 금지)
-manager_aliases.json
-configs/master.db
-
-# 특허 출원 초안 (변리사 전달용, 출원 전 비공개 — 절대 커밋 금지)
-docs/patent_draft_OPM.md
-docs/patent_draft_OPM.docx
-docs/patent_*.md
-docs/patent_*.docx
-
-# 발표·데모 자료 + 내부 측정/진단 스크립트 (로컬 보관, 공개 불필요)
-powerpoint/
-screenshot/*
-# 단, README에 쓰는 데모 이미지는 공개 유지
-!screenshot/open-proxy-mcp output kor.png
-!screenshot/opx-cashflow.png
-!screenshot/opx-agm.png
-scripts/*census*.py
-scripts/*census*.js
-scripts/*diagnos*.py
-scripts/*feasib*.py
-scripts/extract_*.py
-scripts/*_audit.py
-scripts/*_audit.js
-scripts/wiki_sensitivity_audit.js
-scripts/audit_*.py
-
-# 변리사 발명기술서 (출원 전 비공개)
-*.doc
-율촌_*
-docs/율촌_*
-
-# 특허출원 문서 폴더 (출원 전 비공개 — 절대 커밋 금지)
-특허출원/
-
-# 사용자 집계 로컬 DB (usage_tracker.py — 해시만 저장, 로컬 전용·커밋 금지)
-data/usage/
-
-# private 심링크 (→ open-proxy-storage/wiki-private) — 시계열 일화·아카이브는 PUBLIC 에 안 올린다 (260907)
-wiki/anecdotes
-wiki/archive
-
-# Claude Code 설정·스킬·커맨드 전부 — 검증 방법론·운영 훅이라 공개하지 않는다(261024).
-# 원본은 open-proxy-storage(skills/·claude-tooling/), 여기는 로컬 심링크만 둔다.
-.claude/
-
-# ⚠️ 비밀/비공개 자료 — 절대 커밋 금지 (사업계획서·특허·내부 IR). public 레포임.
-BM/
-특허출원/
-powerpoint/
-samples/
-
-# 디버그/에러 로그 (커밋 금지)
-*.log
-
-# 260718 competitive assets → private repo (open-proxy-storage)
-sample_universe/
-wiki/architecture/audits/data/
-
-# 로컬 개발 전용 (조회 스냅샷·개인 경로 포함 launch 설정 — 커밋 금지)
-scratchpad_*.json
-
-# 작업 중 만든 백업 사본 (커밋 금지)
-*.bak-*
-
-# 에이전트 로컬 설정
-.agents/
-.codex/
-.gjc/
-
-# Firecrawl CLI local cache
-.firecrawl/
-
-# 작업 산출물 폴더 — 공개 대상 아님(261024). 현행 명세 정본만 추적한다.
-output/*
-!output/guideline-specification-20260909/
+*
+!/.gitignore
+!/README.md
+!/README_ENG.md
+!/LICENSE
+!/SECURITY.md
+!/glama.json
+!/.github/
+!/.github/FUNDING.yml
+!/wiki/
+!/wiki/tools/
+!/wiki/tools/*.md
+!/docs/
+!/docs/RELEASE_NOTES*.md
+!/docs/TOOL_CALLING.md
+!/docs/routines/
+!/docs/routines/*.md
+!/docs/features/
+!/docs/features/en/
+!/docs/features/*.md
+!/docs/features/en/*.md
+!/docs/manual/
+!/docs/manual/*.pdf
+!/docs/readme/
+!/docs/readme/README*.md
+!/docs/readme/images/
+!/docs/readme/images/*.svg
+!/docs/readme/images/*.png
+!/docs/readme/images/*.jpg
+!/docs/readme/images/*.webp
+!/docs/readme/images/*.gif
+!/screenshot/
+!/screenshot/*.png
