@@ -1,6 +1,6 @@
 <h1 align="center">OpenProxy MCP</h1>
 
-<p align="center">在 ChatGPT 或 Claude 中查询韩国上市公司的业绩、持股情况和股东大会议案，并查看回答所依据的公告原文。</p>
+<p align="center">在 ChatGPT 或 Claude 中查询韩国和美国上市公司的业绩、持股情况和公告，并查看回答所依据的原文。<br>韩国上市公司还可以查看股东大会议案和投票分析。</p>
 
 <p align="center">
 <a href="images/opm-analysis-banner-light-zh-CN-motion.svg#gh-light-mode-only"><picture>
@@ -61,6 +61,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 > 三星电子各业务部门的营收是多少？
 
+美国公司也可以这样提问。
+
+> 英伟达的季度营收和营业利润有什么变化？
+
 <a name="opm-questions"></a>
 <a name="opm-capabilities"></a>
 
@@ -106,24 +110,38 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 区分正式财报、初步业绩和分析师预测，跟踪营业利润变化。还可以将个股收益率与同期 KOSPI 指数对照，或比较当前市盈率与历史水平。
 
-美国公司的季度业绩可以用图表或表格查看，追问某个数字即可打开其对应的 SEC 公告。
+一次询问多家公司时，结果会集中显示在同一个画面中。从列表中选择公司，即可打开该公司的图表。
 
 <details>
 <summary>提问示例</summary>
 
 - [SK 海力士过去三年的营业利润有何变化？](../features/en/financials.md)
+- [比较三星电子、SK 海力士和韩美半导体的季度业绩。](../../wiki/tools/quarterly_earnings.md)
 - [三星电子现在的市盈率跟过去三年相比算高吗？](../features/en/price_multiple_data.md)
-- [过去一年三星电子和 SK 海力士谁涨得更多？跟同期 KOSPI 指数比呢？](../../wiki/tools/performance_analysis.md)
-
-- [英伟达的季度营收和营业利润有什么变化？](../../wiki/tools/us_market.md)
-- [英伟达管理层如何解释业绩变化？黄仁勋披露的持股比例有何变化？](../../wiki/tools/us_filings.md)
-- [Alphabet 的 A、B、C 类股票在分红和回购上有什么区别？](../../wiki/tools/us_filings.md)
-- [从苹果财报的收入附注中查看 iPhone 和服务收入。](../../wiki/tools/us_filings.md)
-- [这个营业利润来自公司发布的哪份材料？](../../wiki/tools/us_filings.md)
+- [过去一年三星电子和 SK 海力士谁涨得更多？跟同期 KOSPI 指数比呢？](../../wiki/tools/compare_stock_returns.md)
 
 </details>
 
-### 4. 查看股权结构和股东回报
+### 4. 查看美国公司的业绩和 SEC 公告
+
+季度业绩和股价以图表和表格显示。追问数字的出处，即可打开对应的公告原文。管理层分析和财报附注可以只读需要的部分。内部人交易、大额持股和机构投资者的持仓会整理成表格。
+
+即使不知道是哪家公司，也可以按表格类型或正文中的词语搜索所有公司的公告。
+
+<details>
+<summary>提问示例</summary>
+
+- [英伟达管理层如何解释业绩变化？黄仁勋披露的持股比例有何变化？](../../wiki/tools/us_filings.md)
+- [从苹果财报的收入附注中查看 iPhone 和服务收入。](../../wiki/tools/us_filings.md)
+- [查看富国银行年报中的管理层分析。](../../wiki/tools/us_filings.md)
+- [台积电最近提交的公告是什么内容？](../../wiki/tools/us_filings.md)
+- [Alphabet 的 A、B、C 类股票在分红和回购上有什么区别？](../../wiki/tools/us_filings.md)
+- [查找提到 SK 海力士的 8-K 公告。](../../wiki/tools/us_filings.md)
+- [本周有哪些公司提交了 S-1？](../../wiki/tools/us_filings.md)
+
+</details>
+
+### 5. 查看股权结构和股东回报
 
 分别查看第一大股东单独持有的股份及其与关联方的合计持股。按现金分红、股份回购和实际注销分别查看股东回报。
 
@@ -135,9 +153,21 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 </details>
 
+### 6. 打开 IR 资料和企业价值提升计划的原件
+
+查找公司发布的业绩资料和企业价值提升计划，打开 PDF 原件，并阅读与问题相关的页面。如果公司没有公开资料或无法找到，会如实说明。
+
+<details>
+<summary>提问示例</summary>
+
+- [提供韩美药品 2026 年第三季度的 IR 资料。](../../wiki/tools/ir_materials.md)
+- [查看三星证券的企业价值提升计划。](../../wiki/tools/value_up.md)
+
+</details>
+
 <a name="在同一张表里比较多家公司的投票建议"></a>
 
-### 5. 比较多家公司的股东大会议案和投票建议
+### 7. 比较多家公司的股东大会议案和投票建议
 
 指定年度或临时股东大会及判断标准，即可查看逐项投票建议草案。筛选有反对建议的公司，点击红色反对数就能看到具体议案和理由。公司汇总和各项议案的依据可导出为 Excel 文件。
 
@@ -156,7 +186,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 </details>
 
-### 6. 在全市场查找值得关注的公告
+### 8. 在全市场查找值得关注的公告
 
 按时间范围查找供货合同、股份注销或停产公告。打开原文即可核对合同金额或注销股数。
 
@@ -174,17 +204,20 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 ## 工具索引
 
-工具结构（46 项工具）
+无需记住工具名称。像平常一样提问，AI 会选择合适的工具。各工具能回答的内容请参阅[工具指南（韩文）](../../wiki/tools/README.md)。
 
-| 分类 | 工具 | 作用 |
-|---|---|---|
-| 🏢 查找公司 | [`company`](../../wiki/tools/company.md) | 识别公司并列出最近公告 —— 所有分析的起点 |
-| 🔔 公告扫描与审查 | [`us_filings`](../../wiki/tools/us_filings.md), [`screener`](../../wiki/tools/screener.md), [`governance_screen`](../../wiki/tools/governance_screen.md) | 全市场公告摘要与行业动向 · 指定公司的治理审查顺序（试点） |
-| 🗳️ 股东大会与代理投票 | [`proxy_advice_portfolio`](../../wiki/tools/proxy_advice_portfolio.md), [`shareholder_meeting_notice`](../../wiki/tools/shareholder_meeting_notice.md), [`shareholder_meeting_results`](../../wiki/tools/shareholder_meeting_results.md), [`proxy_guideline`](../../wiki/tools/proxy_guideline.md) | 会议通知（会前）与结果（会后）· 政策原文 |
-| 💰 股权、财务与治理 | [`ownership_structure`](../../wiki/tools/ownership_structure.md), [`financial_metrics`](../../wiki/tools/financial_metrics.md), [`quarterly_earnings`](../../wiki/tools/quarterly_earnings.md), [`us_market`](../../wiki/tools/us_market.md), [`company_money_flows`](../../wiki/tools/company_money_flows.md), [`supply_chain`](../../wiki/tools/supply_chain.md), [`provisional_earnings`](../../wiki/tools/provisional_earnings.md), [`business_details`](../../wiki/tools/business_details.md), [`asset_holdings`](../../wiki/tools/asset_holdings.md), [`price_multiple_data`](../../wiki/tools/price_multiple_data.md), [`forward_estimates_data`](../../wiki/tools/forward_estimates_data.md), [`trading_data`](../../wiki/tools/trading_data.md), [`performance_analysis`](../../wiki/tools/performance_analysis.md), [`display_chart`](../../wiki/tools/display_chart.md), [`compare_stock_returns`](../../wiki/tools/compare_stock_returns.md), [`meeting_agenda`](../../wiki/tools/meeting_agenda.md), [`screen_low_pbr`](../../wiki/tools/screen_low_pbr.md), [`screen_audit_reelections`](../../wiki/tools/screen_audit_reelections.md), [`screen_shareholder_risk`](../../wiki/tools/screen_shareholder_risk.md), [`corp_gov_report`](../../wiki/tools/corp_gov_report.md), [`director_board`](../../wiki/tools/director_board.md) | 股权结构 · 已确认/初步业绩 · 业务内容 · 资产股 · PER/PBR · 一致预期与修正 · 行情、指数、利率 · 收益率、风险、贡献 · 公司治理报告 · 董事会 |
-| 🎁 股东回报与资本 | [`dividend_disclosure`](../../wiki/tools/dividend_disclosure.md), [`dividend_data`](../../wiki/tools/dividend_data.md), [`treasury_share`](../../wiki/tools/treasury_share.md), [`value_up`](../../wiki/tools/value_up.md), [`display_value_up`](../../wiki/tools/display_value_up.md), [`shareholder_commitment`](../../wiki/tools/shareholder_commitment.md), [`corporate_restructuring`](../../wiki/tools/corporate_restructuring.md), [`dilutive_issuance`](../../wiki/tools/dilutive_issuance.md) | 分红公告与历史 · 库存股 · 价值提升 · 承诺与执行 · 合并/分拆 · 增资、可转债/附认股权证债券、减资 |
-| ⚔️ 争夺、交易与风险 | [`proxy_contest`](../../wiki/tools/proxy_contest.md), [`corporate_deals`](../../wiki/tools/corporate_deals.md), [`order_contracts`](../../wiki/tools/order_contracts.md), [`risk_events`](../../wiki/tools/risk_events.md), [`financial_notes`](../../wiki/tools/financial_notes.md), [`ir_materials`](../../wiki/tools/ir_materials.md), [`director_news`](../../wiki/tools/director_news.md) | 控制权争夺信号 · 股权收购/出售 · 订单与供货合同 · [风险事件](../features/en/risk-events.md) · 金融公司附注 · 董事候选人新闻 |
-| 🔗 依据与参考 | [`evidence`](../../wiki/tools/evidence.md), [`law_lookup`](../../wiki/tools/law_lookup.md) | 接收编号 → 原文地址 · 章程 ↔ 法律双向查询（DART API 0 次） |
+| 想做什么 | 主要工具 |
+|---|---|
+| 查找公司和最近公告 | [`company`](../../wiki/tools/company.md), [`screener`](../../wiki/tools/screener.md) |
+| 阅读公告原文 | `filing_section`, [`evidence`](../../wiki/tools/evidence.md) |
+| 查看业绩和业务内容 | [`financial_metrics`](../../wiki/tools/financial_metrics.md), [`quarterly_earnings`](../../wiki/tools/quarterly_earnings.md), [`provisional_earnings`](../../wiki/tools/provisional_earnings.md), [`business_details`](../../wiki/tools/business_details.md) |
+| 比较股价和估值 | [`trading_data`](../../wiki/tools/trading_data.md), [`price_multiple_data`](../../wiki/tools/price_multiple_data.md), [`forward_estimates_data`](../../wiki/tools/forward_estimates_data.md), [`compare_stock_returns`](../../wiki/tools/compare_stock_returns.md) |
+| 查看美国公司 | [`us_market`](../../wiki/tools/us_market.md), [`us_filings`](../../wiki/tools/us_filings.md) |
+| 查看持股和公司治理 | [`ownership_structure`](../../wiki/tools/ownership_structure.md), [`corp_gov_report`](../../wiki/tools/corp_gov_report.md), [`director_board`](../../wiki/tools/director_board.md) |
+| 查看分红和库存股 | [`dividend_disclosure`](../../wiki/tools/dividend_disclosure.md), [`treasury_share`](../../wiki/tools/treasury_share.md), [`shareholder_commitment`](../../wiki/tools/shareholder_commitment.md) |
+| 打开 IR 和价值提升资料 | [`ir_materials`](../../wiki/tools/ir_materials.md), [`value_up`](../../wiki/tools/value_up.md) |
+| 审查股东大会议案和投票 | [`meeting_agenda`](../../wiki/tools/meeting_agenda.md), [`shareholder_meeting_results`](../../wiki/tools/shareholder_meeting_results.md), [`proxy_advice_portfolio`](../../wiki/tools/proxy_advice_portfolio.md) |
+| 了解合同、增资、纠纷和风险 | [`order_contracts`](../../wiki/tools/order_contracts.md), [`dilutive_issuance`](../../wiki/tools/dilutive_issuance.md), [`corporate_deals`](../../wiki/tools/corporate_deals.md), [`proxy_contest`](../../wiki/tools/proxy_contest.md), [`risk_events`](../../wiki/tools/risk_events.md) |
 
 ### 已有连接和独立安装
 

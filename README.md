@@ -1,6 +1,6 @@
 <h1 align="center">OpenProxy MCP</h1>
 
-<p align="center">ChatGPT와 Claude에서 한국 상장사의 실적, 지분, 주총 안건을 물어보고 근거 공시까지 확인하세요.</p>
+<p align="center">ChatGPT와 Claude에서 한국과 미국 상장사의 실적, 지분, 공시를 물어보고 근거 원문까지 확인하세요.<br>한국 상장사는 주총 안건과 의결권 분석도 받을 수 있습니다.</p>
 
 <p align="center">
 <a href="docs/readme/images/opm-analysis-banner-light-ko-motion.svg#gh-light-mode-only"><picture>
@@ -63,6 +63,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 > 삼성전자의 부문별 매출 알려줘
 
+미국 회사도 같은 방법으로 물어보세요.
+
+> 엔비디아 분기별 매출이랑 영업이익 어떻게 변했어?
+
 <a name="opm-questions"></a>
 <a name="opm-capabilities"></a>
 
@@ -108,24 +112,38 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 
 확정 실적, 잠정 발표, 시장 추정치를 구분해 읽고 영업이익의 흐름을 살펴볼 수 있습니다. 같은 기간의 주가 수익률을 코스피와 비교하거나 현재 PER이 과거 어느 수준이었는지도 볼 수 있습니다.
 
-미국 기업의 분기 실적은 차트와 표로 보고, 숫자의 근거를 물으면 해당 분기의 SEC 공시 원문을 열 수 있습니다.
+여러 회사를 한 번에 물으면 화면 하나에 모아 보여 줍니다. 목록에서 회사를 고르면 그 회사의 차트가 열립니다.
 
 <details>
 <summary>질문 예시</summary>
 
 - [SK하이닉스 영업이익은 지난 3년간 얼마나 늘었어?](docs/features/financials.md)
+- [삼성전자, SK하이닉스, 한미반도체 분기 실적을 비교해줘.](wiki/tools/quarterly_earnings.md)
 - [삼성전자 지금 PER이 지난 3년에 비해 높은 편이야?](docs/features/price_multiple_data.md)
-- [지난 1년 삼성전자랑 SK하이닉스 중 누가 더 올랐어? 코스피랑도 비교해줘.](wiki/tools/performance_analysis.md)
-
-- [엔비디아 분기별 매출이랑 영업이익 어떻게 변했어?](wiki/tools/us_market.md)
-- [엔비디아 경영진이 실적 변화를 어떻게 설명했고, 젠슨 황 지분은 어떻게 바뀌었어?](wiki/tools/us_filings.md)
-- [알파벳 A·B·C주는 배당과 자사주 매입이 어떻게 달라?](wiki/tools/us_filings.md)
-- [애플 매출 주석에서 아이폰과 서비스 매출을 보여줘.](wiki/tools/us_filings.md)
-- [그 영업이익을 회사가 발표한 자료로 보여줘.](wiki/tools/us_filings.md)
+- [지난 1년 삼성전자랑 SK하이닉스 중 누가 더 올랐어? 코스피랑도 비교해줘.](wiki/tools/compare_stock_returns.md)
 
 </details>
 
-### 4. 주요 주주의 지분과 주주환원을 확인할 수 있습니다
+### 4. 미국 기업의 실적과 SEC 공시를 볼 수 있습니다
+
+분기 실적과 주가는 차트와 표로 봅니다. 숫자의 근거를 물으면 해당 분기의 공시 원문을 열고, 경영진 분석이나 재무제표 주석은 필요한 부분만 읽습니다. 내부자 거래, 대량보유, 기관투자자의 보유 종목은 표로 정리합니다.
+
+어느 회사인지 몰라도 양식이나 본문에 나온 말로 전체 회사의 공시를 찾을 수 있습니다.
+
+<details>
+<summary>질문 예시</summary>
+
+- [엔비디아 경영진이 실적 변화를 어떻게 설명했고, 젠슨 황 지분은 어떻게 바뀌었어?](wiki/tools/us_filings.md)
+- [애플 매출 주석에서 아이폰과 서비스 매출을 보여줘.](wiki/tools/us_filings.md)
+- [웰스파고 연차보고서의 경영진 분석을 보여줘.](wiki/tools/us_filings.md)
+- [TSMC가 최근에 낸 공시는 무슨 내용이야?](wiki/tools/us_filings.md)
+- [알파벳 A·B·C주는 배당과 자사주 매입이 어떻게 달라?](wiki/tools/us_filings.md)
+- [SK하이닉스를 언급한 8-K를 찾아줘.](wiki/tools/us_filings.md)
+- [이번 주에 S-1을 낸 회사는 어디야?](wiki/tools/us_filings.md)
+
+</details>
+
+### 5. 주요 주주의 지분과 주주환원을 확인할 수 있습니다
 
 최대주주 본인의 지분과 특수관계인을 포함한 지분을 구분합니다. 주주환원은 현금배당, 자사주 취득, 실제 소각을 나눠 볼 수 있습니다.
 
@@ -137,9 +155,21 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 
 </details>
 
+### 6. IR 자료와 밸류업 계획의 원본을 열 수 있습니다
+
+회사가 발표한 실적 자료와 기업가치 제고 계획을 찾아 PDF 원본을 열고, 궁금한 내용이 있는 쪽을 읽습니다. 자료를 공개하지 않거나 찾지 못한 회사는 그렇다고 알려 드립니다.
+
+<details>
+<summary>질문 예시</summary>
+
+- [한미약품 2026년 3분기 IR 자료를 줘.](wiki/tools/ir_materials.md)
+- [삼성증권 기업가치 제고계획을 보여줘.](wiki/tools/value_up.md)
+
+</details>
+
 <a name="여러-회사의-의결권을-비교하려면"></a>
 
-### 5. 여러 회사의 주총 안건과 의결권 권고를 비교할 수 있습니다
+### 7. 여러 회사의 주총 안건과 의결권 권고를 비교할 수 있습니다
 
 정기·임시주총과 판단 기준을 지정하면 안건별 찬성·반대·검토 권고 초안을 받습니다. 비교표에서 반대 권고가 있는 회사만 고르거나 빨간 반대 숫자를 눌러 해당 안건과 이유를 볼 수 있습니다. 회사별 집계와 안건별 근거는 엑셀로 저장할 수 있습니다.
 
@@ -158,7 +188,7 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 
 </details>
 
-### 6. 시장 전체에서 주목할 공시를 찾을 수 있습니다
+### 8. 시장 전체에서 주목할 공시를 찾을 수 있습니다
 
 기간을 정해 공급계약, 자사주 소각, 생산중단 등을 공시한 회사를 찾을 수 있습니다. 회사별 공시 원문에서 계약금액이나 소각 주식 수도 확인할 수 있습니다.
 
@@ -176,17 +206,20 @@ OpenDART가 항목별로 제공하지 않는 내용은 지원하는 공시의 �
 
 ## 도구 목록
 
-총 46개 도구
+도구 이름을 외울 필요는 없습니다. 평소처럼 질문하면 AI가 알맞은 도구를 고릅니다. 도구마다 답할 수 있는 내용은 [도구 안내](wiki/tools/README.md)에서 볼 수 있습니다.
 
-| 분류 | 도구 | 역할 |
-|---|---|---|
-| 🏢 회사 찾기 | [`company`](wiki/tools/company.md) | 회사 식별 + 최근 공시 목록 — 모든 분석의 출발점 |
-| 🔔 공시 스캔·검토 | [`us_filings`](wiki/tools/us_filings.md), [`screener`](wiki/tools/screener.md), [`governance_screen`](wiki/tools/governance_screen.md) | 전체시장 공시 디제스트·업종별 흐름 · 지정 기업 거버넌스 검토 순서(파일럿) |
-| 🗳️ 주주총회·의결권 | [`proxy_advice_portfolio`](wiki/tools/proxy_advice_portfolio.md), [`shareholder_meeting_notice`](wiki/tools/shareholder_meeting_notice.md), [`shareholder_meeting_results`](wiki/tools/shareholder_meeting_results.md), [`proxy_guideline`](wiki/tools/proxy_guideline.md) | 소집공고(전)·결과(후) · 판단 기준 문서 원문 |
-| 💰 지분·재무·지배구조 | [`ownership_structure`](wiki/tools/ownership_structure.md), [`financial_metrics`](wiki/tools/financial_metrics.md), [`quarterly_earnings`](wiki/tools/quarterly_earnings.md), [`us_market`](wiki/tools/us_market.md), [`company_money_flows`](wiki/tools/company_money_flows.md), [`supply_chain`](wiki/tools/supply_chain.md), [`provisional_earnings`](wiki/tools/provisional_earnings.md), [`business_details`](wiki/tools/business_details.md), [`asset_holdings`](wiki/tools/asset_holdings.md), [`price_multiple_data`](wiki/tools/price_multiple_data.md), [`forward_estimates_data`](wiki/tools/forward_estimates_data.md), [`trading_data`](wiki/tools/trading_data.md), [`performance_analysis`](wiki/tools/performance_analysis.md), [`display_chart`](wiki/tools/display_chart.md), [`compare_stock_returns`](wiki/tools/compare_stock_returns.md), [`meeting_agenda`](wiki/tools/meeting_agenda.md), [`screen_low_pbr`](wiki/tools/screen_low_pbr.md), [`screen_audit_reelections`](wiki/tools/screen_audit_reelections.md), [`screen_shareholder_risk`](wiki/tools/screen_shareholder_risk.md), [`corp_gov_report`](wiki/tools/corp_gov_report.md), [`director_board`](wiki/tools/director_board.md) | 지분 구조 · 확정/잠정 실적 · 사업의 내용 · 자산주 · PER/PBR · 컨센서스·추정치 변화 · 시세·지수·금리 · 수익률·위험·기여 · 지배구조보고서 · 이사회 |
-| 🎁 주주환원·자본 | [`dividend_disclosure`](wiki/tools/dividend_disclosure.md), [`dividend_data`](wiki/tools/dividend_data.md), [`treasury_share`](wiki/tools/treasury_share.md), [`value_up`](wiki/tools/value_up.md), [`display_value_up`](wiki/tools/display_value_up.md), [`shareholder_commitment`](wiki/tools/shareholder_commitment.md), [`corporate_restructuring`](wiki/tools/corporate_restructuring.md), [`dilutive_issuance`](wiki/tools/dilutive_issuance.md) | 배당 공시·시계열 · 자기주식 · 밸류업 · 약속 대 이행 · 합병/분할 · 증자/CB/BW/감자 |
-| ⚔️ 분쟁·거래·리스크 | [`proxy_contest`](wiki/tools/proxy_contest.md), [`corporate_deals`](wiki/tools/corporate_deals.md), [`order_contracts`](wiki/tools/order_contracts.md), [`risk_events`](wiki/tools/risk_events.md), [`financial_notes`](wiki/tools/financial_notes.md), [`ir_materials`](wiki/tools/ir_materials.md), [`director_news`](wiki/tools/director_news.md) | 경영권 분쟁 신호 · 지분 인수/매각 · 수주·공급계약 · [리스크 사건](docs/features/risk-events.md) · 금융사 주석 · 이사 후보 뉴스 |
-| 🔗 근거·참조 | [`evidence`](wiki/tools/evidence.md), [`law_lookup`](wiki/tools/law_lookup.md) | 접수번호 → 원문 열람 주소 · 정관↔법령 양방향 조회(DART API 0회) |
+| 하고 싶은 일 | 주로 쓰는 도구 |
+|---|---|
+| 회사와 최근 공시 찾기 | [`company`](wiki/tools/company.md), [`screener`](wiki/tools/screener.md) |
+| 공시 원문 읽기 | `filing_section`, [`evidence`](wiki/tools/evidence.md) |
+| 실적과 사업 내용 보기 | [`financial_metrics`](wiki/tools/financial_metrics.md), [`quarterly_earnings`](wiki/tools/quarterly_earnings.md), [`provisional_earnings`](wiki/tools/provisional_earnings.md), [`business_details`](wiki/tools/business_details.md) |
+| 주가와 밸류에이션 비교하기 | [`trading_data`](wiki/tools/trading_data.md), [`price_multiple_data`](wiki/tools/price_multiple_data.md), [`forward_estimates_data`](wiki/tools/forward_estimates_data.md), [`compare_stock_returns`](wiki/tools/compare_stock_returns.md) |
+| 미국 기업 보기 | [`us_market`](wiki/tools/us_market.md), [`us_filings`](wiki/tools/us_filings.md) |
+| 지분과 지배구조 확인하기 | [`ownership_structure`](wiki/tools/ownership_structure.md), [`corp_gov_report`](wiki/tools/corp_gov_report.md), [`director_board`](wiki/tools/director_board.md) |
+| 배당과 자사주 확인하기 | [`dividend_disclosure`](wiki/tools/dividend_disclosure.md), [`treasury_share`](wiki/tools/treasury_share.md), [`shareholder_commitment`](wiki/tools/shareholder_commitment.md) |
+| IR·밸류업 자료 열기 | [`ir_materials`](wiki/tools/ir_materials.md), [`value_up`](wiki/tools/value_up.md) |
+| 주총 안건과 의결권 검토하기 | [`meeting_agenda`](wiki/tools/meeting_agenda.md), [`shareholder_meeting_results`](wiki/tools/shareholder_meeting_results.md), [`proxy_advice_portfolio`](wiki/tools/proxy_advice_portfolio.md) |
+| 계약, 증자, 분쟁, 위험 살피기 | [`order_contracts`](wiki/tools/order_contracts.md), [`dilutive_issuance`](wiki/tools/dilutive_issuance.md), [`corporate_deals`](wiki/tools/corporate_deals.md), [`proxy_contest`](wiki/tools/proxy_contest.md), [`risk_events`](wiki/tools/risk_events.md) |
 
 ### 기존 설치와 연결
 
