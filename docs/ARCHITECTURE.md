@@ -1,5 +1,7 @@
 # 데이터와 근거
 
+[English](ARCHITECTURE.en.md) · [中文](ARCHITECTURE.zh-CN.md)
+
 OpenProxy MCP는 ChatGPT나 Claude가 기업 공시와 시장 자료를 조회해, 답변에 근거를 붙일 수 있도록 연결합니다.
 
 ```text

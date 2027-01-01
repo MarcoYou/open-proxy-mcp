@@ -13,7 +13,8 @@
 !/wiki/tools/*.md
 !/docs/
 !/docs/RELEASE_NOTES*.md
-!/docs/TOOL_CALLING.md
+!/docs/TOOL_CALLING*.md
+!/docs/ARCHITECTURE*.md
 !/docs/routines/
 !/docs/routines/*.md
 !/docs/features/

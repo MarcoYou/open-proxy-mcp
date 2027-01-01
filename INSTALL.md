@@ -1,6 +1,6 @@
 # OpenProxy MCP 연결 안내
 
-AI가 읽고 사용자의 연결을 돕는 문서입니다. 사람이 직접 보고 따라 해도 됩니다. [English](docs/readme/INSTALL.en.md)
+AI가 읽고 사용자의 연결을 돕는 문서입니다. 사람이 직접 보고 따라 해도 됩니다. [English](docs/readme/INSTALL.en.md) · [中文](docs/readme/INSTALL.zh-CN.md)
 
 OpenProxy MCP는 한국과 미국 상장사의 공시, 실적, 지분, 주주총회를 조회하는 원격 MCP 서버입니다. 설치할 프로그램은 없습니다. 아래 주소 하나를 앱에 등록하면 됩니다.
 

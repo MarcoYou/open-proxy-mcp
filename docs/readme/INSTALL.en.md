@@ -1,6 +1,6 @@
 # Connect OpenProxy MCP
 
-An AI assistant can read this page and help you connect. You can also follow it yourself. [한국어](../../INSTALL.md)
+An AI assistant can read this page and help you connect. You can also follow it yourself. [한국어](../../INSTALL.md) · [中文](INSTALL.zh-CN.md)
 
 OpenProxy MCP is a remote MCP server for the filings, earnings, ownership and shareholder meetings of Korean and US listed companies. There is nothing to install. You add one address to your app.
 

@@ -99,13 +99,13 @@ You are connected if the answer shows that `open-proxy-mcp` was used and links t
 - Which gained more over the past year, Samsung Electronics or SK hynix? How did each compare with the KOSPI?
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-phone-dark.png">
-  <source media="(max-width: 600px)" srcset="images/earnings-compare-ko-phone.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-dark.png">
-  <img src="images/earnings-compare-ko.png" alt="Screen in Korean comparing Q3 2026 revenue, operating profit and margin for Samsung Electronics, SK hynix and Hanmi Semiconductor, with SK hynix’s quarterly chart open" width="720">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/earnings-compare-en-phone-dark.png">
+  <source media="(max-width: 600px)" srcset="images/earnings-compare-en-phone.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/earnings-compare-en-dark.png">
+  <img src="images/earnings-compare-en.png" alt="Screen comparing Q3 2026 revenue, operating profit and margin for Samsung Electronics, SK hynix and Hanmi Semiconductor, with SK hynix’s quarterly chart open" width="720">
 </picture>
 
-Select a company in the list to open its chart, and copy any chart as an image. Reported results, preliminary figures and analyst estimates are kept apart. Chart labels are in Korean. [Guide to earnings](../features/en/financials.md) · [Guide to valuation](../features/en/price_multiple_data.md)
+Select a company in the list to open its chart, and copy any chart as an image. Reported results, preliminary figures and analyst estimates are kept apart. The pictures on this page are translated. In the app, chart labels are still in Korean. [Guide to earnings](../features/en/financials.md) · [Guide to valuation](../features/en/price_multiple_data.md)
 
 ### See sales by division and product
 
@@ -114,8 +114,8 @@ Select a company in the list to open its chart, and copy any chart as an image. 
 - What share of Jusung Engineering’s 2025 sales came from exports?
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat.jpg">
-  <img src="images/samsung-segment-chat-full.webp" alt="Claude chat in Korean comparing 2025 revenue and operating profit for Samsung Electronics’ DX and DS divisions">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat-en-still.webp">
+  <img src="images/samsung-segment-chat-en.webp" alt="Claude chat comparing 2025 revenue and operating profit for Samsung Electronics’ DX and DS divisions">
 </picture>
 
 OpenProxy reads the segment notes in the financial statements and the sales tables in the annual report. [Samsung Electronics annual report](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820) · [Guide to sales breakdowns](../features/en/business-details.md)
@@ -128,10 +128,10 @@ OpenProxy reads the segment notes in the financial statements and the sales tabl
 - Find 8-K filings that mention SK hynix.
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/us-earnings-ko-phone-dark.png">
-  <source media="(max-width: 600px)" srcset="images/us-earnings-ko-phone.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/us-earnings-ko-dark.png">
-  <img src="images/us-earnings-ko.png" alt="Chart in Korean of NVIDIA’s quarterly revenue and operating income. For the quarter ended October 2026, revenue was $115.8 billion and operating income was $77.5 billion, both more than double a year earlier" width="720">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/us-earnings-en-phone-dark.png">
+  <source media="(max-width: 600px)" srcset="images/us-earnings-en-phone.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/us-earnings-en-dark.png">
+  <img src="images/us-earnings-en.png" alt="Chart of NVIDIA’s quarterly revenue and operating income. For the quarter ended October 2026, revenue was $115.8 billion and operating income was $77.5 billion, both more than double a year earlier" width="720">
 </picture>
 
 Ask where a figure came from to open that quarter’s filing. Insider trades, large stakes and institutional holdings are laid out in tables.
@@ -191,8 +191,8 @@ OpenProxy opens the original PDF and reads the pages that answer your question. 
 - Which items, if any, warranted an AGAINST recommendation at the 2026 Samsung Electronics and SK hynix AGMs, and why?
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
-  <img src="images/korea-zinc-agm-chat-full.webp" alt="Scene in Korean: a question about Korea Zinc’s 2026 AGM opens the voting results in the chat, and each proposal shows its votes and the reason. Electing five directors passed with 62.9%, electing six was rejected with 52.2%">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat-en-still.webp">
+  <img src="images/korea-zinc-agm-chat-en.webp" alt="Asking about Korea Zinc’s 2026 AGM opens the voting results in the chat. Opening a proposal shows the share of votes in favor and why it passed or failed. The proposal to elect five directors passed with 62.9%, and the proposal to elect six failed with 52.2%">
 </picture>
 
 Compare FOR, AGAINST and REVIEW recommendations in one table and export them to Excel. For charter amendments, the old and new wording of each clause appear side by side. Recommendations are drafts that no person has reviewed, and OpenProxy never casts a vote for you. [Korea Zinc AGM results](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [Guide to proxy voting analysis](../features/en/proxy-voting.md)
@@ -202,9 +202,9 @@ Compare FOR, AGAINST and REVIEW recommendations in one table and export them to 
 ## Learn more
 
 - [User guide PDF](../manual/OpenProxy_User_Guide.pdf): worked examples and questions to try
-- [Questions to copy and schedule](../routines/research-recipes.md) (in Korean): a morning filing briefing, new filings for your watchlist and more
-- [Data and sources](../ARCHITECTURE.md) (in Korean): where the data comes from and how to read it
-- [Tool guide](../../wiki/tools/README.md) (in Korean): what each tool can answer. You don’t need to memorize tool names. Ask your question normally and the AI picks the right one.
+- [Questions to copy and schedule](../routines/research-recipes.en.md): a morning filing briefing, new filings for your watchlist and more
+- [Data and sources](../ARCHITECTURE.en.md): where the data comes from and how to read it
+- [Tool guide](../../wiki/tools/README.en.md): what each tool can answer. You don’t need to memorize tool names. Ask your question normally and the AI picks the right one.
 
 ### Existing connections and installations
 

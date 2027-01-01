@@ -1,5 +1,7 @@
 # 복사해서 쓰는 질문과 예약 예시
 
+[English](research-recipes.en.md) · [中文](research-recipes.zh-CN.md)
+
 [OpenProxy MCP를 연결한 뒤](../../README.md#opm-start) 아래 질문을 채팅에 붙여 넣으세요. 기간이나 관심 종목은 필요한 대로 바꿀 수 있습니다.
 
 ## 바로 실행

@@ -29,10 +29,10 @@
 无需安装任何程序。把下面这一行粘贴到您使用的 AI 中即可，ChatGPT、Claude、Claude Code 和 Codex 都适用。
 
 ```text
-请用中文帮我连接 OpenProxy MCP。先阅读这份指南：https://raw.githubusercontent.com/MarcoYou/open-proxy-mcp/main/docs/readme/INSTALL.en.md
+请用中文帮我连接 OpenProxy MCP。先阅读这份指南：https://raw.githubusercontent.com/MarcoYou/open-proxy-mcp/main/docs/readme/INSTALL.zh-CN.md
 ```
 
-AI 会阅读[连接指南（英文）](INSTALL.en.md)，一步一步告诉您点击哪里。对于用命令设置的应用，它会准备好要运行的命令。请勿在聊天中输入密钥，请按指南所示自行填写。
+AI 会阅读[连接指南](INSTALL.zh-CN.md)，一步一步告诉您点击哪里。对于用命令设置的应用，它会准备好要运行的命令。请勿在聊天中输入密钥，请按指南所示自行填写。
 
 如需手动连接，请按以下步骤操作。如果聊天应用中已有 `open-proxy-mcp`，可直接从**第 3 步**开始。
 
@@ -99,13 +99,13 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - 过去一年三星电子和 SK 海力士谁涨得更多？跟同期 KOSPI 指数比呢？
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-phone-dark.png">
-  <source media="(max-width: 600px)" srcset="images/earnings-compare-ko-phone.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-dark.png">
-  <img src="images/earnings-compare-ko.png" alt="韩文画面：比较三星电子、SK 海力士和韩美半导体 2026 年第三季度的营收、营业利润和利润率，并打开 SK 海力士的季度图表" width="720">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/earnings-compare-zh-phone-dark.png">
+  <source media="(max-width: 600px)" srcset="images/earnings-compare-zh-phone.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/earnings-compare-zh-dark.png">
+  <img src="images/earnings-compare-zh.png" alt="比较三星电子、SK 海力士和韩美半导体 2026 年第三季度的营收、营业利润和利润率，并打开 SK 海力士的季度图表" width="720">
 </picture>
 
-从列表中选择公司，即可打开该公司的图表，图表可以复制为图片。正式财报、初步业绩和分析师预测会分开显示。图表中的文字为韩文。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
+从列表中选择公司，即可打开该公司的图表，图表可以复制为图片。正式财报、业绩快报和分析师预测会分开显示。本页图片为中文译版，应用中的图表文字目前仍为韩文。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
 
 ### 查看各部门和各类产品的销售额
 
@@ -114,8 +114,8 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - Jusung Engineering 2025 年的出口占销售额多少？
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat.jpg">
-  <img src="images/samsung-segment-chat-full.webp" alt="Claude 韩文对话中对比三星电子 DX 和 DS 部门 2025 年营收和营业利润">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/samsung-segment-chat-zh-still.webp">
+  <img src="images/samsung-segment-chat-zh.webp" alt="Claude 对话中对比三星电子 DX 和 DS 部门 2025 年营收和营业利润">
 </picture>
 
 数据取自财务报表附注中的分部业绩和年报中的销售明细表。[三星电子年度报告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260310002820) · [销售明细指南（英文）](../features/en/business-details.md)
@@ -128,10 +128,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - 查找提到 SK 海力士的 8-K 公告。
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/us-earnings-ko-phone-dark.png">
-  <source media="(max-width: 600px)" srcset="images/us-earnings-ko-phone.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/us-earnings-ko-dark.png">
-  <img src="images/us-earnings-ko.png" alt="韩文图表：英伟达各季度营收和营业利润。截至 2026 年 10 月的季度，营收为 1,158 亿美元，营业利润为 775 亿美元，均超过一年前的两倍" width="720">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/us-earnings-zh-phone-dark.png">
+  <source media="(max-width: 600px)" srcset="images/us-earnings-zh-phone.png">
+  <source media="(prefers-color-scheme: dark)" srcset="images/us-earnings-zh-dark.png">
+  <img src="images/us-earnings-zh.png" alt="图表：英伟达各季度营收和营业利润。截至 2026 年 10 月的季度，营收为 1,158 亿美元，营业利润为 775 亿美元，均超过一年前的两倍" width="720">
 </picture>
 
 追问数字的出处，即可打开该季度的公告原文。内部人交易、大额持股和机构投资者的持仓会整理成表格。
@@ -188,23 +188,23 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 ### 查看股东大会议案和投票建议
 
 - 三星电子 2026 年的年度股东大会有哪些议案？表决结果如何？
-- 三星电子和 SK 海力士 2026 年的年度股东大会上，有哪些议案值得建议投反对票？为什么？
+- 三星电子和 SK 海力士 2026 年的年度股东大会上，有没有应建议投反对票的议案？理由是什么？
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
-  <img src="images/korea-zinc-agm-chat-full.webp" alt="韩文场景：询问高丽锌业 2026 年度股东大会的争议议案后，对话中打开表决结果应用，点开议案即可查看赞成率和通过或否决的原因。选举五名董事的议案以 62.9% 通过，选举六名董事的议案以 52.2% 被否决">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat-zh-still.webp">
+  <img src="images/korea-zinc-agm-chat-zh.webp" alt="场景：询问高丽锌业 2026 年度股东大会的争议议案后，对话中打开表决结果应用，点开议案即可查看赞成率和通过或否决的原因。选举五名董事的议案以 62.9% 通过，选举六名董事的议案以 52.2% 被否决">
 </picture>
 
-可以在同一张表中比较各项议案的赞成、反对和待审查建议，并导出为 Excel 文件。章程修订案会逐条对照新旧条款。投票建议是未经人工审核的草案，OpenProxy 不会代您投票。[高丽锌业股东大会决议公告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [投票分析指南（英文）](../features/en/proxy-voting.md)
+可以在同一张表中比较各项议案的“赞成”“反对”“需进一步审查”建议，并导出为 Excel 文件。章程修订案会逐条对照新旧条款。投票建议是未经人工审核的草案，OpenProxy 不会代您投票。[高丽锌业股东大会决议公告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [投票分析指南（英文）](../features/en/proxy-voting.md)
 
 <a name="opm-tools"></a>
 
 ## 了解更多
 
 - [英文使用手册 PDF](../manual/OpenProxy_User_Guide.pdf)：分析案例和可以直接使用的问题
-- [可复制的问题和定时示例（韩文）](../routines/research-recipes.md)：早间公告简报、关注公司的新公告等
-- [数据与依据（韩文）](../ARCHITECTURE.md)：资料来源和阅读标准
-- [工具指南（韩文）](../../wiki/tools/README.md)：各工具能回答的内容。无需记住工具名称，像平常一样提问，AI 会选择合适的工具。
+- [可复制的问题和定时示例](../routines/research-recipes.zh-CN.md)：早间公告简报、关注公司的新公告等
+- [数据与依据](../ARCHITECTURE.zh-CN.md)：资料来源和阅读标准
+- [工具指南](../../wiki/tools/README.zh-CN.md)：各工具能回答的内容。无需记住工具名称，像平常一样提问，AI 会选择合适的工具。
 
 ### 已有连接和独立安装
 

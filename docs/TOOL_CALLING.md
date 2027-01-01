@@ -1,5 +1,7 @@
 # 공시를 찾아서 원문까지 읽는 법
 
+[English](TOOL_CALLING.en.md) · [中文](TOOL_CALLING.zh-CN.md)
+
 [채팅 앱에 연결한 뒤](../README.md#opm-start) 회사와 기간, 알고 싶은 내용을 적으세요. 연결된 도구 이름은 [도구 안내](../wiki/tools/README.md)에서 확인할 수 있습니다.
 
 | 궁금한 점 | 첫 질문 | 이어서 확인할 내용 |
