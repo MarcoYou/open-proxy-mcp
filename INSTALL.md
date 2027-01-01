@@ -97,6 +97,7 @@ gemini mcp add --transport http --scope user open-proxy-mcp "https://open-proxy-
 - **등록되지 않은 키라고 나옴**: 키를 끝까지 복사했는지, 빈칸이나 줄바꿈이 들어가지 않았는지 확인합니다.
 - **도구를 쓰지 않고 웹 검색으로 답함**: 채팅 입력창에서 `open-proxy-mcp`를 켜거나 선택합니다.
 - **도구가 보이지 않음**: 앱을 다시 시작하거나 새 세션을 엽니다.
+- **새로 나온 기능이 보이지 않음**: 앱이 연결할 때 읽은 도구 목록을 계속 쓰는 것입니다. ChatGPT는 [플러그인](https://chatgpt.com/plugins)에서 open-proxy-mcp를 열고 **새로 고침**(Refresh)을, Claude는 [커넥터 설정](https://claude.ai/customize/connectors)에서 open-proxy-mcp의 점 세 개 메뉴에 있는 **Refresh tools list**를 누른 뒤 새 채팅을 엽니다.
 - **그래도 안 됨**: [이슈](https://github.com/MarcoYou/open-proxy-mcp/issues)에 질문과 시각을 남깁니다. 인증키와 완성한 주소는 적지 않습니다.
 
 ## 4. 마무리

@@ -82,6 +82,7 @@ You are connected if the answer shows that `open-proxy-mcp` was used and links t
 
 - Check that **open-proxy-mcp** is turned on in the chat box.
 - Check that the address has no spaces or line breaks and that you copied the whole key.
+- If charts are still in Korean or a new feature is missing, refresh the connection and start a new chat. In ChatGPT, open open-proxy-mcp under [Plugins](https://chatgpt.com/plugins) and select **Refresh**. In Claude, select it under [Connectors](https://claude.ai/customize/connectors), open the three-dot menu and click **Refresh tools list**.
 - If it still doesn’t work, open an [issue](https://github.com/MarcoYou/open-proxy-mcp/issues) with your question and the time you asked it. Leave out your key and the completed address.
 
 </details>

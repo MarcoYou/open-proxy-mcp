@@ -82,6 +82,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 - 确认输入框中已启用 **open-proxy-mcp**。
 - 确认地址中没有空格或换行，并且密钥已完整复制。
+- 如果图表仍为韩文，或看不到新功能，请刷新连接后打开新对话。ChatGPT：在[插件](https://chatgpt.com/plugins)中打开 open-proxy-mcp，点击 **Refresh**。Claude：在[连接器](https://claude.ai/customize/connectors)中选择 open-proxy-mcp，打开三点菜单，点击 **Refresh tools list**。
 - 如果仍然无法使用，请在 [Issues](https://github.com/MarcoYou/open-proxy-mcp/issues) 中写明您的问题和提问时间。请勿填写密钥或完整地址。
 
 </details>
