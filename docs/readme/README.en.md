@@ -184,7 +184,7 @@ OpenProxy opens the original PDF and reads the pages that answer your question. 
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
-  <img src="images/korea-zinc-agm-chat-full.webp" alt="Claude chat in Korean showing key proposals and voting outcomes at Korea Zinc’s 2026 AGM">
+  <img src="images/korea-zinc-agm-chat-full.webp" alt="Scene in Korean: a question about Korea Zinc’s 2026 AGM opens the voting results in the chat, and each proposal shows its votes and the reason. Electing five directors passed with 62.9%, electing six was rejected with 52.2%">
 </picture>
 
 Compare FOR, AGAINST and REVIEW recommendations in one table and export them to Excel. For charter amendments, the old and new wording of each clause appear side by side. Recommendations are drafts that no person has reviewed, and OpenProxy never casts a vote for you. [Korea Zinc AGM results](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [Guide to proxy voting analysis](../features/en/proxy-voting.md)

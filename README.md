@@ -184,7 +184,7 @@ PDF 원본을 열고 궁금한 내용이 있는 쪽을 읽습니다. 자료를 �
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/korea-zinc-agm-chat.jpg">
-  <img src="docs/readme/images/korea-zinc-agm-chat-full.webp" alt="고려아연 2026년 정기주총의 주요 쟁점 안건과 표결 결과를 정리한 Claude 채팅 화면">
+  <img src="docs/readme/images/korea-zinc-agm-chat-full.webp" alt="고려아연 2026년 정기주총의 쟁점을 묻자 채팅에 표결 결과 앱이 열리고, 안건을 눌러 찬성률과 가결·부결 이유를 보는 장면. 이사 5인 선임안은 62.9%로 가결, 6인 선임안은 52.2%로 부결">
 </picture>
 
 안건별 찬성·반대·검토 권고를 비교표로 보고 엑셀로 저장할 수 있습니다. 정관 변경안은 조항별로 바뀌기 전과 뒤의 문구를 나란히 보여 줍니다. 권고는 사람이 검토하지 않은 초안이며, 투표를 대신 보내지 않습니다. [고려아연 정기주총 결과 공시](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [의결권 분석 자세히 보기](docs/features/proxy-voting.md)
