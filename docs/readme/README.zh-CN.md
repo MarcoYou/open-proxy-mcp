@@ -26,7 +26,15 @@
 
 ## 🚀 快速开始
 
-无需安装任何程序，只要在聊天应用中添加一个地址。如果聊天应用中已有 `open-proxy-mcp`，可直接从**第 3 步**开始。
+无需安装任何程序。把下面这一行粘贴到您使用的 AI 中即可，ChatGPT、Claude、Claude Code 和 Codex 都适用。
+
+```text
+请用中文帮我连接 OpenProxy MCP。先阅读这份指南：https://raw.githubusercontent.com/MarcoYou/open-proxy-mcp/main/docs/readme/INSTALL.en.md
+```
+
+AI 会阅读[连接指南（英文）](INSTALL.en.md)，一步一步告诉您点击哪里。对于用命令设置的应用，它会准备好要运行的命令。请勿在聊天中输入密钥，请按指南所示自行填写。
+
+如需手动连接，请按以下步骤操作。如果聊天应用中已有 `open-proxy-mcp`，可直接从**第 3 步**开始。
 
 ### 1. 获取 OpenDART 密钥
 

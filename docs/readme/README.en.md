@@ -26,7 +26,15 @@
 
 ## 🚀 Quick Start
 
-There is nothing to install. You add one address to your chat app. If the app already has `open-proxy-mcp`, start at **step 3**.
+There is nothing to install. Paste this line into the AI you use. It works in ChatGPT, Claude, Claude Code and Codex.
+
+```text
+Help me connect OpenProxy MCP. Read this guide first: https://raw.githubusercontent.com/MarcoYou/open-proxy-mcp/main/docs/readme/INSTALL.en.md
+```
+
+The AI reads the [connection guide](INSTALL.en.md) and tells you where to click, one step at a time. In apps set up with a command, it prepares the command for you. Don’t type your key in the chat. Enter it yourself where the guide says.
+
+To connect by hand, follow the steps below. If the app already has `open-proxy-mcp`, start at **step 3**.
 
 ### 1. Get an OpenDART key
 

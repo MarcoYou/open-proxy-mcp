@@ -26,7 +26,15 @@
 
 ## 🚀 빠른 시작
 
-설치할 프로그램은 없습니다. 주소 하나를 채팅 앱에 등록하면 됩니다. 이미 채팅 앱에 `open-proxy-mcp`가 있다면 **3단계**부터 시작하세요.
+설치할 프로그램은 없습니다. 아래 한 줄을 쓰고 있는 AI에 붙여 넣으세요. ChatGPT, Claude, Claude Code, Codex 어디서나 됩니다.
+
+```text
+OpenProxy MCP 연결을 도와줘. 먼저 이 문서를 읽어줘: https://raw.githubusercontent.com/MarcoYou/open-proxy-mcp/main/INSTALL.md
+```
+
+AI가 [연결 안내](INSTALL.md)를 읽고 누를 곳을 한 단계씩 알려 줍니다. 명령으로 설정하는 앱에서는 실행할 명령을 만들어 줍니다. 인증키는 채팅에 적지 말고, 안내받은 자리에 직접 넣으세요.
+
+직접 연결하려면 아래 순서를 따르세요. 이미 채팅 앱에 `open-proxy-mcp`가 있다면 **3단계**부터 시작하세요.
 
 ### 1. OpenDART 인증키 받기
 

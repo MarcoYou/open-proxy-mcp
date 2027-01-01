@@ -2,6 +2,7 @@
 !/.gitignore
 !/README.md
 !/README_ENG.md
+!/INSTALL.md
 !/LICENSE
 !/SECURITY.md
 !/glama.json
@@ -23,6 +24,7 @@
 !/docs/manual/*.pdf
 !/docs/readme/
 !/docs/readme/README*.md
+!/docs/readme/INSTALL*.md
 !/docs/readme/images/
 !/docs/readme/images/*.svg
 !/docs/readme/images/*.png
