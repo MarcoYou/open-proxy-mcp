@@ -4,10 +4,10 @@
 
 <p align="center">
 <a href="#opm-start"><picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-dark-en.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-analysis-banner-dark-en-motion.svg">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-light-en.png">
-  <img alt="AI turns source filings into financial analysis and proxy voting analysis." src="images/opm-analysis-banner-light-en-motion.svg">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-hero-en-dark-still.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-hero-en-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-hero-en-light-still.webp">
+  <img alt="AI pulls one page from a stack of filings and highlights NVIDIA’s operating income" src="images/opm-hero-en-light.svg">
 </picture></a>
 </p>
 
@@ -94,10 +94,10 @@ You are connected if the answer shows that `open-proxy-mcp` was used and links t
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-phone-dark.png">
   <source media="(max-width: 600px)" srcset="images/earnings-compare-ko-phone.png">
   <source media="(prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-dark.png">
-  <img src="images/earnings-compare-ko.png" alt="Screen in Korean comparing Q3 2026 revenue, operating profit and margin for Samsung Electronics, SK hynix and Hanmi Semiconductor, with SK hynix’s quarterly chart open" width="780">
+  <img src="images/earnings-compare-ko.png" alt="Screen in Korean comparing Q3 2026 revenue, operating profit and margin for Samsung Electronics, SK hynix and Hanmi Semiconductor, with SK hynix’s quarterly chart open" width="720">
 </picture>
 
-Select a company in the list to open its chart. Reported results, preliminary figures and analyst estimates are kept apart. Chart labels are in Korean. [Guide to earnings](../features/en/financials.md) · [Guide to valuation](../features/en/price_multiple_data.md)
+Select a company in the list to open its chart, and copy any chart as an image. Reported results, preliminary figures and analyst estimates are kept apart. Chart labels are in Korean. [Guide to earnings](../features/en/financials.md) · [Guide to valuation](../features/en/price_multiple_data.md)
 
 ### See sales by division and product
 
@@ -123,7 +123,7 @@ OpenProxy reads the segment notes in the financial statements and the sales tabl
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/us-earnings-ko-phone-dark.png">
   <source media="(max-width: 600px)" srcset="images/us-earnings-ko-phone.png">
   <source media="(prefers-color-scheme: dark)" srcset="images/us-earnings-ko-dark.png">
-  <img src="images/us-earnings-ko.png" alt="Chart in Korean of NVIDIA’s quarterly revenue and operating income. For the quarter ended October 2026, revenue was $115.8 billion and operating income was $77.5 billion" width="780">
+  <img src="images/us-earnings-ko.png" alt="Chart in Korean of NVIDIA’s quarterly revenue and operating income. For the quarter ended October 2026, revenue was $115.8 billion and operating income was $77.5 billion, both more than double a year earlier" width="720">
 </picture>
 
 Ask where a figure came from to open that quarter’s filing. Insider trades, large stakes and institutional holdings are laid out in tables.
@@ -134,7 +134,7 @@ Ask where a figure came from to open that quarter’s filing. Insider trades, la
 - Which companies announced supply contracts in the past week, and what were the contract values?
 - Which companies announced share cancellations in the past month?
 
-> **Example answer** (looked up on January 1, 2027) · In December 2026, 32 new contracts were worth more than 30% of the company’s sales. They include GigaVis at KRW 54.0 billion (103% of sales), S-Oil at KRW 28.5 trillion (83%) and Samsung E&A at KRW 3.6 trillion (40%). Each contract links to the original filing.
+> **Example answer** (looked up on January 1, 2027) · Of the 292 new contracts announced in December 2026, 32 were confirmed to be worth more than 30% of the company’s sales. They include GigaVis at KRW 54.0 billion (103% of sales), S-Oil at KRW 28.5 trillion (83%) and Samsung E&A at KRW 3.6 trillion (40%). Each contract links to the original filing.
 
 ### Check backlog and contracts
 
@@ -152,6 +152,21 @@ When OpenDART has no field for an item, OpenProxy reads the text and tables of t
 - How many shares did Hyundai Motor buy back in 2026, and how many did it decide to cancel?
 
 The largest shareholder’s own stake is shown apart from the total that includes related parties. Buybacks separate the board’s decision from what was carried out. [Guide to ownership](../features/en/ownership.md) · [Guide to shareholder payouts](../features/en/shareholder-return.md)
+
+### See what an investor holds
+
+- Which stocks does Align Partners hold above 5%?
+- Which companies do several activist investors hold together?
+- Are any of Hanssem’s 5% shareholders activist investors?
+
+> **Example answer** (looked up on January 1, 2027) · Three activist investors each hold more than 5% in four companies.
+>
+> - **Gabia**: Miri Capital 24.17%, Align Partners 14.29%, Gumshoe Capital 6.75%
+> - **Global Tax Free**: Miri Capital 9.68%, VIP Asset Management 5.17%, Asset Value Investors 5.15%
+> - **STIC Investments**: Miri Capital 26.88%, Align Partners 8.36%, Petra Capital Management 5.09%
+> - **Suprema**: Dalton Investments 9.10%, Miri Capital 6.37%, Asset Value Investors 5.12%
+
+You can ask by investor as well as by company. OpenProxy finds the holdings, stakes and stated purpose in Korea’s 5% ownership reports. The activist list has 55 Korean and foreign investors (as of January 2027) whose open letters, shareholder proposals, proxy fights or similar campaigns were confirmed in press coverage. Campaigns run with less than 5% appear separately, with the article. [Guide to searching by investor](../features/en/ownership.md#search-by-investor)
 
 ### Open original investor presentations and value-up plans
 

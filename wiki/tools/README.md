@@ -40,7 +40,7 @@
 | [재무제표 핵심 지표](financial_metrics.md) | `financial_metrics` |
 | [저PBR 명단과 주식평가 기준](screen_low_pbr.md) | `screen_low_pbr` |
 | [주가와 밸류에이션](price_multiple_data.md) | `price_multiple_data` |
-| [주주와 지분 구조](ownership_structure.md) | `ownership_structure` |
+| [주주와 지분 구조, 투자자별 보유 종목](ownership_structure.md) | `ownership_structure` |
 | [주주총회 안건 살펴보기](meeting_agenda.md) | `meeting_agenda` |
 | [주주행동 위험의 주간 변화](screen_shareholder_risk.md) | `screen_shareholder_risk` |
 | [주주환원 약속과 이행](shareholder_commitment.md) | `shareholder_commitment` |
