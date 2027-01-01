@@ -169,7 +169,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
-  <img src="images/korea-zinc-agm-chat-full.webp" alt="Claude 韩文对话展示高丽锌业 2026 年度股东大会的主要议案和表决结果">
+  <img src="images/korea-zinc-agm-chat-full.webp" alt="韩文场景：询问高丽锌业 2026 年度股东大会的争议议案后，对话中打开表决结果应用，点开议案即可查看赞成率和通过或否决的原因。选举五名董事的议案以 62.9% 通过，选举六名董事的议案以 52.2% 被否决">
 </picture>
 
 可以在同一张表中比较各项议案的赞成、反对和待审查建议，并导出为 Excel 文件。章程修订案会逐条对照新旧条款。投票建议是未经人工审核的草案，OpenProxy 不会代您投票。[高丽锌业股东大会决议公告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [投票分析指南（英文）](../features/en/proxy-voting.md)
