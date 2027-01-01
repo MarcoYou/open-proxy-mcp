@@ -4,10 +4,10 @@
 
 <p align="center">
 <a href="#opm-start"><picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-dark-zh-CN.png">
-  <source media="(prefers-color-scheme: dark)" srcset="images/opm-analysis-banner-dark-zh-CN-motion.svg">
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-analysis-banner-light-zh-CN.png">
-  <img alt="AI 汇集公告原文，生成财务分析和投票分析。" src="images/opm-analysis-banner-light-zh-CN-motion.svg">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="images/opm-hero-en-dark-still.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="images/opm-hero-en-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/opm-hero-en-light-still.webp">
+  <img alt="AI 从一叠公告中抽出一页，标出英伟达的营业利润" src="images/opm-hero-en-light.svg">
 </picture></a>
 </p>
 
@@ -26,7 +26,15 @@
 
 ## 🚀 快速开始
 
-无需安装任何程序，只要在聊天应用中添加一个地址。如果聊天应用中已有 `open-proxy-mcp`，可直接从**第 3 步**开始。
+无需安装任何程序。把下面这一行粘贴到您使用的 AI 中即可，ChatGPT、Claude、Claude Code 和 Codex 都适用。
+
+```text
+请用中文帮我连接 OpenProxy MCP。先阅读这份指南：https://raw.githubusercontent.com/MarcoYou/open-proxy-mcp/main/docs/readme/INSTALL.en.md
+```
+
+AI 会阅读[连接指南（英文）](INSTALL.en.md)，一步一步告诉您点击哪里。对于用命令设置的应用，它会准备好要运行的命令。请勿在聊天中输入密钥，请按指南所示自行填写。
+
+如需手动连接，请按以下步骤操作。如果聊天应用中已有 `open-proxy-mcp`，可直接从**第 3 步**开始。
 
 ### 1. 获取 OpenDART 密钥
 
@@ -94,10 +102,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-phone-dark.png">
   <source media="(max-width: 600px)" srcset="images/earnings-compare-ko-phone.png">
   <source media="(prefers-color-scheme: dark)" srcset="images/earnings-compare-ko-dark.png">
-  <img src="images/earnings-compare-ko.png" alt="韩文画面：比较三星电子、SK 海力士和韩美半导体 2026 年第三季度的营收、营业利润和利润率，并打开 SK 海力士的季度图表" width="780">
+  <img src="images/earnings-compare-ko.png" alt="韩文画面：比较三星电子、SK 海力士和韩美半导体 2026 年第三季度的营收、营业利润和利润率，并打开 SK 海力士的季度图表" width="720">
 </picture>
 
-从列表中选择公司，即可打开该公司的图表。正式财报、初步业绩和分析师预测会分开显示。图表中的文字为韩文。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
+从列表中选择公司，即可打开该公司的图表，图表可以复制为图片。正式财报、初步业绩和分析师预测会分开显示。图表中的文字为韩文。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
 
 ### 查看各部门和各类产品的销售额
 
@@ -123,7 +131,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/us-earnings-ko-phone-dark.png">
   <source media="(max-width: 600px)" srcset="images/us-earnings-ko-phone.png">
   <source media="(prefers-color-scheme: dark)" srcset="images/us-earnings-ko-dark.png">
-  <img src="images/us-earnings-ko.png" alt="韩文图表：英伟达各季度营收和营业利润。截至 2026 年 10 月的季度，营收为 1,158 亿美元，营业利润为 775 亿美元" width="780">
+  <img src="images/us-earnings-ko.png" alt="韩文图表：英伟达各季度营收和营业利润。截至 2026 年 10 月的季度，营收为 1,158 亿美元，营业利润为 775 亿美元，均超过一年前的两倍" width="720">
 </picture>
 
 追问数字的出处，即可打开该季度的公告原文。内部人交易、大额持股和机构投资者的持仓会整理成表格。
@@ -134,7 +142,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - 最近一周有哪些公司披露了供货合同？合同金额分别是多少？
 - 最近一个月有哪些公司发布了注销库存股的公告？
 
-> **回答示例**（2027 年 1 月 1 日查询）· 2026 年 12 月披露的新合同中，有 32 份金额超过公司销售额的 30%，包括 GigaVis 540 亿韩元（销售额的 103%）、S-Oil 28.5 万亿韩元（83%）和三星 E&A 3.6 万亿韩元（40%）。每份合同都附有公告原文链接。
+> **回答示例**（2027 年 1 月 1 日查询）· 2026 年 12 月披露的 292 份新合同中，已确认有 32 份金额超过公司销售额的 30%，包括 GigaVis 540 亿韩元（销售额的 103%）、S-Oil 28.5 万亿韩元（83%）和三星 E&A 3.6 万亿韩元（40%）。每份合同都附有公告原文链接。
 
 ### 查看在手订单和合同
 
@@ -153,6 +161,21 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 第一大股东单独持有的股份与包含关联方的合计持股分开显示。股份回购区分董事会决议和实际执行情况。[持股指南（英文）](../features/en/ownership.md) · [股东回报指南（英文）](../features/en/shareholder-return.md)
 
+### 查看投资者持有的股票
+
+- Align Partners 持股超过 5% 的股票有哪些？
+- 有哪些公司同时被多家激进投资者持有？
+- 汉森（Hanssem）持股 5% 以上的股东中有激进投资者吗？
+
+> **回答示例**（2027 年 1 月 1 日查询）· 有四家公司同时被三家激进投资者持股超过 5%。
+>
+> - **Gabia**：Miri Capital 24.17%，Align Partners 14.29%，Gumshoe Capital 6.75%
+> - **Global Tax Free**：Miri Capital 9.68%，VIP Asset Management 5.17%，Asset Value Investors 5.15%
+> - **STIC Investments**：Miri Capital 26.88%，Align Partners 8.36%，Petra Capital Management 5.09%
+> - **Suprema**：Dalton Investments 9.10%，Miri Capital 6.37%，Asset Value Investors 5.12%
+
+除了公司名称，也可以用投资者名称提问。OpenProxy 会从韩国的 5% 大额持股报告中查找其持有的股票、持股比例和持股目的。激进投资者名单收录了 55 家韩国和海外投资者（截至 2027 年 1 月），其公开信、股东提案、投票权争夺等行动均有媒体报道可查。持股不足 5% 时采取的行动会附上新闻报道，单独列出。[按投资者查询指南（英文）](../features/en/ownership.md#search-by-investor)
+
 ### 打开 IR 资料和企业价值提升计划的原件
 
 - 提供 SK 海力士 2026 年第三季度的 IR 资料。
@@ -169,7 +192,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/korea-zinc-agm-chat.jpg">
-  <img src="images/korea-zinc-agm-chat-full.webp" alt="Claude 韩文对话展示高丽锌业 2026 年度股东大会的主要议案和表决结果">
+  <img src="images/korea-zinc-agm-chat-full.webp" alt="韩文场景：询问高丽锌业 2026 年度股东大会的争议议案后，对话中打开表决结果应用，点开议案即可查看赞成率和通过或否决的原因。选举五名董事的议案以 62.9% 通过，选举六名董事的议案以 52.2% 被否决">
 </picture>
 
 可以在同一张表中比较各项议案的赞成、反对和待审查建议，并导出为 Excel 文件。章程修订案会逐条对照新旧条款。投票建议是未经人工审核的草案，OpenProxy 不会代您投票。[高丽锌业股东大会决议公告](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [投票分析指南（英文）](../features/en/proxy-voting.md)

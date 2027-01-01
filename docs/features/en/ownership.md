@@ -15,11 +15,31 @@ Ask “How will Wemade’s ownership change under its share transfer agreement?�
 - Marks each party as **incumbent-owner camp vs external** by whether the same name is in the largest-shareholder registry (homonyms / shifting interests possible).
 - Source: DART largest-shareholder status, total-shares, and 5% bulk-holding filings. Detail → [ownership_structure](../../../wiki/tools/ownership_structure.md).
 
+## Search by investor
+
+Ask by investor instead of by company, and you get the listed companies where that investor filed a 5% ownership report. It works for institutions such as the National Pension Service, foreign funds and individuals.
+
+- **Stake, change from the previous report**: The reporter and related parties combined. Changes under 1 percentage point since the last report are not included.
+- **Purpose**: What the investor declared: influencing management, general investment or simple investment. Some investors declare simple investment and still publish open letters.
+- **Stakes that fell below 5%**: No further report is required, so the remaining stake is unknown.
+- **Companies whose share count rose sharply after the report**: Investors need not report again when dilution alone lowers their stake. The answer shows the reported stake and the stake recalculated on today’s share count.
+
+**To see activist investors only**, ask “Which stocks do activist investors hold?” The declared purpose does not identify activists, so OpenProxy uses a list checked against press coverage.
+
+- **Korean investors**: shareholder activism is a core strategy, used at two or more companies, and active within the past two years. Managers that sent one or two letters are left out.
+- **Foreign investors**: any fund that campaigned at one or more Korean listed companies and was covered by the press. Older cases such as Sovereign at SK in 2003 are included, with the year of the last campaign.
+- Private equity firms seeking control and retail shareholder platforms are left out.
+- Investors that campaign with less than 5% do not appear in ownership reports. Their public actions over the past year are listed separately, with the article.
+
 ## Ask it like this
 
 > "Show me SK Hynix's ownership structure and largest shareholder"
 >
 > "Any recent ownership changes at Korea Zinc?"
+>
+> "Which stocks does Align Partners hold above 5%?"
+>
+> "Which companies do several activist investors hold together?"
 
 ## See also
 

@@ -4,10 +4,10 @@
 
 <p align="center">
 <a href="#opm-start"><picture>
-  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-sage-dark-ko.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/images/opm-sage-dark-ko.gif">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-sage-light-ko.png">
-  <img alt="AI가 공시 원문을 모아 재무 분석과 의결권 분석을 보여주는 흐름" src="docs/readme/images/opm-sage-light-ko.gif">
+  <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-hero-ko-dark-still.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/images/opm-hero-ko-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/opm-hero-ko-light-still.webp">
+  <img alt="AI가 사업보고서 더미에서 한 장을 꺼내 삼성전자 반도체 부문의 매출과 영업이익을 비추는 그림" src="docs/readme/images/opm-hero-ko-light.svg">
 </picture></a>
 </p>
 
@@ -26,7 +26,15 @@
 
 ## 🚀 빠른 시작
 
-설치할 프로그램은 없습니다. 주소 하나를 채팅 앱에 등록하면 됩니다. 이미 채팅 앱에 `open-proxy-mcp`가 있다면 **3단계**부터 시작하세요.
+설치할 프로그램은 없습니다. 아래 한 줄을 쓰고 있는 AI에 붙여 넣으세요. ChatGPT, Claude, Claude Code, Codex 어디서나 됩니다.
+
+```text
+OpenProxy MCP 연결을 도와줘. 먼저 이 문서를 읽어줘: https://raw.githubusercontent.com/MarcoYou/open-proxy-mcp/main/INSTALL.md
+```
+
+AI가 [연결 안내](INSTALL.md)를 읽고 누를 곳을 한 단계씩 알려 줍니다. 명령으로 설정하는 앱에서는 실행할 명령을 만들어 줍니다. 인증키는 채팅에 적지 말고, 안내받은 자리에 직접 넣으세요.
+
+직접 연결하려면 아래 순서를 따르세요. 이미 채팅 앱에 `open-proxy-mcp`가 있다면 **3단계**부터 시작하세요.
 
 ### 1. OpenDART 인증키 받기
 
@@ -94,10 +102,10 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/images/earnings-compare-ko-phone-dark.png">
   <source media="(max-width: 600px)" srcset="docs/readme/images/earnings-compare-ko-phone.png">
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/images/earnings-compare-ko-dark.png">
-  <img src="docs/readme/images/earnings-compare-ko.png" alt="삼성전자, SK하이닉스, 한미반도체의 2026년 3분기 매출, 영업이익, 이익률을 비교하고 SK하이닉스의 분기별 차트를 연 화면" width="780">
+  <img src="docs/readme/images/earnings-compare-ko.png" alt="삼성전자, SK하이닉스, 한미반도체의 2026년 3분기 매출, 영업이익, 이익률을 비교하고 SK하이닉스의 분기별 차트를 연 화면" width="720">
 </picture>
 
-목록에서 회사를 고르면 그 회사의 차트가 열립니다. 확정 실적, 잠정 발표, 시장 추정치는 구분해 보여 줍니다. [실적 자세히 보기](docs/features/financials.md) · [밸류에이션 자세히 보기](docs/features/price_multiple_data.md)
+목록에서 회사를 고르면 그 회사의 차트가 열리고, 차트는 그림으로 복사할 수 있습니다. 확정 실적, 잠정 발표, 시장 추정치는 구분해 보여 줍니다. [실적 자세히 보기](docs/features/financials.md) · [밸류에이션 자세히 보기](docs/features/price_multiple_data.md)
 
 ### 사업 부문과 제품별 매출
 
@@ -123,7 +131,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/images/us-earnings-ko-phone-dark.png">
   <source media="(max-width: 600px)" srcset="docs/readme/images/us-earnings-ko-phone.png">
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/images/us-earnings-ko-dark.png">
-  <img src="docs/readme/images/us-earnings-ko.png" alt="엔비디아의 분기별 매출과 영업이익 차트. 2026년 10월 마감 분기 매출 1,158억 달러, 영업이익 775억 달러" width="780">
+  <img src="docs/readme/images/us-earnings-ko.png" alt="엔비디아의 분기별 매출과 영업이익 차트. 2026년 10월 마감 분기 매출 1,158억 달러, 영업이익 775억 달러로 1년 전의 두 배가 넘는다" width="720">
 </picture>
 
 숫자의 근거를 물으면 해당 분기의 공시 원문을 엽니다. 내부자 거래, 대량보유, 기관투자자의 보유 종목은 표로 정리합니다.
@@ -134,7 +142,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 - 최근 일주일 동안 공급계약을 공시한 회사는 어디야? 계약금액이랑 같이 보여줘.
 - 최근 한 달 동안 자사주 소각을 공시한 회사들만 모아줘.
 
-> **답 예시** (2027년 1월 1일 조회) · 2026년 12월에 나온 새 계약 가운데 매출의 30%가 넘는 것은 32건입니다. 기가비스 540억원(매출의 103%), S-Oil 28.5조원(83%), 삼성E&A 3.6조원(40%) 등이며, 계약마다 공시 원문 링크가 붙습니다.
+> **답 예시** (2027년 1월 1일 조회) · 2026년 12월에 나온 새 계약 292건 가운데 매출의 30%가 넘는 것으로 확인된 계약은 32건입니다. 기가비스 540억원(매출의 103%), S-Oil 28.5조원(83%), 삼성E&A 3.6조원(40%) 등이며, 계약마다 공시 원문 링크가 붙습니다.
 
 ### 수주와 계약
 
@@ -153,6 +161,21 @@ OpenDART가 항목별로 제공하지 않는 내용은 공시 본문과 표에�
 
 최대주주 본인의 지분과 특수관계인을 포함한 지분을 구분합니다. 자사주는 이사회 결정과 실제 집행을 나눠 봅니다. [지분 자세히 보기](docs/features/ownership.md) · [주주환원 자세히 보기](docs/features/shareholder-return.md)
 
+### 투자자가 들고 있는 종목
+
+- 얼라인파트너스가 5% 넘게 들고 있는 종목을 보여줘.
+- 행동주의 투자자 여러 곳이 함께 들고 있는 회사는 어디야?
+- 한샘의 5% 주주 가운데 행동주의 투자자가 있어?
+
+> **답 예시** (2027년 1월 1일 조회) · 행동주의 투자자 세 곳이 저마다 5% 넘게 들고 있는 회사는 네 곳입니다.
+>
+> - **가비아**: 미리캐피탈 24.17%, 얼라인파트너스 14.29%, 검슈캐피탈 6.75%
+> - **글로벌텍스프리**: 미리캐피탈 9.68%, VIP자산운용 5.17%, 애셋밸류인베스터스 5.15%
+> - **스틱인베스트먼트**: 미리캐피탈 26.88%, 얼라인파트너스 8.36%, 페트라자산운용 5.09%
+> - **슈프리마**: 달튼인베스트먼트 9.10%, 미리캐피탈 6.37%, 애셋밸류인베스터스 5.12%
+
+회사가 아니라 투자자 이름으로 물어도 됩니다. 5% 대량보유 보고에서 보유 종목과 지분율, 보유 목적을 찾습니다. 행동주의 투자자는 공개서한, 주주제안, 표 대결 등에 나선 사실을 언론 보도로 확인한 국내외 55곳입니다(2027년 1월 기준). 5% 아래로 들고 움직인 곳은 기사와 함께 따로 보여 줍니다. [투자자로 찾기 자세히 보기](docs/features/ownership.md#투자자-이름으로-찾기)
+
 ### IR 자료와 밸류업 계획 원본
 
 - SK하이닉스 2026년 3분기 IR 자료를 줘.
@@ -169,7 +192,7 @@ PDF 원본을 열고 궁금한 내용이 있는 쪽을 읽습니다. 자료를 �
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/images/korea-zinc-agm-chat.jpg">
-  <img src="docs/readme/images/korea-zinc-agm-chat-full.webp" alt="고려아연 2026년 정기주총의 주요 쟁점 안건과 표결 결과를 정리한 Claude 채팅 화면">
+  <img src="docs/readme/images/korea-zinc-agm-chat-full.webp" alt="고려아연 2026년 정기주총의 쟁점을 묻자 채팅에 표결 결과 앱이 열리고, 안건을 눌러 찬성률과 가결·부결 이유를 보는 장면. 이사 5인 선임안은 62.9%로 가결, 6인 선임안은 52.2%로 부결">
 </picture>
 
 안건별 찬성·반대·검토 권고를 비교표로 보고 엑셀로 저장할 수 있습니다. 정관 변경안은 조항별로 바뀌기 전과 뒤의 문구를 나란히 보여 줍니다. 권고는 사람이 검토하지 않은 초안이며, 투표를 대신 보내지 않습니다. [고려아연 정기주총 결과 공시](https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260325800010) · [의결권 분석 자세히 보기](docs/features/proxy-voting.md)
