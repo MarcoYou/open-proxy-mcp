@@ -82,6 +82,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 - 채팅 입력창에서 **open-proxy-mcp**가 켜져 있는지 확인하세요.
 - 주소에 빈칸이나 줄바꿈이 들어가지 않았는지, 인증키를 끝까지 복사했는지 확인하세요.
+- 새로 나온 기능이 보이지 않으면 연결을 새로 고친 뒤 새 채팅을 여세요. ChatGPT는 [플러그인](https://chatgpt.com/plugins)에서 open-proxy-mcp를 열고 **새로 고침**(Refresh)을 누르고, Claude는 [커넥터](https://claude.ai/customize/connectors)에서 open-proxy-mcp를 골라 점 세 개 메뉴의 **Refresh tools list**를 누릅니다.
 - 그래도 안 되면 [이슈](https://github.com/MarcoYou/open-proxy-mcp/issues)에 질문과 시각을 남겨 주세요. 인증키와 완성한 주소는 적지 마세요.
 
 </details>

@@ -97,6 +97,7 @@ gemini mcp add --transport http --scope user open-proxy-mcp "https://open-proxy-
 - **提示密钥未注册**：确认密钥已完整复制，并且没有空格或换行。
 - **没有使用工具，而是用网页搜索回答**：在输入框中启用或选择 `open-proxy-mcp`。
 - **看不到工具**：重新启动应用，或打开新会话。
+- **看不到新功能，或图表仍为韩文**：应用会沿用连接时读取的工具列表。ChatGPT：在[插件](https://chatgpt.com/plugins)中打开 open-proxy-mcp，点击 **Refresh**。Claude：在[连接器设置](https://claude.ai/customize/connectors)中打开 open-proxy-mcp 的三点菜单，点击 **Refresh tools list**。然后打开新对话。
 - **仍然无法使用**：在 [Issues](https://github.com/MarcoYou/open-proxy-mcp/issues) 中写明问题和时间。请勿填写密钥或完整地址。
 
 ## 4. 完成

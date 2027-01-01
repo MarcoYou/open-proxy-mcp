@@ -97,6 +97,7 @@ You are done if the answer shows that `open-proxy-mcp` was used and links to the
 - **It says the key is not registered**: check that the whole key was copied, with no spaces or line breaks.
 - **It answers from web search**: turn on or select `open-proxy-mcp` in the chat box.
 - **No tools appear**: restart the app or open a new session.
+- **A new feature is missing, or charts are still in Korean**: the app keeps the list of tools it read when it was connected. In ChatGPT, open open-proxy-mcp under [plugins](https://chatgpt.com/plugins) and select **Refresh** (새로 고침). In Claude, open the three-dot menu of open-proxy-mcp in [connector settings](https://claude.ai/customize/connectors) and click **Refresh tools list**. Then open a new chat.
 - **It still fails**: open an [issue](https://github.com/MarcoYou/open-proxy-mcp/issues) with the question and the time. Leave out the key and the completed address.
 
 ## 4. Finish

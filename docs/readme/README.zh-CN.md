@@ -82,6 +82,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 - 确认输入框中已启用 **open-proxy-mcp**。
 - 确认地址中没有空格或换行，并且密钥已完整复制。
+- 如果图表仍为韩文，或看不到新功能，请刷新连接后打开新对话。ChatGPT：在[插件](https://chatgpt.com/plugins)中打开 open-proxy-mcp，点击 **Refresh**。Claude：在[连接器](https://claude.ai/customize/connectors)中选择 open-proxy-mcp，打开三点菜单，点击 **Refresh tools list**。
 - 如果仍然无法使用，请在 [Issues](https://github.com/MarcoYou/open-proxy-mcp/issues) 中写明您的问题和提问时间。请勿填写密钥或完整地址。
 
 </details>
@@ -105,7 +106,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
   <img src="images/earnings-compare-zh.png" alt="比较三星电子、SK 海力士和韩美半导体 2026 年第三季度的营收、营业利润和利润率，并打开 SK 海力士的季度图表" width="720">
 </picture>
 
-从列表中选择公司，即可打开该公司的图表，图表可以复制为图片。正式财报、业绩快报和分析师预测会分开显示。本页图片为中文译版，应用中的图表文字目前仍为韩文。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
+从列表中选择公司，即可打开该公司的图表，图表可以复制为图片。正式财报、业绩快报和分析师预测会分开显示。用中文提问时，季度业绩、美国公司和股价涨跌幅的图表也会以中文显示。其他界面目前仍为韩文，下方的股东大会视频为中文译版。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
 
 ### 查看各部门和各类产品的销售额
 
