@@ -105,7 +105,7 @@ You are connected if the answer shows that `open-proxy-mcp` was used and links t
   <img src="images/earnings-compare-en.png" alt="Screen comparing Q3 2026 revenue, operating profit and margin for Samsung Electronics, SK hynix and Hanmi Semiconductor, with SK hynix’s quarterly chart open" width="720">
 </picture>
 
-Select a company in the list to open its chart, and copy any chart as an image. Reported results, preliminary figures and analyst estimates are kept apart. The pictures on this page are translated. In the app, chart labels are still in Korean. [Guide to earnings](../features/en/financials.md) · [Guide to valuation](../features/en/price_multiple_data.md)
+Select a company in the list to open its chart, and copy any chart as an image. Reported results, preliminary figures and analyst estimates are kept apart. Ask in English, and the charts for quarterly results, US companies and stock returns are in English too. The other screens are still in Korean, so the shareholder meeting video below is a translation. [Guide to earnings](../features/en/financials.md) · [Guide to valuation](../features/en/price_multiple_data.md)
 
 ### See sales by division and product
 

@@ -105,7 +105,7 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
   <img src="images/earnings-compare-zh.png" alt="比较三星电子、SK 海力士和韩美半导体 2026 年第三季度的营收、营业利润和利润率，并打开 SK 海力士的季度图表" width="720">
 </picture>
 
-从列表中选择公司，即可打开该公司的图表，图表可以复制为图片。正式财报、业绩快报和分析师预测会分开显示。本页图片为中文译版，应用中的图表文字目前仍为韩文。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
+从列表中选择公司，即可打开该公司的图表，图表可以复制为图片。正式财报、业绩快报和分析师预测会分开显示。用中文提问时，季度业绩、美国公司和股价涨跌幅的图表也会以中文显示。其他界面目前仍为韩文，下方的股东大会视频为中文译版。[业绩指南（英文）](../features/en/financials.md) · [估值指南（英文）](../features/en/price_multiple_data.md)
 
 ### 查看各部门和各类产品的销售额
 
