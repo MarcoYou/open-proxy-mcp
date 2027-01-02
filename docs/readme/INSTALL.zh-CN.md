@@ -6,6 +6,7 @@ OpenProxy MCP 是一个远程 MCP 服务器，可以查询韩国和美国上市�
 
 - **名称**：`open-proxy-mcp`
 - **说明**（仅限有此栏的应用）：查询韩国和美国上市公司的业绩、股价、持股、分红和股东大会，并附上公告原文链接。使用说明：https://github.com/MarcoYou/open-proxy-mcp
+- **图标**（仅限有此栏的应用）：https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png
 - **类型**：远程 MCP 服务器，Streamable HTTP
 - **身份验证**：无
 - **服务器 URL**：`https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY`
@@ -43,7 +44,7 @@ AI 无法代替用户点击。请依次告诉用户点击哪里。
 **ChatGPT**（网页浏览器）
 
 1. 打开[插件](https://chatgpt.com/plugins)，点击 **+ → Add custom MCP server**。
-2. 填写名称、说明和服务器 URL，选择 **No authentication**。阅读提示，点击 **Create as a plugin**，然后安装。
+2. 下载[这张图片](https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png)，上传到 **Icon** 栏。如果留空，插件列表中会显示空白图片。按本页开头的内容填写名称、说明和服务器 URL，选择 **No authentication**。阅读提示，点击 **Create as a plugin**，然后安装。
 3. 在输入框键入 `@`，选择 `open-proxy-mcp`，再提问。
 
 ### 用命令添加的应用
@@ -73,7 +74,7 @@ gemini mcp add --transport http --scope user open-proxy-mcp "https://open-proxy-
 
 **其他应用**
 
-在应用设置中找到添加远程 MCP 服务器（HTTP）的菜单，填写名称和服务器 URL。使用设置文件的应用大多采用下面的格式。文件位置和字段名称请查看该应用的官方文档。
+在应用设置中找到添加远程 MCP 服务器（HTTP）的菜单，填写名称和服务器 URL。如果有说明栏或图标栏，请使用本页开头的内容。使用设置文件的应用大多采用下面的格式。文件位置和字段名称请查看该应用的官方文档。
 
 ```json
 {

@@ -57,11 +57,13 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 1. 点击 **+ → Add custom MCP server**，填写名称和服务器 URL。选择 **No authentication**，阅读提示，点击 **Create as a plugin** 并安装。
 
-   在说明栏粘贴下面这句话。
+   在说明栏粘贴下面这句话，在图标栏上传其下方的图片（先下载）。两栏都可以留空。
 
    ```text
    查询韩国和美国上市公司的业绩、股价、持股、分红和股东大会，并附上公告原文链接。使用说明：https://github.com/MarcoYou/open-proxy-mcp
    ```
+
+   <a href="https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png"><img src="images/opm-icon.png" alt="OpenProxy MCP 图标：从公告后面探出头的圆球" width="72" height="72"></a>
 
 2. 提问前，在输入框键入 `@` 并选择 **open-proxy-mcp**。如果不选择，ChatGPT 可能会通过网页搜索作答。
 

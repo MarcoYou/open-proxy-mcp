@@ -57,11 +57,13 @@ Add it in a web browser, not in the mobile app.
 
 1. Choose **+ → Add custom MCP server** and enter the name and server URL. Select **No authentication**, review the notice, then choose **Create as a plugin** and install it.
 
-   Paste this line into the description field.
+   Paste this line into the description field. For the icon field, download the picture below it. You can leave both empty.
 
    ```text
    Answers questions about the earnings, prices, ownership, dividends and shareholder meetings of Korean and US listed companies, with links to the filings. Guide: https://github.com/MarcoYou/open-proxy-mcp
    ```
+
+   <a href="https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png"><img src="images/opm-icon.png" alt="OpenProxy MCP icon: a ball with two eyes behind a filing" width="72" height="72"></a>
 
 2. In the chat box, type `@` and select **open-proxy-mcp** before you ask. Otherwise ChatGPT may answer using web search.
 
