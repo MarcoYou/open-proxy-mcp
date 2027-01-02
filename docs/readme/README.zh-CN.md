@@ -56,6 +56,13 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 请在网页浏览器中添加，不要使用手机应用。
 
 1. 点击 **+ → Add custom MCP server**，填写名称和服务器 URL。选择 **No authentication**，阅读提示，点击 **Create as a plugin** 并安装。
+
+   在说明栏粘贴下面这句话。
+
+   ```text
+   查询韩国和美国上市公司的业绩、股价、持股、分红和股东大会，并附上公告原文链接。使用说明：https://github.com/MarcoYou/open-proxy-mcp
+   ```
+
 2. 提问前，在输入框键入 `@` 并选择 **open-proxy-mcp**。如果不选择，ChatGPT 可能会通过网页搜索作答。
 
 #### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/customize/connectors)

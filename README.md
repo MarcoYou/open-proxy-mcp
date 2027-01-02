@@ -56,6 +56,13 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 휴대폰 앱이 아니라 웹 브라우저에서 추가하세요.
 
 1. **+ → 사용자 지정 MCP 서버 추가**에서 이름과 서버 URL을 입력하세요. **인증 없음**을 선택하고 안내를 확인한 뒤 **플러그인으로 생성**을 누르고 설치하세요.
+
+   설명 칸에는 아래 문장을 붙여 넣으세요.
+
+   ```text
+   한국과 미국 상장사의 실적, 주가, 지분, 배당, 주주총회를 공시 원문 링크와 함께 답합니다. 사용법: https://github.com/MarcoYou/open-proxy-mcp
+   ```
+
 2. 채팅 입력창에 `@`를 입력하고 **open-proxy-mcp**를 선택한 뒤 질문하세요. 선택하지 않으면 웹 검색으로 답할 수도 있습니다.
 
 #### <img src="docs/readme/images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/customize/connectors)
