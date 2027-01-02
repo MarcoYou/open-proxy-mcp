@@ -6,6 +6,7 @@ OpenProxy MCP는 한국과 미국 상장사의 공시, 실적, 지분, 주주총
 
 - **이름**: `open-proxy-mcp`
 - **설명**(적는 칸이 있는 앱만): 한국과 미국 상장사의 실적, 주가, 지분, 배당, 주주총회를 공시 원문 링크와 함께 답합니다. 사용법: https://github.com/MarcoYou/open-proxy-mcp
+- **아이콘**(올리는 칸이 있는 앱만): https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png
 - **방식**: 원격 MCP 서버, Streamable HTTP
 - **인증**: 없음
 - **서버 URL**: `https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY`
@@ -43,7 +44,7 @@ AI가 대신 누를 수 없습니다. 사용자에게 누를 곳을 차례로 �
 **ChatGPT** (웹 브라우저)
 
 1. [플러그인](https://chatgpt.com/plugins)에서 **+ → 사용자 지정 MCP 서버 추가**(Add custom MCP server)를 누릅니다.
-2. 이름과 설명, 서버 URL을 넣고 **인증 없음**(No authentication)을 선택합니다. 안내를 확인하고 **플러그인으로 생성**(Create as a plugin)을 누른 뒤 설치합니다.
+2. 아이콘을 올리고 이름과 설명, 서버 URL을 넣은 뒤 **인증 없음**(No authentication)을 선택합니다. 안내를 확인하고 **플러그인으로 생성**(Create as a plugin)을 누른 뒤 설치합니다.
 3. 채팅 입력창에 `@`를 입력하고 `open-proxy-mcp`를 선택한 다음 질문합니다.
 
 ### 명령으로 등록하는 앱

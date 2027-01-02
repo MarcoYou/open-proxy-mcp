@@ -57,11 +57,13 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 
 1. **+ → 사용자 지정 MCP 서버 추가**에서 이름과 서버 URL을 입력하세요. **인증 없음**을 선택하고 안내를 확인한 뒤 **플러그인으로 생성**을 누르고 설치하세요.
 
-   설명 칸에는 아래 문장을 붙여 넣으세요.
+   설명 칸에는 아래 문장을 붙여 넣고, 아이콘 칸에는 그 아래 그림을 내려받아 올리세요. 둘 다 비워 두어도 됩니다.
 
    ```text
    한국과 미국 상장사의 실적, 주가, 지분, 배당, 주주총회를 공시 원문 링크와 함께 답합니다. 사용법: https://github.com/MarcoYou/open-proxy-mcp
    ```
+
+   <a href="https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png"><img src="docs/readme/images/opm-icon.png" alt="서류 뒤에서 내다보는 공 모양의 OpenProxy MCP 아이콘" width="72" height="72"></a>
 
 2. 채팅 입력창에 `@`를 입력하고 **open-proxy-mcp**를 선택한 뒤 질문하세요. 선택하지 않으면 웹 검색으로 답할 수도 있습니다.
 
