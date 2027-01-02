@@ -44,7 +44,7 @@ The Free plan allows one custom connector. Once added, it also works in the mobi
 **ChatGPT** (web browser)
 
 1. Open [plugins](https://chatgpt.com/plugins) and choose **+ → Add custom MCP server** (사용자 지정 MCP 서버 추가).
-2. Upload the icon, enter the name, description and server URL, and select **No authentication** (인증 없음). Review the notice, choose **Create as a plugin** (플러그인으로 생성), then install it.
+2. In the **Icon** (아이콘) field, upload [this picture](https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png) after downloading it. If the field stays empty, the plugin list shows a blank picture. Enter the name, description and server URL from the top of this page and select **No authentication** (인증 없음). Review the notice, choose **Create as a plugin** (플러그인으로 생성), then install it.
 3. In the chat box, type `@`, select `open-proxy-mcp`, then ask.
 
 ### Apps set up with a command
@@ -74,7 +74,7 @@ gemini mcp add --transport http --scope user open-proxy-mcp "https://open-proxy-
 
 **Other apps**
 
-Find the menu that adds a remote MCP server (HTTP) and enter the name and server URL. Apps that use a settings file mostly expect the form below. Check the app’s own documentation for the file location and field names.
+Find the menu that adds a remote MCP server (HTTP) and enter the name and server URL. If the app has a field for a description or an icon, use the ones at the top of this page. Apps that use a settings file mostly expect the form below. Check the app’s own documentation for the file location and field names.
 
 ```json
 {

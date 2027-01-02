@@ -44,7 +44,7 @@ AI가 대신 누를 수 없습니다. 사용자에게 누를 곳을 차례로 �
 **ChatGPT** (웹 브라우저)
 
 1. [플러그인](https://chatgpt.com/plugins)에서 **+ → 사용자 지정 MCP 서버 추가**(Add custom MCP server)를 누릅니다.
-2. 아이콘을 올리고 이름과 설명, 서버 URL을 넣은 뒤 **인증 없음**(No authentication)을 선택합니다. 안내를 확인하고 **플러그인으로 생성**(Create as a plugin)을 누른 뒤 설치합니다.
+2. **아이콘**(Icon) 칸에는 [이 그림](https://github.com/MarcoYou/open-proxy-mcp/raw/main/docs/readme/images/opm-icon.png)을 내려받아 올립니다. 비워 두면 플러그인 목록에 빈 그림으로 보입니다. 이름과 설명, 서버 URL은 맨 위에 적은 대로 넣고 **인증 없음**(No authentication)을 선택합니다. 안내를 확인하고 **플러그인으로 생성**(Create as a plugin)을 누른 뒤 설치합니다.
 3. 채팅 입력창에 `@`를 입력하고 `open-proxy-mcp`를 선택한 다음 질문합니다.
 
 ### 명령으로 등록하는 앱
@@ -74,7 +74,7 @@ gemini mcp add --transport http --scope user open-proxy-mcp "https://open-proxy-
 
 **그 밖의 앱**
 
-앱 설정에서 원격 MCP 서버(HTTP)를 추가하는 메뉴를 찾아 이름과 서버 URL을 넣습니다. 설정 파일을 쓰는 앱이라면 대개 아래 모양입니다. 파일 위치와 항목 이름은 그 앱의 공식 문서에서 확인하세요.
+앱 설정에서 원격 MCP 서버(HTTP)를 추가하는 메뉴를 찾아 이름과 서버 URL을 넣습니다. 설명이나 아이콘을 넣는 칸이 있으면 맨 위에 적은 것을 쓰세요. 설정 파일을 쓰는 앱이라면 대개 아래 모양입니다. 파일 위치와 항목 이름은 그 앱의 공식 문서에서 확인하세요.
 
 ```json
 {
