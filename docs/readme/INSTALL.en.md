@@ -5,6 +5,7 @@ An AI assistant can read this page and help you connect. You can also follow it 
 OpenProxy MCP is a remote MCP server for the filings, earnings, ownership and shareholder meetings of Korean and US listed companies. There is nothing to install. You add one address to your app.
 
 - **Name**: `open-proxy-mcp`
+- **Description** (only if the app has a field for it): Answers questions about the earnings, prices, ownership, dividends and shareholder meetings of Korean and US listed companies, with links to the filings. Guide: https://github.com/MarcoYou/open-proxy-mcp
 - **Type**: remote MCP server, Streamable HTTP
 - **Authentication**: none
 - **Server URL**: `https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY`
@@ -42,7 +43,7 @@ The Free plan allows one custom connector. Once added, it also works in the mobi
 **ChatGPT** (web browser)
 
 1. Open [plugins](https://chatgpt.com/plugins) and choose **+ → Add custom MCP server** (사용자 지정 MCP 서버 추가).
-2. Enter the name and server URL and select **No authentication** (인증 없음). Review the notice, choose **Create as a plugin** (플러그인으로 생성), then install it.
+2. Enter the name, description and server URL and select **No authentication** (인증 없음). Review the notice, choose **Create as a plugin** (플러그인으로 생성), then install it.
 3. In the chat box, type `@`, select `open-proxy-mcp`, then ask.
 
 ### Apps set up with a command

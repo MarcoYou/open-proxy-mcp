@@ -56,6 +56,13 @@ https://open-proxy-mcp.fly.dev/mcp?opendart=YOUR_DART_KEY
 Add it in a web browser, not in the mobile app.
 
 1. Choose **+ → Add custom MCP server** and enter the name and server URL. Select **No authentication**, review the notice, then choose **Create as a plugin** and install it.
+
+   Paste this line into the description field.
+
+   ```text
+   Answers questions about the earnings, prices, ownership, dividends and shareholder meetings of Korean and US listed companies, with links to the filings. Guide: https://github.com/MarcoYou/open-proxy-mcp
+   ```
+
 2. In the chat box, type `@` and select **open-proxy-mcp** before you ask. Otherwise ChatGPT may answer using web search.
 
 #### <img src="images/claude-icon.png" alt="" width="20" height="20"> [Claude](https://claude.ai/customize/connectors)
